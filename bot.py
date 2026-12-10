@@ -823,12 +823,12 @@ def _dz_parse(raw):
         # Vanilla connect/disconnect lines often have no position at all.
         # Newer console builds can also include pos=<X, Z, altitude>.
         connection = re.search(
-            r'Player\\s+"(?P<name>[^"]+)" .*?\\b(?P<status>is connected|has been disconnected)\\b',
+            r'Player\s+"(?P<name>[^"]+)"\s*.*?\b(?P<status>is connected|has been disconnected)\b',
             line,
             re.I
         )
         if connection:
-            identity = re.search(r"\\bid=([^,\\)\\s]+)", line, re.I)
+            identity = re.search(r"\bid=([^,\)\s]+)", line, re.I)
             guid = identity.group(1) if identity else ""
             if guid and guid.casefold() != "unknown":
                 status = "leave" if "disconnected" in connection.group("status").casefold() else "join"
