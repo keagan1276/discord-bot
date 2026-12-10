@@ -8023,6 +8023,16 @@ async def _dz_economy(gid,config,event):
     victim_guid=str(event.get("victim_guid","")).casefold()
     if not killer_id or not killer_guid or not victim_guid or killer_guid==victim_guid:
         return
+    history=guild.setdefault("kill_history",[])
+    now=time.time()
+    history=[h for h in history if now-float(h.get("at",0) or 0)<=600]
+    reciprocal=next((h for h in history if str(h.get("killer_guid","")).casefold()==victim_guid and str(h.get("victim_guid","")).casefold()==killer_guid),None)
+    if reciprocal:
+        for prior in guild.setdefault("items",[]):
+            if str(prior.get("claim_event_id",""))==str(reciprocal.get("event_id","")) and prior.get("status")=="pending_claim":
+                prior["review_flag"]="Possible reciprocal kill-trading pattern; manual review required."
+    history.append({"killer_guid":killer_guid,"victim_guid":victim_guid,"event_id":str(event.get("id","")),"at":now})
+    guild["kill_history"]=history[-500:]
     pending=[]
     for bounty in guild.setdefault("items",[]):
         if bounty.get("status")!="active" or str(bounty.get("target_gamertag","")).casefold()!=target:
@@ -8038,6 +8048,7 @@ async def _dz_economy(gid,config,event):
             "claim_victim_guid":victim_guid,
             "claim_weapon":str(event.get("weapon",""))[:120],
             "claim_distance":float(event.get("distance",0) or 0),
+            "review_flag":"Possible reciprocal kill-trading pattern; manual review required." if reciprocal else "",
             "claim_created_at":time.time()
         })
         pending.append(bounty)
@@ -8450,7 +8461,7 @@ async def dz_bounty_approve(interaction: discord.Interaction, claim_id: str):
 async def dz_bounty_claims(interaction: discord.Interaction):
     items=_dz_bounties().get("guilds",{}).get(str(interaction.guild_id),{}).get("items",[])
     pending=[b for b in items if b.get("status")=="pending_claim"]
-    lines=[f"ID {b.get('id','')} — {discord.utils.escape_markdown(str(b.get('target_gamertag','')))} eliminated by {discord.utils.escape_markdown(str(b.get('claimed_gamertag','Unknown')))} • ${int(b.get('amount',0)):,}" for b in pending[:20]]
+    lines=[f"ID {b.get('id','')} — {discord.utils.escape_markdown(str(b.get('target_gamertag','')))} eliminated by {discord.utils.escape_markdown(str(b.get('claimed_gamertag','Unknown')))} • {int(b.get('amount',0)):,} coins" + (f" WARNING {b.get('review_flag')}" if b.get('review_flag') else "") for b in pending[:20]]
     embed=discord.Embed(title="Pending DayZ bounty claims",description="\n".join(lines)[:4000] if lines else "No pending claims.",colour=0xD5A248)
     embed.set_footer(text="Review the kill evidence before using /dz bountyapprove.")
     await interaction.response.send_message(embed=embed,ephemeral=True)
