@@ -24,6 +24,8 @@ import hashlib
 import io
 import posixpath
 
+from dayz_parser import parse_admin_log
+
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
 DASHBOARD_API_KEY = os.getenv("DASHBOARD_API_KEY", "")
@@ -748,9 +750,7 @@ def _dz_queue():
 def _dz_config(guild_id): return _dz_servers().get(str(guild_id),{}) or {}
 
 
-_DZ_KILL=re.compile(r'Player\s+"(?P<victim>[^"]+)".*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?killed by\s+"(?P<killer>[^"]+)".*?id=(?P<killer_id>[^,\)\s]+).*?pos=<(?P<kx>-?\d+(?:\.\d+)?),\s*(?P<kz>-?\d+(?:\.\d+)?),\s*(?P<ky>-?\d+(?:\.\d+)?)>(?:.*?with\s+(?P<weapon>.+?)\s+from\s+(?P<distance>\d+(?:\.\d+)?)\s+meters)?',re.I)
-_DZ_DEATH=re.compile(r'Player\s+"(?P<victim>[^"]+)".*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?(?P<reason>killed by Infected|committed suicide|bled out|died\.)',re.I)
-_DZ_POS=re.compile(r'Player\s+"(?P<name>[^"]+)"\s*\(id=(?P<guid>[^,\)\s]+)[,\s]+pos=<(?P<x>-?\d+(?:\.\d+)?),\s*(?P<z>-?\d+(?:\.\d+)?),\s*(?P<y>-?\d+(?:\.\d+)?)>',re.I)
+# Admin-log parsing lives in dayz_parser.py so it can be tested independently.
 
 # Approximate settlement centres for the Livonia map, in DayZ world metres.
 # The map grid is 1 km per square; X increases east and Z increases south.
@@ -802,45 +802,7 @@ def _dz_update_online(online_players, event, historical=False):
 
 
 def _dz_parse(raw):
-    events=[]; positions={}
-    for line in raw.splitlines():
-        line=line.strip()
-        if not line: continue
-        p=_DZ_POS.search(line)
-        position = None
-        if p:
-            g=p.groupdict()
-            position={"x":float(g["x"]),"z":float(g["z"]),"y":float(g["y"])}
-            positions[g["guid"]]={"name":g["name"],"guid":g["guid"],**position,"updated_at":time.time()}
-
-        # Vanilla connect/disconnect lines often have no position at all.
-        # Newer console builds can also include pos=<X, Z, altitude>.
-        connection = re.search(
-            r'Player\s+"(?P<name>[^"]+)"\s*.*?\b(?P<status>is connected|has been disconnected)\b',
-            line,
-            re.I
-        )
-        if connection:
-            identity = re.search(r"\bid=([^,\)\s]+)", line, re.I)
-            guid = identity.group(1) if identity else ""
-            if guid and guid.casefold() != "unknown":
-                status = "leave" if "disconnected" in connection.group("status").casefold() else "join"
-                events.append({
-                    "id":hashlib.sha256(line.encode()).hexdigest(),
-                    "type":status,
-                    "player":connection.group("name"),
-                    "player_guid":guid,
-                    "position":position,
-                    "raw":line,
-                })
-
-        m=_DZ_KILL.search(line)
-        if m:
-            g=m.groupdict(); events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"kill","killer":g["killer"],"killer_guid":g["killer_id"],"victim":g["victim"],"victim_guid":g["victim_id"],"weapon":(g.get("weapon") or "Unknown").strip(),"distance":float(g.get("distance") or 0),"killer_pos":{"x":float(g["kx"]),"z":float(g["kz"]),"y":float(g["ky"])},"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"raw":line}); continue
-        d=_DZ_DEATH.search(line)
-        if d:
-            g=d.groupdict(); events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"death","victim":g["victim"],"victim_guid":g["victim_id"],"reason":g["reason"],"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"raw":line})
-    return events,positions
+    return parse_admin_log(raw)
 
 def _dz_link(guild_id, discord_id=None, guid=None, gamertag=None):
     root=_dz_players(); guild=root["guilds"].setdefault(str(guild_id),{"users":{}}); users=guild.setdefault("users",{})
@@ -871,7 +833,10 @@ async def _dz_post(config,event):
         ch=_find_text_channel(config.get("player_activity_channel"))
     else:
         ch=_find_text_channel(config.get("killfeed_channel" if event["type"]=="kill" else "deathfeed_channel"))
-    if not ch: return
+    if not ch:
+        raise RuntimeError(
+            f"DayZ {event['type']} feed channel is not configured or is unavailable to the bot."
+        )
     colour=parse_colour(config.get("embed_color","991111"))
     if event["type"] in {"join", "leave"}:
         joined = event["type"] == "join"
@@ -1026,8 +991,14 @@ async def dayz_log_loop():
                 new_events, _ = _dz_parse("\\n".join(new_lines))
                 event_ids = [event["id"] for event in new_events]
                 all_event_ids.update(event_ids)
+                delivered_ids = list(seen_by_file.get(filename, []))
+                delivered_set = set(delivered_ids)
 
                 for event in new_events:
+                    # A previous poll may have delivered early events before a later
+                    # send failed. Skip only confirmed/handled event IDs on retry.
+                    if event["id"] in delivered_set:
+                        continue
                     if event["type"] in {"join", "leave"}:
                         player_guid = str(event.get("player_guid", ""))
                         if not event.get("position"):
@@ -1054,6 +1025,9 @@ async def dayz_log_loop():
                         await _dz_post(config, event)
                         _dz_update_stats(stats, gid, event)
                         await _dz_economy(gid, config, event)
+                    delivered_set.add(event["id"])
+                    delivered_ids.append(event["id"])
+                    seen_by_file[filename] = delivered_ids[-1000:]
                     stat_changed = True
 
                 # Apply the newest positions to the live roster every poll,
@@ -1086,7 +1060,7 @@ async def dayz_log_loop():
                 line_checkpoints[filename] = hashlib.sha256(
                     "\\n".join(lines[checkpoint_start:]).encode()
                 ).hexdigest()
-                seen_by_file[filename] = event_ids[-1000:]
+                seen_by_file[filename] = delivered_ids[-1000:]
                 if new_events:
                     print(
                         f"DayZ live update: {filename}; "
