@@ -649,26 +649,66 @@ def _dz_test_nitrado(config):
 
 
 def _dz_fetch_log(config):
-    """Fetch the configured DayZ admin log over Nitrado FTPS."""
+    """Fetch the newest .ADM file from the configured Nitrado log folder.
+
+    The dashboard's admin_log_path remains compatible with its existing value:
+    when it points to a .ADM file, only its parent folder is used for discovery.
+    """
     host = str(config.get("ftp_host", "")).strip()
     username = str(config.get("ftp_username", "")).strip()
     password = str(config.get("ftp_password", ""))
-    path = str(config.get("admin_log_path", "")).strip()
-    if not all((host, username, password, path)):
+    configured_path = str(config.get("admin_log_path", "")).strip()
+    if not all((host, username, password, configured_path)):
         raise RuntimeError(
             "Nitrado FTPS host, username, password and admin log path are required."
         )
 
+    directory = posixpath.dirname(configured_path.rstrip("/")) or "."
     ftp = ftplib.FTP_TLS(timeout=25)
     buffer = io.BytesIO()
     try:
         ftp.connect(host, int(config.get("ftp_port", 21) or 21))
         ftp.login(username, password)
         ftp.prot_p()
-        ftp.retrbinary(f"RETR {path}", buffer.write)
+
+        try:
+            entries = ftp.nlst(directory)
+        except ftplib.all_errors as exc:
+            raise RuntimeError(
+                f"Could not list the Nitrado admin log folder over FTPS: {exc}"
+            ) from exc
+
+        candidates = []
+        for entry in entries:
+            name = posixpath.basename(str(entry).rstrip("/"))
+            if name.lower().endswith(".adm"):
+                candidates.append(posixpath.join(directory, name))
+
+        if not candidates:
+            raise RuntimeError(
+                f"No .ADM files were found in the configured Nitrado folder: {directory}"
+            )
+
+        # Prefer the server's modification timestamps. Some Nitrado FTP
+        # endpoints do not support MDTM, so fall back to timestamped filenames.
+        dated = []
+        for candidate in candidates:
+            try:
+                response = ftp.sendcmd(f"MDTM {candidate}")
+                stamp = response.split()[-1]
+                dated.append((stamp, candidate))
+            except ftplib.all_errors:
+                continue
+
+        if dated:
+            latest_path = max(dated, key=lambda item: item[0])[1]
+        else:
+            latest_path = max(candidates, key=lambda item: posixpath.basename(item).casefold())
+
+        ftp.retrbinary(f"RETR {latest_path}", buffer.write)
         return buffer.getvalue().decode("utf-8", errors="replace")
     except ftplib.all_errors as exc:
-        raise RuntimeError(f"Could not fetch the DayZ admin log over FTPS: {exc}") from exc
+        raise RuntimeError(f"Could not fetch the newest DayZ admin log over FTPS: {exc}") from exc
     finally:
         try:
             ftp.quit()
