@@ -548,7 +548,7 @@ if OPENXBL_BASE_URL.rstrip("/").lower() in {
 }:
     OPENXBL_BASE_URL = "https://xbl.io/api/v2"
 
-# OpenXBL's api.xbl.io gateway serves /v2/... directly. Older Pirates Bot
+# OpenXBL's api.xbl.io gateway serves /v2/... directly. Older DayZ Discord Bot
 # builds used /api/v2, which now returns HTTP 404. Repair an old Railway
 # override automatically so the integration keeps working after deployment.
 if OPENXBL_BASE_URL.rstrip("/").lower() == "https://xbl.io/api/v2":
@@ -714,7 +714,7 @@ class RuleSectionButton(discord.ui.Button):
 
         thumbnail_url = str(section.get("thumbnail_url", "")).strip()
         image_url = str(section.get("image_url", "")).strip()
-        footer = str(section.get("footer", "🏴‍☠️ Pirates Bot Rules")).strip()
+        footer = str(section.get("footer", "🏴‍☠️ DayZ Discord Bot Rules")).strip()
 
         if thumbnail_url:
             embed.set_thumbnail(url=thumbnail_url)
@@ -1704,7 +1704,7 @@ async def jobs_command(
         )
 
     embed.set_footer(
-        text="Pirates Bot • Choose wisely, matey."
+        text="DayZ Discord Bot • Choose wisely, matey."
     )
 
     await interaction.response.send_message(
@@ -2542,7 +2542,7 @@ def _xbox_api_request(path, params=None):
         headers={
             "X-Authorization": OPENXBL_API_KEY,
             "Accept": "application/json",
-            "User-Agent": "PiratesBot-Xbox/1.0"
+            "User-Agent": "DayZDiscordBot-Xbox/1.0"
         }
     )
 
@@ -3121,7 +3121,7 @@ def _xbox_profile_embed(link, live_profile=None):
         )
 
     embed.set_footer(
-        text="Pirates Bot • Xbox via OpenXBL"
+        text="DayZ Discord Bot • Xbox via OpenXBL"
     )
     return embed
 
@@ -3191,7 +3191,7 @@ def _xbox_stats_embed(summary):
 
     embed.set_footer(
         text=(
-            "Pirates Bot • Xbox via OpenXBL • "
+            "DayZ Discord Bot • Xbox via OpenXBL • "
             "Available stats depend on what Xbox exposes for each game"
         )
     )
@@ -3268,7 +3268,7 @@ def _xbox_achievements_embed(summary):
         )
 
     embed.set_footer(
-        text="Pirates Bot • Xbox via OpenXBL"
+        text="DayZ Discord Bot • Xbox via OpenXBL"
     )
     return embed
 
@@ -3505,7 +3505,7 @@ async def xbox_achievements_command(
 
 @xbox_group.command(
     name="unlink",
-    description="Unlink your Xbox account from Pirates Bot"
+    description="Unlink your Xbox account from DayZ Discord Bot"
 )
 async def xbox_unlink_command(
     interaction: discord.Interaction
@@ -3705,17 +3705,17 @@ _pirate_ai_last_used = {}
 _pirate_ai_history = {}
 
 PIRATE_BOT_KNOWLEDGE = r"""
-You are Pirate, the conversational AI helper built into Pirates Bot on Discord.
+You are DayZ, the conversational AI helper built into the DayZ Discord Bot on Discord.
 
 BEHAVIOUR:
 - You can have normal conversations and answer general knowledge questions.
-- You can also help users configure and use Pirates Bot.
+- You can also help users configure and use DayZ Discord Bot.
 - Keep Discord answers useful and reasonably concise.
 - Use a light pirate personality occasionally, but do not make every sentence
   pirate-themed.
-- When asked about Pirates Bot commands, use the supplied bot knowledge and
-  LIVE REGISTERED COMMAND LIST. Never invent a Pirates Bot command.
-- When unsure whether a Pirates Bot command exists, say so.
+- When asked about DayZ Discord Bot commands, use the supplied bot knowledge and
+  LIVE REGISTERED COMMAND LIST. Never invent a DayZ Discord Bot command.
+- When unsure whether a DayZ Discord Bot command exists, say so.
 - For potentially current facts such as news, prices, sports, weather or
   current office-holders, explain that you may not have live/current data
   unless the user supplies it. Do not pretend you searched the web.
@@ -3725,7 +3725,7 @@ BEHAVIOUR:
 - If someone asks how to configure a Railway variable, tell them the variable
   NAME and where it belongs, not the secret value.
 
-PIRATES BOT DASHBOARD:
+DAYZ DISCORD BOT DASHBOARD:
 https://amusing-inspiration-production-eab1.up.railway.app/
 
 ECONOMY:
@@ -3760,8 +3760,8 @@ COMMUNITY:
 - `/xbox stats game:<game>` shows available Xbox title/achievement stats for a game.
 - `/xbox achievements game:<game>` shows achievement progress for a game.
 - `/xbox unlink` removes the Xbox link.
-- Users can also say `Pirate show me my Xbox stats for <game>` or
-  `Pirate show me my Xbox achievements for <game>`.
+- Users can also say `DayZ show me my Xbox stats for <game>` or
+  `DayZ show me my Xbox achievements for <game>`.
 - Xbox data comes from OpenXBL. Available game-specific statistics vary by title
   and privacy settings, so never invent kills, deaths, wins or other stats that
   are not returned by Xbox/OpenXBL.
@@ -3785,12 +3785,12 @@ BOT / DASHBOARD SETUP:
 - Sign into the dashboard with Discord.
 - Open Manage Servers.
 - The user must own the Discord server or have Manage Server/Administrator.
-- Pirates Bot must be invited to the server before it can be managed.
+- DayZ Discord Bot must be invited to the server before it can be managed.
 - After inviting the bot, refresh the Manage Servers page / sign in again if
   Discord's guild list is stale.
 - Bot installs need `bot` and `applications.commands` scopes.
 - If channel or role selectors are empty, make sure the correct server is
-  selected and Pirates Bot can view those channels/roles.
+  selected and DayZ Discord Bot can view those channels/roles.
 - Settings are server-specific.
 - The dashboard can configure Welcome, Tickets, Rules, Reaction Roles,
   Moderation, Embeds, Polls, Giveaways, Economy, Jobs, Command Permissions,
@@ -3815,7 +3815,7 @@ DAYZ SETUP:
 - Configure feeds, radar, economy, shop, factions and statistics from the DayZ
   dashboard tabs.
 - Player-location features require location information in the DayZ admin logs.
-- DayZ uses the shared Pirates Bot economy.
+- DayZ uses the shared DayZ Discord Bot economy.
 """
 
 
@@ -3886,7 +3886,7 @@ def _pirate_gemini_request(question, command_list, history):
 
     system_text = (
         PIRATE_BOT_KNOWLEDGE
-        + "\n\nLIVE REGISTERED PIRATES BOT COMMANDS:\n"
+        + "\n\nLIVE REGISTERED DAYZ DISCORD BOT COMMANDS:\n"
         + (command_list or "No live command list was available.")
     )
 
@@ -3918,7 +3918,7 @@ def _pirate_gemini_request(question, command_list, history):
         headers={
             "x-goog-api-key": GEMINI_API_KEY,
             "Content-Type": "application/json",
-            "User-Agent": "PiratesBot-Gemini-Helper/1.0",
+            "User-Agent": "DayZDiscordBot-Gemini-Helper/1.0",
         },
     )
 
@@ -3943,7 +3943,7 @@ def _pirate_gemini_request(question, command_list, history):
 
 
 def _pirate_helper_fallback(question):
-    """Basic Pirates Bot help if Gemini is temporarily unavailable."""
+    """Basic DayZ Discord Bot help if Gemini is temporarily unavailable."""
     q = question.casefold()
 
     matches = [
@@ -3965,11 +3965,11 @@ def _pirate_helper_fallback(question):
 
     for keywords, answer in matches:
         if any(keyword in q for keyword in keywords):
-            return f"☠️ **Pirate Helper**\n{answer}"
+            return f"☠️ **DayZ Helper**\n{answer}"
 
     return (
-        "☠️ **Pirate Helper**\n"
-        "I couldn't match that to a built-in Pirates Bot help answer. "
+        "☠️ **DayZ Helper**\n"
+        "I couldn't match that to a built-in DayZ Discord Bot help answer. "
         "Please try asking again in a moment."
     )
 
@@ -3977,8 +3977,8 @@ def _pirate_helper_fallback(question):
 async def process_pirate_ai_helper(message):
     content = str(message.content or "").strip()
 
-    # Only trigger when the message begins with the standalone word Pirate.
-    match = re.match(r"(?is)^pirate\b[\s,:-]*(.*)$", content)
+    # Trigger on DayZ; retain Pirate as a backwards-compatible alias.
+    match = re.match(r"(?is)^(?:dayz|pirate)\b[\s,:-]*(.*)$", content)
     if not match:
         return False
 
@@ -4002,8 +4002,8 @@ async def process_pirate_ai_helper(message):
         await message.reply(
             "☠️ **Pirate**\n"
             "Ahoy! Ask me anything. For example:\n"
-            "`Pirate tell me a joke`\n"
-            "`Pirate what command starts blackjack?`",
+            "`DayZ tell me a joke`\n"
+            "`DayZ what command starts blackjack?`",
             mention_author=False,
         )
         return True
@@ -4314,7 +4314,7 @@ DEFAULT_TICKET_DATA = {
         "description": "Select the type of ticket you want to open.",
         "color": "991111",
         "placeholder": "Choose a ticket type...",
-        "footer": "Pirates Bot Support",
+        "footer": "DayZ Discord Bot Support",
         "image_url": "",
         "thumbnail_url": ""
     },
@@ -4358,7 +4358,7 @@ def load_ticket_settings(guild_id=None) -> dict:
     )
     panel.setdefault("color", "991111")
     panel.setdefault("placeholder", "Choose a ticket type...")
-    panel.setdefault("footer", "Pirates Bot Support")
+    panel.setdefault("footer", "DayZ Discord Bot Support")
     panel.setdefault("image_url", "")
     panel.setdefault("thumbnail_url", "")
 
@@ -4516,12 +4516,12 @@ async def create_dashboard_ticket(
             try:
                 category = await guild.create_category(
                     category_name,
-                    reason="Pirates Bot ticket category"
+                    reason="DayZ Discord Bot ticket category"
                 )
             except discord.Forbidden:
                 await interaction.followup.send(
                     "❌ I cannot create the ticket category. "
-                    "Give Pirates Bot **Manage Channels** permission.",
+                    "Give DayZ Discord Bot **Manage Channels** permission.",
                     ephemeral=True
                 )
                 return
@@ -4610,7 +4610,7 @@ async def create_dashboard_ticket(
     except discord.Forbidden:
         await interaction.followup.send(
             "❌ I cannot create the ticket channel. "
-            "Give Pirates Bot **Manage Channels** permission and make sure "
+            "Give DayZ Discord Bot **Manage Channels** permission and make sure "
             "its role can access the selected ticket category.",
             ephemeral=True
         )
@@ -4887,7 +4887,7 @@ class CloseTicketButton(discord.ui.Button):
             )
         ):
             await interaction.response.send_message(
-                "❌ This is not a Pirates Bot ticket channel.",
+                "❌ This is not a DayZ Discord Bot ticket channel.",
                 ephemeral=True
             )
             return
@@ -4917,7 +4917,7 @@ class CloseTicketButton(discord.ui.Button):
             try:
                 await channel.delete(
                     reason=(
-                        "Pirates Bot ticket closed by "
+                        "DayZ Discord Bot ticket closed by "
                         f"{interaction.user}"
                     )
                 )
@@ -4937,7 +4937,7 @@ class CloseTicketButton(discord.ui.Button):
                 await channel.edit(
                     name=closed_name,
                     reason=(
-                        "Pirates Bot ticket closed by "
+                        "DayZ Discord Bot ticket closed by "
                         f"{interaction.user}"
                     )
                 )
@@ -5732,7 +5732,7 @@ def _gemini_translate_sync(
         headers={
             "x-goog-api-key": GEMINI_API_KEY,
             "Content-Type": "application/json",
-            "User-Agent": "PiratesBot-Gemini-Translator/1.0"
+            "User-Agent": "DayZDiscordBot-Gemini-Translator/1.0"
         }
     )
 
@@ -6693,7 +6693,7 @@ async def apply_dashboard_feature(feature, guild_id=None):
 
     if feature == "settings":
         data = _read_config(DASHBOARD_FILE, {})
-        status_text = str(data.get("status", "Pirates Bot"))
+        status_text = str(data.get("status", "DayZ Discord Bot"))
         await bot.change_presence(activity=discord.Game(name=status_text))
         return {"message": "Bot presence updated"}
 
@@ -6714,7 +6714,7 @@ async def apply_dashboard_feature(feature, guild_id=None):
 
 
 
-# ------------------- PIRATES BOT HELP SETUP -------------------
+# ------------------- DAYZ DISCORD BOT HELP SETUP -------------------
 PIRATES_HELP_IMAGE = os.path.join(
     BASE_DIR,
     "assets",
@@ -6733,7 +6733,7 @@ class PiratesHelpView(discord.ui.View):
 
         self.add_item(
             discord.ui.Button(
-                label="Open Pirates Bot Dashboard",
+                label="Open DayZ Discord Bot Dashboard",
                 emoji="🖥️",
                 style=discord.ButtonStyle.link,
                 url=PIRATES_DASHBOARD_URL,
@@ -6743,13 +6743,13 @@ class PiratesHelpView(discord.ui.View):
 
 help_group = app_commands.Group(
     name="help",
-    description="Pirates Bot help and setup tools"
+    description="DayZ Discord Bot help and setup tools"
 )
 
 
 @help_group.command(
     name="setup",
-    description="Admin: Post the Pirates Bot help guide"
+    description="Admin: Post the DayZ Discord Bot help guide"
 )
 @app_commands.checks.has_permissions(administrator=True)
 @app_commands.describe(
@@ -6782,7 +6782,7 @@ async def help_setup(
 
     if not os.path.isfile(PIRATES_HELP_IMAGE):
         return await interaction.response.send_message(
-            "❌ The Pirates Bot help image is missing from "
+            "❌ The DayZ Discord Bot help image is missing from "
             "`assets/help/pirates_bot_help.png`.",
             ephemeral=True,
         )
@@ -6795,16 +6795,16 @@ async def help_setup(
     )
 
     embed = discord.Embed(
-        title="☠️ Pirates Bot Help Centre",
+        title="☠️ DayZ Discord Bot Help Centre",
         description=(
-            "Everything you need to get started with Pirates Bot.\n\n"
+            "Everything you need to get started with DayZ Discord Bot.\n\n"
             "Use the guide below for commands, game integrations and "
             "dashboard setup."
         ),
         colour=0xB8860B,
     )
     embed.set_image(url="attachment://pirates_bot_help.png")
-    embed.set_footer(text="Pirates Bot • Rule the server. Command the seas.")
+    embed.set_footer(text="DayZ Discord Bot • Rule the server. Command the seas.")
 
     message = await target.send(
         embed=embed,
@@ -7042,7 +7042,7 @@ async def font_command(
         inline=False
     )
     embed.set_footer(
-        text="Pirates Bot • Font Generator"
+        text="DayZ Discord Bot • Font Generator"
     )
 
     await interaction.response.send_message(
@@ -7088,7 +7088,7 @@ def _pirates_can_moderate_member(
     if member.top_role >= bot_member.top_role:
         return (
             False,
-            "❌ I cannot moderate that member. Move the Pirates Bot role above "
+            "❌ I cannot moderate that member. Move the DayZ Discord Bot role above "
             "their highest role."
         )
 
@@ -7276,7 +7276,7 @@ async def timeout_member_command(
 
 @bot.tree.command(
     name="warn-member",
-    description="Warn a member and record the warning in Pirates Bot logs."
+    description="Warn a member and record the warning in DayZ Discord Bot logs."
 )
 @app_commands.describe(
     member="Member to warn",
