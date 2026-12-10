@@ -679,6 +679,11 @@ def _dz_fetch_log(config):
                 pass
 
 
+def _dz_read(path, default):
+    data = _read_config(path, default)
+    return data if isinstance(data, dict) else default.copy()
+
+
 def _dz_stats():
     r=_dz_read(DAYZ_STATS_FILE,{"servers":{}}); r.setdefault("servers",{}); return r
 
