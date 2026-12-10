@@ -8506,6 +8506,7 @@ async def dz_bounty_reject(interaction: discord.Interaction, claim_id: str):
     await interaction.response.send_message("Claim rejected and escrow refunded to the bounty creator.",ephemeral=True)
 
 @dz_group.command(name="bounties",description="List active DayZ bounties")
+@app_commands.guild_only()
 async def dz_bounties(interaction:discord.Interaction):
     active=[b for b in _dz_bounties().get("guilds",{}).get(str(interaction.guild_id),{}).get("items",[]) if b.get("status")=="active"]; lines=[f"🎯 **{discord.utils.escape_markdown(str(b.get('target_gamertag')))}** — **${int(b.get('amount',0)):,}**" for b in active[:20]]; await interaction.response.send_message(embed=discord.Embed(title="DayZ Bounties",description="\n".join(lines) if lines else "No active bounties.",colour=0xD5A248))
 
