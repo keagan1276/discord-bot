@@ -8371,30 +8371,41 @@ async def dz_playerlocations(interaction:discord.Interaction):
     pos=_dz_stats().get("servers",{}).get(str(interaction.guild_id),{}).get("positions",{}); lines=[f"**{discord.utils.escape_markdown(p['name'])}** — X {p['x']:.0f}, Z {p['z']:.0f}" for p in list(pos.values())[:40]]; await interaction.response.send_message(embed=discord.Embed(title="📍 Latest DayZ Player Locations",description="\n".join(lines) if lines else "No player-list positions yet.",colour=0xD5A248),ephemeral=True)
 
 @dz_group.command(name="bounty",description="Place a DayZ bounty using your shared wallet")
+@app_commands.guild_only()
 @app_commands.describe(gamertag="Target DayZ gamertag",amount="Bounty amount")
 async def dz_bounty(interaction:discord.Interaction,gamertag:str,amount:int):
-    cfg=_dz_config(interaction.guild_id); lo=max(1,int(cfg.get("minimum_bounty",100) or 100)); hi=max(lo,int(cfg.get("maximum_bounty",10000) or 10000))
-    if not lo<=amount<=hi: return await interaction.response.send_message(f"❌ Bounty must be between ${lo:,} and ${hi:,}.",ephemeral=True)
-    if not _dz_take_money(interaction.guild_id,interaction.user.id,amount): return await interaction.response.send_message("❌ Not enough money in your shared wallet.",ephemeral=True)
-    root=_dz_bounties(); guild=root["guilds"].setdefault(str(interaction.guild_id),{"items":[]}); guild.setdefault("items",[]).append({"id":secrets.token_urlsafe(8),"creator_id":str(interaction.user.id),"target_gamertag":gamertag.strip(),"amount":int(amount),"status":"active","created_at":time.time()}); _write_config(DAYZ_BOUNTIES_FILE,root); await interaction.response.send_message(f"🎯 **${amount:,}** bounty placed on **{discord.utils.escape_markdown(gamertag)}**.")
-
-@dz_group.command(name="bountyapprove",description="Approve a verified DayZ bounty claim (administrator only)")
-@app_commands.guild_only()
-@app_commands.checks.has_permissions(administrator=True)
-@app_commands.describe(claim_id="Claim ID shown in the bounty alert")
-async def dz_bounty_approve(interaction: discord.Interaction, claim_id: str):
+    cfg=_dz_config(interaction.guild_id)
+    lo=max(1,int(cfg.get("minimum_bounty",100) or 100))
+    hi=max(lo,int(cfg.get("maximum_bounty",10000) or 10000))
+    if not lo<=amount<=hi:
+        return await interaction.response.send_message(f"Bounty must be between \${lo:,} and \${hi:,}.",ephemeral=True)
+    creator_link=_dz_link(interaction.guild_id,discord_id=interaction.user.id)
+    if not creator_link:
+        return await interaction.response.send_message("Link your DayZ identity with /dz link before placing a bounty.",ephemeral=True)
+    target=gamertag.strip()
+    if not target or len(target)>64:
+        return await interaction.response.send_message("Enter a valid target gamertag.",ephemeral=True)
+    if target.casefold()==str(creator_link.get("gamertag","")).casefold():
+        return await interaction.response.send_message("You cannot place a bounty on your own linked DayZ identity.",ephemeral=True)
+    if not _dz_take_money(interaction.guild_id,interaction.user.id,amount):
+        return await interaction.response.send_message("Not enough money in your shared wallet.",ephemeral=True)
     root=_dz_bounties()
     guild=root["guilds"].setdefault(str(interaction.guild_id),{"items":[]})
-    bounty=next((b for b in guild.setdefault("items",[]) if str(b.get("id",""))==claim_id.strip() and b.get("status")=="pending_claim"),None)
-    if not bounty:
-        return await interaction.response.send_message("No pending bounty claim matches that ID.",ephemeral=True)
-    claimant=str(bounty.get("claimed_by",""))
-    if not claimant or claimant==str(bounty.get("creator_id","")):
-        return await interaction.response.send_message("This claim failed the self-claim check and cannot be paid.",ephemeral=True)
-    _dz_add_money(interaction.guild_id,claimant,int(bounty.get("amount",0)))
-    bounty.update({"status":"claimed","claimed_at":time.time(),"approved_by":str(interaction.user.id)})
+    bounty_id=secrets.token_urlsafe(8)
+    guild.setdefault("items",[]).append({"id":bounty_id,"creator_id":str(interaction.user.id),"creator_gamertag":str(creator_link.get("gamertag","")),"target_gamertag":target,"amount":int(amount),"status":"active","created_at":time.time()})
     _write_config(DAYZ_BOUNTIES_FILE,root)
-    await interaction.response.send_message(f"Approved. \${int(bounty.get('amount',0)):,} escrow paid to <@{claimant}>.",ephemeral=True)
+    await interaction.response.send_message(f"Bounty escrowed: \${amount:,} on **{discord.utils.escape_markdown(target)}**. Reference: {bounty_id}.",ephemeral=True)
+
+@dz_group.command(name="bountyclaims",description="List pending bounty claims (administrator only)")
+@app_commands.guild_only()
+@app_commands.checks.has_permissions(administrator=True)
+async def dz_bounty_claims(interaction: discord.Interaction):
+    items=_dz_bounties().get("guilds",{}).get(str(interaction.guild_id),{}).get("items",[])
+    pending=[b for b in items if b.get("status")=="pending_claim"]
+    lines=[f"ID {b.get('id','')} — {discord.utils.escape_markdown(str(b.get('target_gamertag','')))} eliminated by {discord.utils.escape_markdown(str(b.get('claimed_gamertag','Unknown')))} • \${int(b.get('amount',0)):,}" for b in pending[:20]]
+    embed=discord.Embed(title="Pending DayZ bounty claims",description="\n".join(lines)[:4000] if lines else "No pending claims.",colour=0xD5A248)
+    embed.set_footer(text="Review the kill evidence before using /dz bountyapprove.")
+    await interaction.response.send_message(embed=embed,ephemeral=True)
 
 @dz_group.command(name="bounties",description="List active DayZ bounties")
 async def dz_bounties(interaction:discord.Interaction):
