@@ -521,7 +521,7 @@ def invite_bot():
     params = {
         "client_id": client_id,
         "scope": "bot applications.commands",
-        # Pirates Bot manages channels, roles, messages, embeds and integrations.
+        # DayZ Discord Bot manages channels, roles, messages, embeds and integrations.
         # Administrator avoids partial installs where dashboard features silently fail.
         "permissions": "8",
     }
@@ -570,7 +570,7 @@ def select_server(guild_id):
 
     if str(guild_id) not in bot_guild_ids:
         flash(
-            "Pirates Bot is not connected to that server yet. "
+            "DayZ Discord Bot is not connected to that server yet. "
             "Invite the bot, wait a few seconds, then refresh this page.",
             "warning",
         )
@@ -999,7 +999,7 @@ def home():
     if status is None:
         status = {
             "online": False,
-            "bot_name": "Pirates Bot",
+            "bot_name": "DayZ Discord Bot",
             "servers": 0,
             "members": 0,
             "latency_ms": 0
@@ -1438,7 +1438,7 @@ def tickets():
             "description": "Select the type of ticket you want to open.",
             "color": "991111",
             "placeholder": "Choose a ticket type...",
-            "footer": "Pirates Bot Support",
+            "footer": "DayZ Discord Bot Support",
             "image_url": "",
             "thumbnail_url": ""
         },
@@ -1476,7 +1476,7 @@ def tickets():
     )
     panel.setdefault("color", "991111")
     panel.setdefault("placeholder", "Choose a ticket type...")
-    panel.setdefault("footer", "Pirates Bot Support")
+    panel.setdefault("footer", "DayZ Discord Bot Support")
     panel.setdefault("image_url", "")
     panel.setdefault("thumbnail_url", "")
 
@@ -3335,7 +3335,7 @@ def rules():
                 "title": "🏴‍☠️ Pirates Server Rules",
                 "description": "Choose a rules section below.",
                 "color": "991111",
-                "footer": "Pirates Bot Rules",
+                "footer": "DayZ Discord Bot Rules",
                 "image_url": "",
                 "thumbnail_url": ""
             },
