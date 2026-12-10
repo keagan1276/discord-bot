@@ -8117,6 +8117,9 @@ def _dz_faction_data(guild_id):
 
 def _dz_faction_for_user(guild, user_id):
     user_id = str(user_id)
+    link = guild.get("users", {}).get(user_id, {})
+    if link.get("verified") is not True:
+        return None
     for faction in guild.get("factions", {}).values():
         if user_id == str(faction.get("leader_id")) or user_id in [str(x) for x in faction.get("members", [])]:
             return faction
@@ -8134,9 +8137,9 @@ async def dz_faction_create(interaction: discord.Interaction, name: str):
     if not interaction.guild:
         return await interaction.response.send_message("Use this command in your Discord server.", ephemeral=True)
     root, guild = _dz_faction_data(interaction.guild_id)
-    link = guild["users"].get(str(interaction.user.id))
+    link = _dz_link(interaction.guild_id, discord_id=interaction.user.id)
     if not link:
-        return await interaction.response.send_message("Link your DayZ identity first with /dz link.", ephemeral=True)
+        return await interaction.response.send_message("Submit /dz link and wait for administrator verification before creating a faction.", ephemeral=True)
     if _dz_faction_for_user(guild, interaction.user.id):
         return await interaction.response.send_message("You already belong to a faction. Leave it before creating another.", ephemeral=True)
     clean = name.strip()
@@ -8160,8 +8163,8 @@ async def dz_faction_invite(interaction: discord.Interaction, member: discord.Me
         return await interaction.response.send_message("Only your faction leader or officers can invite members.", ephemeral=True)
     if member.bot or member.id == interaction.user.id:
         return await interaction.response.send_message("Choose another server member.", ephemeral=True)
-    if str(member.id) not in guild["users"]:
-        return await interaction.response.send_message("That member must link their DayZ identity with /dz link first.", ephemeral=True)
+    if not _dz_link(interaction.guild_id, discord_id=member.id):
+        return await interaction.response.send_message("That member must submit /dz link and receive administrator verification first.", ephemeral=True)
     if _dz_faction_for_user(guild, member.id):
         return await interaction.response.send_message("That member already belongs to a faction.", ephemeral=True)
     guild["invites"][str(member.id)] = {"faction_id": faction["id"], "invited_by": str(interaction.user.id), "created_at": time.time()}
@@ -8172,10 +8175,10 @@ async def dz_faction_invite(interaction: discord.Interaction, member: discord.Me
 @app_commands.guild_only()
 async def dz_faction_accept(interaction: discord.Interaction):
     root, guild = _dz_faction_data(interaction.guild_id)
-    link = guild["users"].get(str(interaction.user.id))
+    link = _dz_link(interaction.guild_id, discord_id=interaction.user.id)
     invite = guild["invites"].get(str(interaction.user.id))
     if not link:
-        return await interaction.response.send_message("Link your DayZ identity first with /dz link.", ephemeral=True)
+        return await interaction.response.send_message("Submit /dz link and wait for administrator verification before joining a faction.", ephemeral=True)
     if _dz_faction_for_user(guild, interaction.user.id):
         return await interaction.response.send_message("You already belong to a faction.", ephemeral=True)
     if invite and time.time() - float(invite.get("created_at", 0) or 0) > 7 * 86400:
@@ -8405,7 +8408,7 @@ async def dz_link_approve(interaction: discord.Interaction, member: discord.Memb
         return await interaction.response.send_message("No pending DayZ identity link was found for that member.",ephemeral=True)
     positions=_dz_stats().get("servers",{}).get(str(interaction.guild_id),{}).get("positions",{})
     gamertag=str(record.get("gamertag","")).casefold()
-    matches=[(guid,pos) for guid,pos in positions.items() if str(pos.get("name","")).casefold()==gamertag]
+    matches=[(guid,pos) for guid,pos in positions.items() if str(pos.get("name","")).casefold()==gamertag and time.time()-float(pos.get("updated_at",0) or 0)<=900]
     supplied=str(record.get("guid","")).strip()
     if supplied:
         matches=[item for item in matches if str(item[0]).casefold()==supplied.casefold()]
