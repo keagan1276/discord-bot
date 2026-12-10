@@ -8019,7 +8019,7 @@ async def _dz_economy(gid,config,event):
     root=_dz_bounties()
     guild=root["guilds"].setdefault(str(gid),{"items":[]})
     target=str(event.get("victim","")).casefold()
-    killer_guid=str(event.get("killer_guid","")).casefold()
+    victim_guid=str(event.get("killer_guid","")).casefold()
     victim_guid=str(event.get("victim_guid","")).casefold()
     if not killer_id or not killer_guid or not victim_guid or killer_guid==victim_guid:
         return
@@ -8035,7 +8035,11 @@ async def _dz_economy(gid,config,event):
     guild["kill_history"]=history[-500:]
     pending=[]
     for bounty in guild.setdefault("items",[]):
-        if bounty.get("status")!="active" or str(bounty.get("target_gamertag","")).casefold()!=target:
+        if bounty.get("status")!="active":
+            continue
+        if bounty.get("target_guid"):
+            if str(bounty.get("target_guid","")).casefold()!=victim_guid: continue
+        elif str(bounty.get("target_gamertag","")).casefold()!=target:
             continue
         if str(bounty.get("creator_id",""))==str(killer_id):
             continue
@@ -8426,14 +8430,17 @@ async def dz_bounty(interaction:discord.Interaction,gamertag:str,amount:int):
     target=gamertag.strip()
     if not target or len(target)>64:
         return await interaction.response.send_message("Enter a valid target gamertag.",ephemeral=True)
-    if target.casefold()==str(creator_link.get("gamertag","")).casefold():
+    target_uid,target_link=_dz_link(interaction.guild_id,gamertag=target)
+    if not target_link or not str(target_link.get("guid","")).strip():
+        return await interaction.response.send_message("The target must have a linked DayZ identity with a verified GUID before a bounty can be placed.",ephemeral=True)
+    if str(target_uid)==str(interaction.user.id):
         return await interaction.response.send_message("You cannot place a bounty on your own linked DayZ identity.",ephemeral=True)
     if not _dz_take_money(interaction.guild_id,interaction.user.id,amount):
         return await interaction.response.send_message("Not enough money in your shared wallet.",ephemeral=True)
     root=_dz_bounties()
     guild=root["guilds"].setdefault(str(interaction.guild_id),{"items":[]})
     bounty_id=secrets.token_urlsafe(8)
-    guild.setdefault("items",[]).append({"id":bounty_id,"creator_id":str(interaction.user.id),"creator_gamertag":str(creator_link.get("gamertag","")),"target_gamertag":target,"amount":int(amount),"status":"active","created_at":time.time()})
+    guild.setdefault("items",[]).append({"id":bounty_id,"creator_id":str(interaction.user.id),"creator_gamertag":str(creator_link.get("gamertag","")),"target_gamertag":target,"target_guid":str(target_link.get("guid","")),"amount":int(amount),"status":"active","created_at":time.time()})
     _write_config(DAYZ_BOUNTIES_FILE,root)
     await interaction.response.send_message(f"Bounty escrowed: ${amount:,} on **{discord.utils.escape_markdown(target)}**. Reference: {bounty_id}.",ephemeral=True)
 
