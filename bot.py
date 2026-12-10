@@ -7903,7 +7903,7 @@ def _dz_fetch_log(config):
         except Exception: pass
     return buf.getvalue().decode("utf-8",errors="replace")
 
-_DZ_POS = re.compile(r'Player\s+"(?P<name>[^"]+)"\s+\(id=(?P<guid>[^,\)\s]+)(?:,\s*(?P<x2>-?\d+(?:\.\d+)?),\s*(?P<z2>-?\d+(?:\.\d+)?)>|\s+pos=<(?P<x3>-?\d+(?:\.\d+)?),\s*(?P<z3>-?\d+(?:\.\d+)?)(?:,\s*(?P<y3>-?\d+(?:\.\d+)?))?>)', re.I)
+_DZ_POS = re.compile(r'Player\s+"(?P<name>[^"]+)"\s+(?:\(DEAD\)\s+)?\(id=(?P<guid>[^,\)\s]+)(?:,\s*(?P<x2>-?\d+(?:\.\d+)?),\s*(?P<z2>-?\d+(?:\.\d+)?)>|\s+pos=<(?P<x3>-?\d+(?:\.\d+)?),\s*(?P<z3>-?\d+(?:\.\d+)?)(?:,\s*(?P<y3>-?\d+(?:\.\d+)?))?>)', re.I)
 _DZ_KILL = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+\(DEAD\).*?id=(?P<victim_id>[^,\)\s]+).*?killed by Player\s+"(?P<killer>[^"]+)"\s+\(id=(?P<killer_id>[^,\)\s]+).*?\)\s+with\s+(?P<weapon>.+?)\s+from\s+(?P<distance>-?\d+(?:\.\d+)?)\s+meters', re.I)
 _DZ_HIT = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+\(id=(?P<victim_id>[^,\)\s]+).*?\)\[HP:\s*(?P<hp>-?\d+(?:\.\d+)?)\]\s+hit by\s+(?P<details>.*)$', re.I)
 _DZ_HIT_DETAILS = re.compile(r'^(?P<attacker>.+?)(?:\s+into\s+(?P<bodypart>.+?)\s+for\s+(?P<damage>-?\d+(?:\.\d+)?)\s+damage\s+\((?P<damage_type>[^)]+)\))?(?:\s+with\s+(?P<weapon>.+?))?(?:\s+from\s+(?P<distance>-?\d+(?:\.\d+)?)\s+meters)?$', re.I)
