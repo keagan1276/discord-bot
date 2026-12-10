@@ -7963,8 +7963,11 @@ def _dz_parse(raw):
     return events,positions
 def _dz_link(guild_id, discord_id=None, guid=None, gamertag=None):
     root=_dz_players(); guild=root["guilds"].setdefault(str(guild_id),{"users":{}}); users=guild.setdefault("users",{})
-    if discord_id is not None: return users.get(str(discord_id))
+    if discord_id is not None:
+        record=users.get(str(discord_id))
+        return record if record and record.get("verified") is True else None
     for uid,r in users.items():
+        if r.get("verified") is not True: continue
         if guid and str(r.get("guid","")).casefold()==str(guid).casefold(): return uid,r
         if gamertag and str(r.get("gamertag","")).casefold()==str(gamertag).casefold(): return uid,r
     return None,None
@@ -8386,10 +8389,46 @@ async def dz_link(interaction:discord.Interaction,gamertag:str,guid:str=""):
         if other_id!=uid and ((clean_guid and str(record.get("guid","")).casefold()==clean_guid.casefold()) or str(record.get("gamertag","")).casefold()==clean.casefold()):
             return await interaction.response.send_message("That DayZ identity is already linked to another Discord account. Ask a server admin to resolve it.",ephemeral=True)
     existing=guild["users"].get(uid,{})
-    existing.update({"gamertag":clean,"guid":clean_guid,"linked_at":time.time(),"discord_name":str(interaction.user)})
+    existing.update({"gamertag":clean,"guid":clean_guid,"linked_at":time.time(),"discord_name":str(interaction.user),"verified":False,"verification_status":"pending"})
     guild["users"][uid]=existing
     _write_config(DAYZ_PLAYERS_FILE,root)
-    await interaction.response.send_message(f"✅ Linked {interaction.user.mention} to **{discord.utils.escape_markdown(clean)}**.",ephemeral=True)
+    await interaction.response.send_message(f"Link request submitted for **{discord.utils.escape_markdown(clean)}**. A server administrator must verify your identity before you can use private faction locations or bounty features.",ephemeral=True)
+
+@dz_group.command(name="linkapprove",description="Verify a player's DayZ identity (administrator only)")
+@app_commands.guild_only()
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(member="Discord member with a pending DayZ link")
+async def dz_link_approve(interaction: discord.Interaction, member: discord.Member):
+    root,guild=_dz_faction_data(interaction.guild_id)
+    record=guild["users"].get(str(member.id))
+    if not record or record.get("verified") is True:
+        return await interaction.response.send_message("No pending DayZ identity link was found for that member.",ephemeral=True)
+    positions=_dz_stats().get("servers",{}).get(str(interaction.guild_id),{}).get("positions",{})
+    gamertag=str(record.get("gamertag","")).casefold()
+    matches=[(guid,pos) for guid,pos in positions.items() if str(pos.get("name","")).casefold()==gamertag]
+    supplied=str(record.get("guid","")).strip()
+    if supplied:
+        matches=[item for item in matches if str(item[0]).casefold()==supplied.casefold()]
+    if len(matches)!=1:
+        return await interaction.response.send_message("Could not uniquely match that gamertag and GUID to the latest Nitrado player snapshots. Confirm the player's identity and wait for a fresh PlayerList log before approving.",ephemeral=True)
+    guid,pos=matches[0]
+    record.update({"guid":str(guid),"verified":True,"verification_status":"verified","verified_by":str(interaction.user.id),"verified_at":time.time(),"gamertag":str(pos.get("name",record.get("gamertag","")))})
+    _write_config(DAYZ_PLAYERS_FILE,root)
+    await interaction.response.send_message(f"Verified {member.mention} as **{discord.utils.escape_markdown(str(record.get('gamertag','')))}**. Private faction features are now available.",ephemeral=True)
+
+@dz_group.command(name="linkreject",description="Reject a pending DayZ identity link (administrator only)")
+@app_commands.guild_only()
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(member="Discord member with a pending DayZ link")
+async def dz_link_reject(interaction: discord.Interaction, member: discord.Member):
+    root,guild=_dz_faction_data(interaction.guild_id)
+    record=guild["users"].get(str(member.id))
+    if not record or record.get("verified") is True:
+        return await interaction.response.send_message("No pending DayZ identity link was found for that member.",ephemeral=True)
+    guild["users"].pop(str(member.id),None)
+    guild["invites"].pop(str(member.id),None)
+    _write_config(DAYZ_PLAYERS_FILE,root)
+    await interaction.response.send_message("Pending DayZ identity link rejected.",ephemeral=True)
 
 @dz_group.command(name="whereami",description="Show your latest DayZ coordinates")
 async def dz_whereami(interaction:discord.Interaction):
