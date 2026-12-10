@@ -607,6 +607,15 @@ def _guild_feature_write(path, guild_id, settings):
     return root
 
 
+def _dz_servers():
+    """Return the per-Discord-server DayZ settings stored in dayz.json."""
+    data = _read_config(DAYZ_FILE, {"servers": {}})
+    if not isinstance(data, dict):
+        return {}
+    servers = data.get("servers", {})
+    return servers if isinstance(servers, dict) else {}
+
+
 @app.route("/api/dashboard/settings/dayz/<guild_id>", methods=["GET"])
 def dashboard_get_dayz_settings(guild_id):
     if not dashboard_authorized():
