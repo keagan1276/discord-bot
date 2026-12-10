@@ -663,7 +663,12 @@ def _dz_fetch_log(config):
             "Nitrado FTPS host, username, password and admin log path are required."
         )
 
-    directory = posixpath.dirname(configured_path.rstrip("/")) or "."
+    clean_path = configured_path.rstrip("/")
+    directory = (
+        posixpath.dirname(clean_path) or "."
+        if clean_path.lower().endswith(".adm")
+        else clean_path
+    )
     ftp = ftplib.FTP_TLS(timeout=25)
     buffer = io.BytesIO()
     try:
