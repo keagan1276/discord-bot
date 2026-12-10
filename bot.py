@@ -7903,10 +7903,11 @@ def _dz_fetch_log(config):
         except Exception: pass
     return buf.getvalue().decode("utf-8",errors="replace")
 
-_DZ_POS = re.compile(r'Player\s+"(?P<name>[^"]+)"\s*\(.*?id=(?P<guid>[^,\)\s]+).*?pos=<(?P<x>-?\d+(?:\.\d+)?),\s*(?P<z>-?\d+(?:\.\d+)?),\s*(?P<y>-?\d+(?:\.\d+)?)>', re.I)
-_DZ_KILL = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+\(DEAD\).*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?killed by Player\s+"(?P<killer>[^"]+)"\s+\(id=(?P<killer_id>[^,\)\s]+).*?pos=<(?P<kx>-?\d+(?:\.\d+)?),\s*(?P<kz>-?\d+(?:\.\d+)?),\s*(?P<ky>-?\d+(?:\.\d+)?)>\)\s+with\s+(?P<weapon>.+?)\s+from\s+(?P<distance>-?\d+(?:\.\d+)?)\s+meters', re.I)
-_DZ_HIT = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+\(id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>\)\[HP:\s*(?P<hp>-?\d+(?:\.\d+)?)\]\s+hit by\s+(?P<attacker>.+?)\s+into\s+(?P<bodypart>.+?)\s+for\s+(?P<damage>-?\d+(?:\.\d+)?)\s+damage\s+\((?P<damage_type>[^)]+)\)(?:\s+with\s+(?P<weapon>.+?))?(?:\s+from\s+(?P<distance>-?\d+(?:\.\d+)?)\s+meters)?$', re.I)
-_DZ_DEATH = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+(?:\(DEAD\)\s+)?\(id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?(?P<reason>committed suicide|bled out|killed by Infected|died\.)', re.I)
+_DZ_POS = re.compile(r'Player\s+"(?P<name>[^"]+)"\s+\(id=(?P<guid>[^,\)\s]+)(?:,\s*(?P<x2>-?\d+(?:\.\d+)?),\s*(?P<z2>-?\d+(?:\.\d+)?)>|\s+pos=<(?P<x3>-?\d+(?:\.\d+)?),\s*(?P<z3>-?\d+(?:\.\d+)?)(?:,\s*(?P<y3>-?\d+(?:\.\d+)?))?>)', re.I)
+_DZ_KILL = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+\(DEAD\).*?id=(?P<victim_id>[^,\)\s]+).*?killed by Player\s+"(?P<killer>[^"]+)"\s+\(id=(?P<killer_id>[^,\)\s]+).*?\)\s+with\s+(?P<weapon>.+?)\s+from\s+(?P<distance>-?\d+(?:\.\d+)?)\s+meters', re.I)
+_DZ_HIT = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+\(id=(?P<victim_id>[^,\)\s]+).*?\)\[HP:\s*(?P<hp>-?\d+(?:\.\d+)?)\]\s+hit by\s+(?P<details>.*)$', re.I)
+_DZ_HIT_DETAILS = re.compile(r'^(?P<attacker>.+?)(?:\s+into\s+(?P<bodypart>.+?)\s+for\s+(?P<damage>-?\d+(?:\.\d+)?)\s+damage\s+\((?P<damage_type>[^)]+)\))?(?:\s+with\s+(?P<weapon>.+?))?(?:\s+from\s+(?P<distance>-?\d+(?:\.\d+)?)\s+meters)?$', re.I)
+_DZ_DEATH = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+.*?id=(?P<victim_id>[^,\)\s]+).*?(?P<reason>committed suicide|bled out|killed by Infected|died\.)', re.I)
 
 def _dz_parse(raw):
     events, positions = [], {}
@@ -7915,18 +7916,28 @@ def _dz_parse(raw):
         line=line.strip()
         if not line: continue
         sm=re.match(r'^(\d{2}:\d{2}:\d{2})\s*\|',line); stamp=sm.group(1) if sm else ""
-        p=_DZ_POS.search(line)
-        if p:
-            g=p.groupdict(); positions[g["guid"]]={"name":g["name"],"guid":g["guid"],"x":float(g["x"]),"z":float(g["z"]),"y":float(g["y"]),"updated_at":time.time(),"online":True}
+        player_matches=list(_DZ_POS.finditer(line))
+        for p in player_matches:
+            g=p.groupdict(); x=g.get("x2") or g.get("x3"); z=g.get("z2") or g.get("z3"); y=g.get("y3") or 0
+            positions[g["guid"]]={"name":g["name"],"guid":g["guid"],"x":float(x),"z":float(z),"y":float(y),"updated_at":time.time(),"online":True}
         em=re.search(r'Player\s+"[^"]+"\s+\(id=([^,\)\s]+).*?performed EmoteSuicide\b',line,re.I)
         if em: suicide_emotes[em.group(1)]=stamp
         m=_DZ_KILL.search(line)
         if m:
-            g=m.groupdict(); events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"kill","killer":g["killer"],"killer_guid":g["killer_id"],"victim":g["victim"],"victim_guid":g["victim_id"],"weapon":g["weapon"].strip(),"distance":float(g["distance"]),"killer_pos":{"x":float(g["kx"]),"z":float(g["kz"]),"y":float(g["ky"])},"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"timestamp":stamp,"raw":line}); continue
+            g=m.groupdict(); victim_pos=next((p for p in player_matches if p.group("name")==g["victim"]),None); killer_pos=next((p for p in player_matches if p.group("name")==g["killer"]),None)
+            def _coords(p):
+                if not p: return {"x":0.0,"z":0.0,"y":0.0}
+                v=p.groupdict(); return {"x":float(v.get("x2") or v.get("x3")),"z":float(v.get("z2") or v.get("z3")),"y":float(v.get("y3") or 0)}
+            events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"kill","killer":g["killer"],"killer_guid":g["killer_id"],"victim":g["victim"],"victim_guid":g["victim_id"],"weapon":g["weapon"].strip(),"distance":float(g["distance"]),"killer_pos":_coords(killer_pos),"victim_pos":_coords(victim_pos),"timestamp":stamp,"raw":line}); continue
         h=_DZ_HIT.search(line)
         if h:
-            g=h.groupdict(); attacker=g["attacker"].strip(); am=re.search(r'Player\s+"(?P<name>[^"]+)"\s+\(id=(?P<guid>[^,\)\s]+).*?pos=<(?P<x>-?\d+(?:\.\d+)?),\s*(?P<z>-?\d+(?:\.\d+)?),\s*(?P<y>-?\d+(?:\.\d+)?)>',attacker,re.I)
-            events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"hit","victim":g["victim"],"victim_guid":g["victim_id"],"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"hp":float(g["hp"]),"damage":float(g["damage"]),"bodypart":g["bodypart"].strip(),"damage_type":g["damage_type"].strip(),"weapon":(g.get("weapon") or g["damage_type"]).strip(),"distance":float(g["distance"]) if g.get("distance") else None,"attacker_type":"player" if am else attacker,"attacker":am.group("name") if am else attacker,"attacker_guid":am.group("guid") if am else "","attacker_pos":{"x":float(am.group("x")),"z":float(am.group("z")),"y":float(am.group("y"))} if am else None,"timestamp":stamp,"raw":line}); continue
+            g=h.groupdict(); details=_DZ_HIT_DETAILS.match(g["details"].strip())
+            if details:
+                d=details.groupdict(); attacker=d["attacker"].strip(); attacker_name=re.match(r'Player\s+"([^"]+)"',attacker,re.I)
+                victim_pos=next((p for p in player_matches if p.group("name")==g["victim"]),None)
+                v=victim_pos.groupdict() if victim_pos else {}; vx=v.get("x2") or v.get("x3") or 0; vz=v.get("z2") or v.get("z3") or 0; vy=v.get("y3") or 0
+                events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"hit","victim":g["victim"],"victim_guid":g["victim_id"],"victim_pos":{"x":float(vx),"z":float(vz),"y":float(vy)},"hp":float(g["hp"]),"damage":float(d["damage"]) if d.get("damage") is not None else None,"bodypart":(d.get("bodypart") or "Unknown").strip(),"damage_type":(d.get("damage_type") or "").strip(),"weapon":(d.get("weapon") or d.get("damage_type") or d["attacker"]).strip(),"distance":float(d["distance"]) if d.get("distance") else None,"attacker_type":"player" if attacker_name else attacker.split()[0],"attacker":attacker_name.group(1) if attacker_name else attacker,"timestamp":stamp,"raw":line})
+            continue
         d=_DZ_DEATH.search(line)
         if d:
             g=d.groupdict(); reason=g["reason"].lower()
@@ -7941,7 +7952,9 @@ def _dz_parse(raw):
                 existing=death_candidates[key]
                 if reason=="suicide" or existing.get("reason")!="suicide": existing["reason"]=reason
                 existing["raw"]=line
-            else: death_candidates[key]={"id":hashlib.sha256(("death|"+g["victim_id"]+"|"+(stamp or line)).encode()).hexdigest(),"type":"death","victim":g["victim"],"victim_guid":g["victim_id"],"reason":reason,"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"timestamp":stamp,"raw":line}
+            else:
+                v=next((p for p in player_matches if p.group("name")==g["victim"]),None); q=v.groupdict() if v else {}; x=q.get("x2") or q.get("x3") or 0; z=q.get("z2") or q.get("z3") or 0; y=q.get("y3") or 0
+                death_candidates[key]={"id":hashlib.sha256(("death|"+g["victim_id"]+"|"+(stamp or line)).encode()).hexdigest(),"type":"death","victim":g["victim"],"victim_guid":g["victim_id"],"reason":reason,"victim_pos":{"x":float(x),"z":float(z),"y":float(y)},"timestamp":stamp,"raw":line}
         dc=re.search(r'Player\s+"([^"]+)"\s+\(id=([^,\)\s]+).*?disconnected',line,re.I)
         if dc and dc.group(2) in positions: positions[dc.group(2)]["online"]=False
     events.extend(death_candidates.values()); events.sort(key=lambda e:e.get("timestamp",""))
@@ -7973,7 +7986,7 @@ def _dz_update_stats(root,gid,event):
 async def _dz_post(config,event):
     kind=event.get("type")
     if kind=="hit":
-        if float(event.get("damage",0) or 0)<=0: return
+        if event.get("damage") is not None and float(event.get("damage") or 0)<=0: return
         channel_key="hitfeed_channel"
     else: channel_key="killfeed_channel" if kind=="kill" else "deathfeed_channel"
     ch=_find_text_channel(config.get(channel_key))
@@ -7987,7 +8000,7 @@ async def _dz_post(config,event):
             p=event.get("victim_pos",{}); e.add_field(name="Location",value=f"X {p.get('x',0):.0f} • Z {p.get('z',0):.0f}",inline=False)
     elif kind=="hit":
         attacker=event.get("attacker","Unknown"); e=discord.Embed(title="🎯 DayZ Hitfeed",description=f"**{discord.utils.escape_markdown(str(attacker))}** hit **{discord.utils.escape_markdown(event['victim'])}**",colour=colour,timestamp=datetime.now(timezone.utc))
-        e.add_field(name="Damage",value=f"{float(event.get('damage',0)):.1f}"); e.add_field(name="Body part",value=str(event.get("bodypart","Unknown"))[:1024]); e.add_field(name="Weapon / source",value=str(event.get("weapon","Unknown"))[:1024])
+        e.add_field(name="Damage",value=f"{float(event['damage']):.1f}" if event.get("damage") is not None else "Unreported"); e.add_field(name="Body part",value=str(event.get("bodypart","Unknown"))[:1024]); e.add_field(name="Weapon / source",value=str(event.get("weapon","Unknown"))[:1024])
         if event.get("distance") is not None: e.add_field(name="Distance",value=f"{event['distance']:.1f} m")
         if event.get("attacker_type")!="player": e.add_field(name="Source",value=str(event.get("attacker_type","Unknown"))[:1024])
     else:
