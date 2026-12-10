@@ -792,17 +792,20 @@ def _dz_location_name(map_name, position):
     return place[0] if distance <= 1800 else f"Near {place[0]}"
 
 
-def _dz_update_online(online_players, event):
+def _dz_update_online(online_players, event, historical=False):
     guid = str(event.get("player_guid") or "")
     if not guid:
         return
     if event.get("type") == "join":
         existing = online_players.get(guid, {})
+        has_position = bool(event.get("position") or existing.get("position"))
         online_players[guid] = {
             "name": event.get("player", "Unknown player"),
             "guid": guid,
             "position": event.get("position") or existing.get("position"),
             "last_seen": time.time(),
+            "announced": True if historical else bool(existing.get("announced") or event.get("position")),
+            "pending_join": False if historical else bool(existing.get("pending_join") or not has_position),
         }
     elif event.get("type") == "leave":
         online_players.pop(guid, None)
@@ -980,7 +983,7 @@ async def dayz_log_loop():
                 if rebuild_online and filename == latest_filename:
                     for historical_event in events:
                         if historical_event["type"] in {"join", "leave"}:
-                            _dz_update_online(online_players, historical_event)
+                            _dz_update_online(online_players, historical_event, historical=True)
                 file_seen = seen_by_file.get(filename)
                 if (
                     file_seen is None
@@ -1030,9 +1033,13 @@ async def dayz_log_loop():
                                 }
                         # DayZ 1.29+ can log a second "connected" line on respawn.
                         # Only announce a join when the player changes from offline to online.
+                        existing_player = online_players.get(player_guid, {})
                         should_post = (
                             event["type"] == "leave"
-                            or player_guid not in online_players
+                            or (
+                                event.get("position") is not None
+                                and not existing_player.get("announced", False)
+                            )
                         )
                         if should_post:
                             await _dz_post(config, event)
@@ -1052,6 +1059,19 @@ async def dayz_log_loop():
                             "y": latest_position["y"],
                         }
                         online_player["last_seen"] = latest_position.get("updated_at", time.time())
+                        if (
+                            not rebuild_online
+                            and online_player.get("pending_join")
+                            and not online_player.get("announced")
+                        ):
+                            await _dz_post(config, {
+                                "type": "join",
+                                "player": online_player.get("name", "Unknown player"),
+                                "player_guid": player_guid,
+                                "position": online_player["position"],
+                            })
+                            online_player["announced"] = True
+                            online_player["pending_join"] = False
 
                 seen_by_file[filename] = event_ids[-1000:]
                 if new_events:
