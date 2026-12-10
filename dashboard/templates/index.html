@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}
-Pirates Bot Dashboard
+DayZ Discord Bot Dashboard
 {% endblock %}
 
 {% block page_name %}
@@ -9,7 +9,7 @@ Dashboard
 {% endblock %}
 
 {% block eyebrow %}
-PIRATES BOT
+DAYZ DISCORD BOT
 {% endblock %}
 
 {% block heading %}
@@ -136,7 +136,7 @@ title="Refresh"
 <section class="hero-banner">
     <img
         src="{{ url_for('static', filename='images/pirates-bot-banner.png') }}"
-        alt="Pirates Bot banner"
+        alt="DayZ Discord Bot banner"
     >
 
     <div class="hero-shade"></div>
@@ -330,9 +330,9 @@ title="Refresh"
 
                             <small>
                                 {% if bot_status.online %}
-                                    Pirates Bot is online and connected.
+                                    DayZ Discord Bot is online and connected.
                                 {% else %}
-                                    Pirates Bot is currently offline.
+                                    DayZ Discord Bot is currently offline.
                                 {% endif %}
                             </small>
                         </div>
@@ -443,7 +443,7 @@ title="Refresh"
                 <img
 				src="{{ url_for('static', filename='images/pirates-bot-logo.png') }}"
 				class="bot-avatar"
-				alt="Pirates Bot"
+				alt="DayZ Discord Bot"
 				>
 
                 <h3>
