@@ -8072,8 +8072,9 @@ def _dz_faction_name(faction):
 dz_faction_group = app_commands.Group(name="faction", description="Create and manage player-led DayZ factions")
 
 @dz_faction_group.command(name="create", description="Create a player-led DayZ faction")
+@app_commands.guild_only()
 @app_commands.describe(name="Faction name")
-async def dz_faction_create(interaction: discord.Interaction, name: app_commands.Range[str, 3, 32]):
+async def dz_faction_create(interaction: discord.Interaction, name: str):
     if not interaction.guild:
         return await interaction.response.send_message("Use this command in your Discord server.", ephemeral=True)
     root, guild = _dz_faction_data(interaction.guild_id)
@@ -8094,6 +8095,7 @@ async def dz_faction_create(interaction: discord.Interaction, name: app_commands
     await interaction.response.send_message(f"Faction **{_dz_faction_name(guild['factions'][faction_id])}** created. You are its leader.", ephemeral=True)
 
 @dz_faction_group.command(name="invite", description="Invite a linked Discord member to your faction")
+@app_commands.guild_only()
 @app_commands.describe(member="Discord member to invite")
 async def dz_faction_invite(interaction: discord.Interaction, member: discord.Member):
     root, guild = _dz_faction_data(interaction.guild_id)
@@ -8111,6 +8113,7 @@ async def dz_faction_invite(interaction: discord.Interaction, member: discord.Me
     await interaction.response.send_message(f"Invitation recorded for {member.mention}. They can use /dz faction accept to join **{_dz_faction_name(faction)}**.", ephemeral=True)
 
 @dz_faction_group.command(name="accept", description="Accept your pending faction invitation")
+@app_commands.guild_only()
 async def dz_faction_accept(interaction: discord.Interaction):
     root, guild = _dz_faction_data(interaction.guild_id)
     link = guild["users"].get(str(interaction.user.id))
@@ -8129,6 +8132,7 @@ async def dz_faction_accept(interaction: discord.Interaction):
     await interaction.response.send_message(f"You joined **{_dz_faction_name(faction)}**.", ephemeral=True)
 
 @dz_faction_group.command(name="leave", description="Leave your current faction")
+@app_commands.guild_only()
 async def dz_faction_leave(interaction: discord.Interaction):
     root, guild = _dz_faction_data(interaction.guild_id)
     faction = _dz_faction_for_user(guild, interaction.user.id)
@@ -8144,6 +8148,7 @@ async def dz_faction_leave(interaction: discord.Interaction):
     await interaction.response.send_message(f"You left **{_dz_faction_name(faction)}**.", ephemeral=True)
 
 @dz_faction_group.command(name="disband", description="Disband your faction (leader only)")
+@app_commands.guild_only()
 async def dz_faction_disband(interaction: discord.Interaction):
     root, guild = _dz_faction_data(interaction.guild_id)
     faction = _dz_faction_for_user(guild, interaction.user.id)
@@ -8161,6 +8166,7 @@ async def dz_faction_disband(interaction: discord.Interaction):
     await interaction.response.send_message("Your faction has been disbanded.", ephemeral=True)
 
 @dz_faction_group.command(name="officer", description="Promote or demote a faction member (leader only)")
+@app_commands.guild_only()
 @app_commands.describe(member="Faction member", action="Promote to officer or remove officer status")
 @app_commands.choices(action=[app_commands.Choice(name="Promote", value="promote"), app_commands.Choice(name="Demote", value="demote")])
 async def dz_faction_officer(interaction: discord.Interaction, member: discord.Member, action: app_commands.Choice[str]):
@@ -8183,6 +8189,7 @@ async def dz_faction_officer(interaction: discord.Interaction, member: discord.M
     await interaction.response.send_message(result, ephemeral=True)
 
 @dz_faction_group.command(name="kick", description="Remove a member from your faction")
+@app_commands.guild_only()
 @app_commands.describe(member="Faction member to remove")
 async def dz_faction_kick(interaction: discord.Interaction, member: discord.Member):
     root, guild = _dz_faction_data(interaction.guild_id)
@@ -8205,6 +8212,7 @@ async def dz_faction_kick(interaction: discord.Interaction, member: discord.Memb
     await interaction.response.send_message(f"{member.mention} was removed from **{_dz_faction_name(faction)}**.", ephemeral=True)
 
 @dz_faction_group.command(name="info", description="Show your faction and roster")
+@app_commands.guild_only()
 async def dz_faction_info(interaction: discord.Interaction):
     root, guild = _dz_faction_data(interaction.guild_id)
     faction = _dz_faction_for_user(guild, interaction.user.id)
@@ -8221,6 +8229,7 @@ async def dz_faction_info(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 @dz_faction_group.command(name="map", description="Privately view the latest positions of your faction")
+@app_commands.guild_only()
 async def dz_faction_map(interaction: discord.Interaction):
     root, guild = _dz_faction_data(interaction.guild_id)
     faction = _dz_faction_for_user(guild, interaction.user.id)
