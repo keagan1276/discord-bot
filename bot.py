@@ -997,12 +997,12 @@ async def dayz_log_loop():
                 ).hexdigest() if previous_count is not None else None
 
                 if previous_count is None:
-                    if not tracking_initialized:
-                        # First-ever poll (or migration from older state):
-                        # baseline existing files to avoid replaying history.
+                    if not tracking_initialized or filename in seen_by_file:
+                        # First-ever poll or migration from the older event-ID
+                        # tracker: existing files are history, not new events.
                         new_lines = []
                     else:
-                        # A newly-created .ADM file is a live log rotation.
+                        # A genuinely new .ADM file is a live log rotation.
                         new_lines = lines
                         if filename == latest_filename:
                             online_players.clear()
