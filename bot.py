@@ -763,7 +763,7 @@ async def _dz_economy(gid,config,event):
     if killer_id and config.get("pay_per_kill_enabled",False): _dz_add_money(gid,killer_id,int(config.get("pay_per_kill",0) or 0))
     root=_dz_bounties(); guild=root["guilds"].setdefault(str(gid),{"items":[]}); target=str(event.get("victim","")).casefold(); claimed=[b for b in guild.setdefault("items",[]) if b.get("status")=="active" and str(b.get("target_gamertag","")).casefold()==target]
     if killer_id and claimed:
-        total=sum(int(b.get("amount",0)) for b in claimed); _dz_add_money(guild_id,killer_id,total)
+        total=sum(int(b.get("amount",0)) for b in claimed); _dz_add_money(gid,killer_id,total)
         for b in claimed: b.update(status="claimed",claimed_by=str(killer_id),claimed_at=time.time())
         _write_config(DAYZ_BOUNTIES_FILE,root)
 
