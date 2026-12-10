@@ -7925,10 +7925,12 @@ def _dz_parse(raw):
         m=_DZ_KILL.search(line)
         if m:
             g=m.groupdict(); victim_pos=next((p for p in player_matches if p.group("name")==g["victim"]),None); killer_pos=next((p for p in player_matches if p.group("name")==g["killer"]),None)
-            def _coords(p):
-                if not p: return {"x":0.0,"z":0.0,"y":0.0}
-                v=p.groupdict(); return {"x":float(v.get("x2") or v.get("x3")),"z":float(v.get("z2") or v.get("z3")),"y":float(v.get("y3") or 0)}
-            events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"kill","killer":g["killer"],"killer_guid":g["killer_id"],"victim":g["victim"],"victim_guid":g["victim_id"],"weapon":g["weapon"].strip(),"distance":float(g["distance"]),"killer_pos":_coords(killer_pos),"victim_pos":_coords(victim_pos),"timestamp":stamp,"raw":line}); continue
+            def _coords(p,guid):
+                if p:
+                    v=p.groupdict(); return {"x":float(v.get("x2") or v.get("x3")),"z":float(v.get("z2") or v.get("z3")),"y":float(v.get("y3") or 0)}
+                saved=positions.get(str(guid),{})
+                return {"x":float(saved.get("x",0) or 0),"z":float(saved.get("z",0) or 0),"y":float(saved.get("y",0) or 0)}
+            events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"kill","killer":g["killer"],"killer_guid":g["killer_id"],"victim":g["victim"],"victim_guid":g["victim_id"],"weapon":g["weapon"].strip(),"distance":float(g["distance"]),"killer_pos":_coords(killer_pos,g["killer_id"]),"victim_pos":_coords(victim_pos,g["victim_id"]),"timestamp":stamp,"raw":line}); continue
         h=_DZ_HIT.search(line)
         if h:
             g=h.groupdict(); details=_DZ_HIT_DETAILS.match(g["details"].strip())
@@ -7953,7 +7955,7 @@ def _dz_parse(raw):
                 if reason=="suicide" or existing.get("reason")!="suicide": existing["reason"]=reason
                 existing["raw"]=line
             else:
-                v=next((p for p in player_matches if p.group("name")==g["victim"]),None); q=v.groupdict() if v else {}; x=q.get("x2") or q.get("x3") or 0; z=q.get("z2") or q.get("z3") or 0; y=q.get("y3") or 0
+                v=next((p for p in player_matches if p.group("name")==g["victim"]),None); q=v.groupdict() if v else {}; saved=positions.get(g["victim_id"],{}); x=q.get("x2") or q.get("x3") or saved.get("x",0); z=q.get("z2") or q.get("z3") or saved.get("z",0); y=q.get("y3") or saved.get("y",0)
                 death_candidates[key]={"id":hashlib.sha256(("death|"+g["victim_id"]+"|"+(stamp or line)).encode()).hexdigest(),"type":"death","victim":g["victim"],"victim_guid":g["victim_id"],"reason":reason,"victim_pos":{"x":float(x),"z":float(z),"y":float(y)},"timestamp":stamp,"raw":line}
         dc=re.search(r'Player\s+"([^"]+)"\s+\(id=([^,\)\s]+).*?disconnected',line,re.I)
         if dc and dc.group(2) in positions: positions[dc.group(2)]["online"]=False
@@ -7976,7 +7978,9 @@ def _dz_take_money(guild_id, uid, amount):
     users[uid]["wallet"]-=amount; save_bank(guild_id,users); return True
 
 def _dz_update_stats(root,gid,event):
-    server=root["servers"].setdefault(str(gid),{"players":{},"positions":{}}); players=server.setdefault("players",{})
+    server=root["servers"].setdefault(str(gid),{"players":{},"positions":{},"events":[]}); players=server.setdefault("players",{})
+    server.setdefault("events",[]).append({k:v for k,v in event.items() if k!="raw"})
+    server["events"]=server["events"][-250:]
     def rec(name,guid): return players.setdefault(name,{"guid":guid,"kills":0,"deaths":0,"streak":0,"best_streak":0,"longest_kill":0,"weapons":{}})
     if event["type"]=="kill":
         k=rec(event["killer"],event.get("killer_guid","")); v=rec(event["victim"],event.get("victim_guid","")); k["kills"]+=1; k["streak"]+=1; k["best_streak"]=max(k["best_streak"],k["streak"]); k["longest_kill"]=max(float(k.get("longest_kill",0)),float(event.get("distance",0))); w=k.setdefault("weapons",{}); w[event.get("weapon","Unknown")]=int(w.get(event.get("weapon","Unknown"),0))+1; v["deaths"]+=1; v["streak"]=0
