@@ -8019,7 +8019,7 @@ async def _dz_economy(gid,config,event):
     root=_dz_bounties()
     guild=root["guilds"].setdefault(str(gid),{"items":[]})
     target=str(event.get("victim","")).casefold()
-    victim_guid=str(event.get("killer_guid","")).casefold()
+    killer_guid=str(event.get("killer_guid","")).casefold()
     victim_guid=str(event.get("victim_guid","")).casefold()
     if not killer_id or not killer_guid or not victim_guid or killer_guid==victim_guid:
         return
