@@ -810,6 +810,7 @@ async def dayz_log_loop():
             stats["servers"].setdefault(str(gid),{"players":{},"positions":{}}).setdefault("positions",{}).update(positions)
             for event in new[-50:]: await _dz_post(config,event); _dz_update_stats(stats,gid,event); await _dz_economy(gid,config,event); stat_changed=True
             await _dz_radar(gid,config,stats,s); s["seen"]=[e["id"] for e in events[-1000:]]; s.pop("last_error",None)
+            print(f"DayZ poll successful: fetched admin log; parsed {len(events)} event(s) and {len(positions)} position(s); {len(new)} new event(s).")
             if positions: stat_changed=True
         except Exception as error: s["last_error"]=str(error)[:500]; print(f"DayZ poll error for guild {gid}: {error}")
     if changed: _write_config(DAYZ_STATE_FILE,state)
@@ -6595,6 +6596,7 @@ async def apply_dashboard_feature(feature, guild_id=None):
 
             if not dayz_log_loop.is_running():
                 dayz_log_loop.start()
+                print("DayZ log monitor started.")
 
             return {
                 "message": (
