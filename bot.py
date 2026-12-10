@@ -6703,7 +6703,7 @@ async def apply_dashboard_feature(feature, guild_id=None):
 
         if config.get("enabled"):
             await asyncio.to_thread(_dz_test_nitrado, config)
-            await asyncio.to_thread(_dz_fetch_log, config)
+            await asyncio.to_thread(_dz_fetch_logs, config)
 
             if not dayz_log_loop.is_running():
                 dayz_log_loop.start()
