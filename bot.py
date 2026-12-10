@@ -8048,7 +8048,7 @@ async def _dz_economy(gid,config,event):
                     colour=0xD5A248
                 )
                 embed.add_field(name="Claim ID",value=str(bounty.get("id","")))
-                embed.add_field(name="Reward in escrow",value=f"\${int(bounty.get('amount',0)):,}")
+                embed.add_field(name="Reward in escrow",value=f"${int(bounty.get('amount',0)):,}")
                 await channel.send(embed=embed)
 
 def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
@@ -8156,6 +8156,10 @@ async def dz_faction_accept(interaction: discord.Interaction):
         return await interaction.response.send_message("Link your DayZ identity first with /dz link.", ephemeral=True)
     if _dz_faction_for_user(guild, interaction.user.id):
         return await interaction.response.send_message("You already belong to a faction.", ephemeral=True)
+    if invite and time.time() - float(invite.get("created_at", 0) or 0) > 7 * 86400:
+        guild["invites"].pop(str(interaction.user.id), None)
+        _write_config(DAYZ_PLAYERS_FILE, root)
+        return await interaction.response.send_message("That faction invitation has expired. Ask for a new one.", ephemeral=True)
     faction = guild["factions"].get(str(invite.get("faction_id"))) if invite else None
     if not faction:
         return await interaction.response.send_message("You have no valid pending faction invitation.", ephemeral=True)
@@ -8198,6 +8202,28 @@ async def dz_faction_disband(interaction: discord.Interaction):
     guild["factions"].pop(faction_id, None)
     _write_config(DAYZ_PLAYERS_FILE, root)
     await interaction.response.send_message("Your faction has been disbanded.", ephemeral=True)
+
+@dz_faction_group.command(name="transfer", description="Transfer faction leadership to a member")
+@app_commands.guild_only()
+@app_commands.describe(member="Current faction member who will become leader")
+async def dz_faction_transfer(interaction: discord.Interaction, member: discord.Member):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    faction = _dz_faction_for_user(guild, interaction.user.id)
+    if not faction or str(interaction.user.id) != str(faction.get("leader_id")):
+        return await interaction.response.send_message("Only the current faction leader can transfer leadership.", ephemeral=True)
+    target = str(member.id)
+    if target not in [str(x) for x in faction.get("members", [])]:
+        return await interaction.response.send_message("The new leader must already be a member of your faction.", ephemeral=True)
+    previous = str(interaction.user.id)
+    faction["members"] = [str(x) for x in faction.get("members", []) if str(x) != target]
+    faction["members"].append(previous)
+    faction["officers"] = [str(x) for x in faction.get("officers", []) if str(x) != target]
+    faction["leader_id"] = target
+    faction["leader_name"] = str(member)
+    new_link = guild["users"].get(target, {})
+    faction["leader_gamertag"] = str(new_link.get("gamertag", ""))
+    _write_config(DAYZ_PLAYERS_FILE, root)
+    await interaction.response.send_message(f"Leadership transferred to {member.mention}.", ephemeral=True)
 
 @dz_faction_group.command(name="officer", description="Promote or demote a faction member (leader only)")
 @app_commands.guild_only()
@@ -8378,7 +8404,7 @@ async def dz_bounty(interaction:discord.Interaction,gamertag:str,amount:int):
     lo=max(1,int(cfg.get("minimum_bounty",100) or 100))
     hi=max(lo,int(cfg.get("maximum_bounty",10000) or 10000))
     if not lo<=amount<=hi:
-        return await interaction.response.send_message(f"Bounty must be between \${lo:,} and \${hi:,}.",ephemeral=True)
+        return await interaction.response.send_message(f"Bounty must be between ${lo:,} and ${hi:,}.",ephemeral=True)
     creator_link=_dz_link(interaction.guild_id,discord_id=interaction.user.id)
     if not creator_link:
         return await interaction.response.send_message("Link your DayZ identity with /dz link before placing a bounty.",ephemeral=True)
@@ -8394,7 +8420,7 @@ async def dz_bounty(interaction:discord.Interaction,gamertag:str,amount:int):
     bounty_id=secrets.token_urlsafe(8)
     guild.setdefault("items",[]).append({"id":bounty_id,"creator_id":str(interaction.user.id),"creator_gamertag":str(creator_link.get("gamertag","")),"target_gamertag":target,"amount":int(amount),"status":"active","created_at":time.time()})
     _write_config(DAYZ_BOUNTIES_FILE,root)
-    await interaction.response.send_message(f"Bounty escrowed: \${amount:,} on **{discord.utils.escape_markdown(target)}**. Reference: {bounty_id}.",ephemeral=True)
+    await interaction.response.send_message(f"Bounty escrowed: ${amount:,} on **{discord.utils.escape_markdown(target)}**. Reference: {bounty_id}.",ephemeral=True)
 
 @dz_group.command(name="bountyclaims",description="List pending bounty claims (administrator only)")
 @app_commands.guild_only()
@@ -8402,7 +8428,7 @@ async def dz_bounty(interaction:discord.Interaction,gamertag:str,amount:int):
 async def dz_bounty_claims(interaction: discord.Interaction):
     items=_dz_bounties().get("guilds",{}).get(str(interaction.guild_id),{}).get("items",[])
     pending=[b for b in items if b.get("status")=="pending_claim"]
-    lines=[f"ID {b.get('id','')} — {discord.utils.escape_markdown(str(b.get('target_gamertag','')))} eliminated by {discord.utils.escape_markdown(str(b.get('claimed_gamertag','Unknown')))} • \${int(b.get('amount',0)):,}" for b in pending[:20]]
+    lines=[f"ID {b.get('id','')} — {discord.utils.escape_markdown(str(b.get('target_gamertag','')))} eliminated by {discord.utils.escape_markdown(str(b.get('claimed_gamertag','Unknown')))} • ${int(b.get('amount',0)):,}" for b in pending[:20]]
     embed=discord.Embed(title="Pending DayZ bounty claims",description="\n".join(lines)[:4000] if lines else "No pending claims.",colour=0xD5A248)
     embed.set_footer(text="Review the kill evidence before using /dz bountyapprove.")
     await interaction.response.send_message(embed=embed,ephemeral=True)
