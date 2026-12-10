@@ -765,16 +765,6 @@ _DZ_LIVONIA_PLACES = (
     ("Olszanka",4800,5100),("Polana",3200,10600),("Radacz",4000,4800),
     ("Roztoka",7600,7400),("Sarnowek",3300,7800),("Sitnik",11500,3200),
     ("Sobotka",6200,2500),("Zalesie",800,7200),("Zapadlisko",8000,4000),
-    ("Bagno",11800,1600),("Drewniki",5800,7700),("Hedrykow",4500,8000),
-    ("Hrud",6400,3400),("Jezurow",2000,10400),("Maksymilian Quarry",6500,7900),
-    ("Kulno",11100,10400),("Pieklo",3300,9000),("Tymbark",2900,11500),
-    ("Widok",10200,10600),("Wrzeszcz",9000,8300),("Grabinskie",11200,1800),
-    ("Jantar",3500,3800),("Sitnickie",11400,2300),("Wolisko",12300,1900),
-    ("Dambog",500,11600),("Kopa",5500,4000),("Krsnik",7800,2700),
-    ("Piorun",600,600),("Rodzanica",8800,10700),("Skala",2900,10800),
-    ("Sowa",11600,700),("Swarog",4800,10500),("Branzow Castle",1000,1300),
-    ("Lawenda",800,4100),("Pionier",1300,7900),("Potoki",11600,10800),
-    ("Polkrabiec",11800,6200),("Rumianek",11700,7300),("Tymianka",11300,2700),
 )
 
 
