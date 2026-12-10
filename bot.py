@@ -7939,8 +7939,21 @@ def _dz_parse(raw):
             g=d.groupdict(); reason=g["reason"].lower()
             if reason=="died.": reason="suicide" if g["victim_id"] in suicide_emotes and suicide_emotes[g["victim_id"]]==stamp else "died"
             elif reason=="committed suicide": reason="suicide"
-            key=(g["victim_id"],stamp or "unstamped")
-            death_candidates[key]={"id":hashlib.sha256(("death|"+g["victim_id"]+"|"+(stamp or line)).encode()).hexdigest(),"type":"death","victim":g["victim"],"victim_guid":g["victim_id"],"reason":reason,"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"timestamp":stamp,"raw":line}
+            def _clock(value):
+                try:
+                    hh,mm,ss=value.split(":"); return int(hh)*3600+int(mm)*60+int(ss)
+                except Exception: return None
+            prior_key = next((key for key,item in death_candidates.items()
+                if key[0]==g["victim_id"] and _clock(stamp) is not None and _clock(item.get("timestamp","")) is not None
+                and abs(_clock(stamp)-_clock(item.get("timestamp","")))<=10), None)
+            key = prior_key or (g["victim_id"],stamp or hashlib.sha256(line.encode()).hexdigest())
+            if prior_key:
+                existing = death_candidates[key]
+                if reason=="suicide" or existing.get("reason")!="suicide":
+                    existing["reason"] = reason
+                existing["raw"] = line
+            else:
+                death_candidates[key]={"id":hashlib.sha256(("death|"+g["victim_id"]+"|"+(stamp or line)).encode()).hexdigest(),"type":"death","victim":g["victim"],"victim_guid":g["victim_id"],"reason":reason,"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"timestamp":stamp,"raw":line}
         dis=re.search(r'Player\s+"([^"]+)"\s+\(id=([^,\)\s]+).*?disconnected',line,re.I)
         if dis and dis.group(2) in positions: positions[dis.group(2)]["online"]=False
     events.extend(death_candidates.values())
