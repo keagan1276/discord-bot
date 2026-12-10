@@ -1,8 +1,8 @@
 {% extends "dayz/base.html" %}
 {% block dayz_content %}
-<section class="deadside-panel">
+<section class="integration-panel">
   <h2>🗺 Approximate player heat map</h2>
-  <p class="deadside-help">Administrator dashboard view. Locations come from periodic Nitrado admin-log snapshots, not live GPS. Player dots show snapshots; yellow dots mark kills and red dots mark deaths when a recent position is available. Players cannot access this dashboard page; faction members use the private /dz faction map command, which filters locations to their own faction.</p>
+  <p class="integration-help">Administrator dashboard view. Locations come from periodic Nitrado admin-log snapshots, not live GPS. Player dots show snapshots; yellow dots mark kills and red dots mark deaths when a recent position is available. Players cannot access this dashboard page; faction members use the private /dz faction map command, which filters locations to their own faction.</p>
   <div class="dayz-map">
     {% for p in positions %}
       <div class="dayz-map-dot" style="left:{{ (p.x/dayz.map_size*100)|round(2) }}%;top:{{ (100-p.z/dayz.map_size*100)|round(2) }}%" title="{{ p.name }} X {{ p.x|round }}, Z {{ p.z|round }}"></div>
