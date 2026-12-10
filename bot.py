@@ -6639,6 +6639,33 @@ async def balanceof(interaction: discord.Interaction, member: discord.Member):
         f"Bank: **${data['bank']}**"
     )
 # ------------------- DASHBOARD LIVE APPLY -------------------
+def _guild_economy_settings(guild_id):
+    """Load economy settings from the selected Discord server's dashboard file."""
+    gid = str(guild_id or "").strip()
+    defaults = {
+        "work": {"min_reward": 10, "max_reward": 100, "cooldown": 600},
+        "crime": {"success_chance": 50, "min_reward": 50, "max_reward": 250, "fail_loss": 50, "cooldown": 900},
+        "rob": {"success_chance": 40, "min_reward": 10, "max_reward": 100, "fail_loss": 50, "cooldown": 900},
+        "blackjack": {"min_bet": 10, "max_bet": 1000, "cooldown": 45},
+        "roulette": {"min_bet": 10, "max_bet": 1000, "cooldown": 60},
+        "daily": {"reward": DAILY_REWARD, "cooldown": 86400},
+        "weekly": {"reward": 2500, "cooldown": 604800},
+        "bank": {"max_storage": 1000000, "interest_rate": 0, "interest_cooldown": 86400},
+    }
+    if not gid.isdigit():
+        return defaults
+    path = os.path.join(BASE_DIR, "guild_data", gid, "economy.json")
+    settings = _read_config(path, {})
+    if not isinstance(settings, dict):
+        settings = {}
+    for section, values in defaults.items():
+        current = settings.get(section)
+        if not isinstance(current, dict):
+            current = {}
+        settings[section] = {**values, **current}
+    return settings
+
+
 def _read_config(path, default=None):
     try:
         with open(path, "r", encoding="utf-8") as file:
