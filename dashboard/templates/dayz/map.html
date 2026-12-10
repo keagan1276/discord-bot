@@ -8,6 +8,18 @@
       <div class="dayz-map-dot" style="left:{{ (p.x/dayz.map_size*100)|round(2) }}%;top:{{ (100-p.z/dayz.map_size*100)|round(2) }}%" title="{{ p.name }} X {{ p.x|round }}, Z {{ p.z|round }}"></div>
     {% endfor %}
   </div>
+  {% for e in events %}
+    {% if e.type == "kill" %}
+      {% set p = e.victim_pos %}
+    {% elif e.type == "death" %}
+      {% set p = e.victim_pos %}
+    {% else %}
+      {% set p = none %}
+    {% endif %}
+    {% if p and (p.x != 0 or p.z != 0) %}
+      <div class="dayz-map-dot" style="left:{{ (p.x/dayz.map_size*100)|round(2) }}%;top:{{ (100-p.z/dayz.map_size*100)|round(2) }}%;background-color:{% if e.type == 'kill' %}#f0b429{% else %}#e05252{% endif %};width:8px;height:8px" title="{{ e.type }}: {{ e.victim }} X {{ p.x|round }}, Z {{ p.z|round }}"></div>
+    {% endif %}
+  {% endfor %}
   {% for b in bounties %}
     <span class="dayz-bounty-label">{{ b.target_gamertag }} • ${{ b.amount }}</span>
   {% endfor %}
