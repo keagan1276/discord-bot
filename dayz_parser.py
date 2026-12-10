@@ -28,7 +28,7 @@ _DEATH = re.compile(
     re.IGNORECASE,
 )
 _POSITION = re.compile(
-    rf'Player\s+"(?P<name>[^"]+)"\s*\(id=(?P<guid>{_ID})[,\\s]+'
+    rf'Player\s+"(?P<name>[^"]+)"\s*\(id=(?P<guid>{_ID})[,\s]+'
     rf'pos=<(?P<x>{_NUMBER}),\s*(?P<z>{_NUMBER}),\s*(?P<y>{_NUMBER})>',
     re.IGNORECASE,
 )
