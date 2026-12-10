@@ -1,4 +1,4 @@
-# Pirate AI Setup Helper + /force link
+# DayZ Discord Bot — Admin Player Linking and AI Helper
 
 Replace:
 - bot.py
@@ -7,7 +7,6 @@ New admin command:
 - /force link
 
 Examples:
-- /force link game:Deadside member:@Jack gamertag:PirateJack
 - /force link game:DayZ member:@Jack gamertag:PirateJack
 - /force link game:DayZ member:@Jack gamertag:PirateJack guid:DAYZ-GUID-HERE
 
@@ -20,11 +19,10 @@ Force-link behavior:
 - For DayZ, a duplicate GUID is also removed from another account.
 - Records that the link was force-created and which administrator performed it.
 
-Pirate AI changes:
+DayZ AI helper changes:
 The helper can now answer setup/troubleshooting questions such as:
 - Pirate how do I set up the bot?
 - Pirate why can't I manage my server?
-- Pirate how do I set up Deadside?
 - Pirate what do I need for DayZ?
 - Pirate why aren't my channels loading?
 - Pirate what Railway variables do I need?
