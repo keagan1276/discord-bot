@@ -958,7 +958,7 @@ async def dayz_log_loop():
                 previous_checkpoint = line_checkpoints.get(filename)
                 checkpoint_start = max(0, int(previous_count or 0) - 3)
                 current_checkpoint = hashlib.sha256(
-                    "\\n".join(lines[checkpoint_start:int(previous_count or 0)]).encode()
+                    "\n".join(lines[checkpoint_start:int(previous_count or 0)]).encode()
                 ).hexdigest() if previous_count is not None else None
 
                 if previous_count is None:
@@ -988,7 +988,7 @@ async def dayz_log_loop():
                     # for a server restart or missing the new events.
                     new_lines = lines
 
-                new_events, _ = _dz_parse("\\n".join(new_lines))
+                new_events, _ = _dz_parse("\n".join(new_lines))
                 event_ids = [event["id"] for event in new_events]
                 all_event_ids.update(event_ids)
                 delivered_ids = list(seen_by_file.get(filename, []))
@@ -1058,7 +1058,7 @@ async def dayz_log_loop():
                 line_counts[filename] = len(lines)
                 checkpoint_start = max(0, len(lines) - 3)
                 line_checkpoints[filename] = hashlib.sha256(
-                    "\\n".join(lines[checkpoint_start:]).encode()
+                    "\n".join(lines[checkpoint_start:]).encode()
                 ).hexdigest()
                 seen_by_file[filename] = delivered_ids[-1000:]
                 if new_events:
