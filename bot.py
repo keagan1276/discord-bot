@@ -966,51 +966,68 @@ async def dayz_log_loop():
             )
             all_event_ids = set()
 
-            for filename, raw in logs:
-                events, positions = _dz_parse(raw)
-                # Rebuild the live roster from the newest session file only;
-                # older .ADM archives belong to previous server sessions.
-                if rebuild_online and filename == latest_filename:
-                    for historical_event in events:
-                        if historical_event["type"] in {"join", "leave"}:
-                            _dz_update_online(online_players, historical_event, historical=True)
-                file_seen = seen_by_file.get(filename)
-                if (
-                    file_seen is None
-                    and tracking_initialized
-                    and filename == latest_filename
-                ):
-                    # A newly created newest .ADM file means the server restarted.
-                    online_players.clear()
-                    stats["servers"].setdefault(
-                        str(gid), {"players": {}, "positions": {}}
-                    ).setdefault("positions", {}).clear()
-                    stat_changed = True
-                event_ids = [event["id"] for event in events]
-                all_event_ids.update(event_ids)
+            line_counts = server_state.setdefault("line_counts_by_file", {})
+            line_checkpoints = server_state.setdefault("line_checkpoints_by_file", {})
+            all_event_ids = set()
 
+            for filename, raw in logs:
+                lines = raw.splitlines()
+                events, positions = _dz_parse(raw)
+
+                # Keep the newest full position snapshot even when no new feed
+                # events have appeared since the previous poll.
                 stats["servers"].setdefault(
                     str(gid), {"players": {}, "positions": {}}
                 ).setdefault("positions", {}).update(positions)
                 if positions:
                     stat_changed = True
 
-                if file_seen is None:
-                    if not tracking_initialized:
-                        # Initial startup: mark existing files as history.
-                        seen_by_file[filename] = event_ids[-1000:]
-                        continue
-                    # A file appearing after initialization is a new log
-                    # rotation. Process its contents instead of silently
-                    # marking all of its events as already seen.
-                    new_events = events
-                else:
-                    seen = set(file_seen)
-                    new_events = [
-                        event for event in events if event["id"] not in seen
-                    ]
+                # Rebuild the roster once from the latest session file when
+                # the bot first starts, without replaying historical feeds.
+                if rebuild_online and filename == latest_filename:
+                    for historical_event in events:
+                        if historical_event["type"] in {"join", "leave"}:
+                            _dz_update_online(online_players, historical_event, historical=True)
 
-                for event in new_events[-50:]:
+                previous_count = line_counts.get(filename)
+                previous_checkpoint = line_checkpoints.get(filename)
+                checkpoint_start = max(0, int(previous_count or 0) - 3)
+                current_checkpoint = hashlib.sha256(
+                    "\\n".join(lines[checkpoint_start:int(previous_count or 0)]).encode()
+                ).hexdigest() if previous_count is not None else None
+
+                if previous_count is None:
+                    if not tracking_initialized:
+                        # First-ever poll (or migration from older state):
+                        # baseline existing files to avoid replaying history.
+                        new_lines = []
+                    else:
+                        # A newly-created .ADM file is a live log rotation.
+                        new_lines = lines
+                        if filename == latest_filename:
+                            online_players.clear()
+                            stats["servers"].setdefault(
+                                str(gid), {"players": {}, "positions": {}}
+                            ).setdefault("positions", {}).clear()
+                            stat_changed = True
+                elif (
+                    len(lines) >= int(previous_count)
+                    and current_checkpoint == previous_checkpoint
+                ):
+                    # Normal live append: process only lines added since the
+                    # last poll, even though Nitrado serves the whole file.
+                    new_lines = lines[int(previous_count):]
+                else:
+                    # The same filename was truncated or rewritten. Treat its
+                    # current contents as a fresh segment instead of waiting
+                    # for a server restart or missing the new events.
+                    new_lines = lines
+
+                new_events, _ = _dz_parse("\\n".join(new_lines))
+                event_ids = [event["id"] for event in new_events]
+                all_event_ids.update(event_ids)
+
+                for event in new_events:
                     if event["type"] in {"join", "leave"}:
                         player_guid = str(event.get("player_guid", ""))
                         if not event.get("position"):
@@ -1021,8 +1038,7 @@ async def dayz_log_loop():
                                 event["position"] = {
                                     "x": known["x"], "z": known["z"], "y": known.get("y", 0)
                                 }
-                        # DayZ 1.29+ can log a second "connected" line on respawn.
-                        # Only announce a join when the player changes from offline to online.
+                        # Avoid duplicate join announcements on respawn records.
                         existing_player = online_players.get(player_guid, {})
                         should_post = (
                             event["type"] == "leave"
@@ -1040,13 +1056,15 @@ async def dayz_log_loop():
                         await _dz_economy(gid, config, event)
                     stat_changed = True
 
+                # Apply the newest positions to the live roster every poll,
+                # independently of whether the log contains feed events.
                 for player_guid, online_player in online_players.items():
                     latest_position = positions.get(player_guid)
                     if latest_position:
                         online_player["position"] = {
                             "x": latest_position["x"],
                             "z": latest_position["z"],
-                            "y": latest_position["y"],
+                            "y": latest_position.get("y", 0),
                         }
                         online_player["last_seen"] = latest_position.get("updated_at", time.time())
                         if (
@@ -1063,12 +1081,16 @@ async def dayz_log_loop():
                             online_player["announced"] = True
                             online_player["pending_join"] = False
 
+                line_counts[filename] = len(lines)
+                checkpoint_start = max(0, len(lines) - 3)
+                line_checkpoints[filename] = hashlib.sha256(
+                    "\\n".join(lines[checkpoint_start:]).encode()
+                ).hexdigest()
                 seen_by_file[filename] = event_ids[-1000:]
                 if new_events:
                     print(
-                        f"DayZ poll successful: {filename}; "
-                        f"parsed {len(events)} event(s); "
-                        f"{len(new_events)} new event(s)."
+                        f"DayZ live update: {filename}; "
+                        f"processed {len(new_events)} new event(s)."
                     )
 
             known_positions = stats["servers"].setdefault(
@@ -1092,6 +1114,10 @@ async def dayz_log_loop():
             for filename in list(seen_by_file):
                 if filename not in active_files:
                     del seen_by_file[filename]
+            for filename in list(line_counts):
+                if filename not in active_files:
+                    line_counts.pop(filename, None)
+                    line_checkpoints.pop(filename, None)
 
             # Keep compatibility with older state readers while the per-file
             # signatures become the source of truth.
