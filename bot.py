@@ -616,6 +616,69 @@ def _dz_servers():
     return servers if isinstance(servers, dict) else {}
 
 
+def _dz_api(config, path):
+    """Call the Nitrado API using the token saved for this Discord server."""
+    token = str(config.get("nitrado_api_token", "")).strip()
+    if not token:
+        raise RuntimeError("Nitrado API token is not configured.")
+    base = str(config.get("nitrado_api_base", "https://api.nitrado.net")).rstrip("/")
+    request = urllib.request.Request(
+        f"{base}{path}",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "User-Agent": "PiratesBot-DayZ/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return json.loads(response.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        raise RuntimeError(f"Nitrado API returned HTTP {exc.code}: {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Could not reach the Nitrado API: {exc.reason}") from exc
+
+
+def _dz_test_nitrado(config):
+    """Validate the configured Nitrado service ID and API credentials."""
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not service_id.isdigit():
+        raise RuntimeError("Enter a valid Nitrado service ID.")
+    return _dz_api(config, f"/services/{service_id}/gameservers")
+
+
+def _dz_fetch_log(config):
+    """Fetch the configured DayZ admin log over Nitrado FTPS."""
+    host = str(config.get("ftp_host", "")).strip()
+    username = str(config.get("ftp_username", "")).strip()
+    password = str(config.get("ftp_password", ""))
+    path = str(config.get("admin_log_path", "")).strip()
+    if not all((host, username, password, path)):
+        raise RuntimeError(
+            "Nitrado FTPS host, username, password and admin log path are required."
+        )
+
+    ftp = ftplib.FTP_TLS(timeout=25)
+    buffer = io.BytesIO()
+    try:
+        ftp.connect(host, int(config.get("ftp_port", 21) or 21))
+        ftp.login(username, password)
+        ftp.prot_p()
+        ftp.retrbinary(f"RETR {path}", buffer.write)
+        return buffer.getvalue().decode("utf-8", errors="replace")
+    except ftplib.all_errors as exc:
+        raise RuntimeError(f"Could not fetch the DayZ admin log over FTPS: {exc}") from exc
+    finally:
+        try:
+            ftp.quit()
+        except Exception:
+            try:
+                ftp.close()
+            except Exception:
+                pass
+
+
 @app.route("/api/dashboard/settings/dayz/<guild_id>", methods=["GET"])
 def dashboard_get_dayz_settings(guild_id):
     if not dashboard_authorized():
