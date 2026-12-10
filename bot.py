@@ -967,15 +967,28 @@ async def dayz_log_loop():
             )
             online_players = server_state.setdefault("online_players", {})
             rebuild_online = not server_state.get("online_tracking_initialized", False)
+            latest_filename = max(
+                (filename for filename, _ in logs),
+                default=None
+            )
             all_event_ids = set()
 
             for filename, raw in logs:
                 events, positions = _dz_parse(raw)
-                if rebuild_online:
+                # Rebuild the live roster from the newest session file only;
+                # older .ADM archives belong to previous server sessions.
+                if rebuild_online and filename == latest_filename:
                     for historical_event in events:
                         if historical_event["type"] in {"join", "leave"}:
                             _dz_update_online(online_players, historical_event)
                 file_seen = seen_by_file.get(filename)
+                if (
+                    file_seen is None
+                    and tracking_initialized
+                    and filename == latest_filename
+                ):
+                    # A newly created newest .ADM file means the server restarted.
+                    online_players.clear()
                 event_ids = [event["id"] for event in events]
                 all_event_ids.update(event_ids)
 
