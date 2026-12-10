@@ -7968,7 +7968,9 @@ def _dz_link(guild_id, discord_id=None, guid=None, gamertag=None):
         return record if record and record.get("verified") is True else None
     for uid,r in users.items():
         if r.get("verified") is not True: continue
-        if guid and str(r.get("guid","")).casefold()==str(guid).casefold(): return uid,r
+        if guid:
+            if str(r.get("guid","")).casefold()==str(guid).casefold(): return uid,r
+            continue
         if gamertag and str(r.get("gamertag","")).casefold()==str(gamertag).casefold(): return uid,r
     return None,None
 
