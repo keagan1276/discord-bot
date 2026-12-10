@@ -7904,16 +7904,49 @@ def _dz_fetch_log(config):
     return buf.getvalue().decode("utf-8",errors="replace")
 
 _DZ_NUMBER = r"-?\d+(?:\.\d+)?"
-_DZ_POS = re.compile(
-    rf'Player\s+"(?P<name>[^"]+)"\s*\(.*?id=(?P<guid>[^,\)\s]+).*?pos=<(?P<x>{_DZ_NUMBER}),\s*(?P<z>{_DZ_NUMBER}),\s*(?P<y>{_DZ_NUMBER})>',
-    re.I
-)
-_DZ_KILL = re.compile(
-    rf'Player\s+"(?P<victim>[^"]+)"\s+\(DEAD\).*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>{_DZ_NUMBER}),\s*(?P<vz>{_DZ_NUMBER}),\s*(?P<vy>{_DZ_NUMBER})>.*?killed by Player\s+"(?P<killer>[^"]+)"\s+\(id=(?P<killer_id>[^,\)\s]+).*?pos=<(?P<kx>{_DZ_NUMBER}),\s*(?P<kz>{_DZ_NUMBER}),\s*(?P<ky>{_DZ_NUMBER})>\)\s+with\s+(?P<weapon>.+?)\s+from\s+(?P<distance>{_DZ_NUMBER})\s+meters',
-    re.I
-)
-_DZ_HIT = re.compile(
-    rf'Player\s+"(?P<victim>[^"]+)"\s+\(id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>{_DZ_NUMBER}),\s*(?P<vz>{_DZ_NUMBER}),\s*(?P<vy>{_DZ_NUMBER})>\)\[HP:\s*(?P<hp>{_DZ_NUMBER})\]\s+hit by\s+(?P<attacker>.+?)\s+into\s+(?P<bodypart>.+?)\s+for\s+(?P<damage>{_DZ_NUMBER})\s+damage\s+\((?P<damage_type>[^)]+)\)(?:\s+with\s+(?P<weapon>.+?))?(?:\s+from\s+(?P<distance>{_DZ_NUMBER})\s+meters)?\s*def _dz_link(guild_id, discord_id=None, guid=None, gamertag=None):
+_DZ_POS = re.compile(r'Player\s+"(?P<name>[^"]+)"\s*\(.*?id=(?P<guid>[^,\)\s]+).*?pos=<(?P<x>-?\d+(?:\.\d+)?),\s*(?P<z>-?\d+(?:\.\d+)?),\s*(?P<y>-?\d+(?:\.\d+)?)>', re.I)
+_DZ_KILL = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+\(DEAD\).*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?killed by Player\s+"(?P<killer>[^"]+)"\s+\(id=(?P<killer_id>[^,\)\s]+).*?pos=<(?P<kx>-?\d+(?:\.\d+)?),\s*(?P<kz>-?\d+(?:\.\d+)?),\s*(?P<ky>-?\d+(?:\.\d+)?)>\)\s+with\s+(?P<weapon>.+?)\s+from\s+(?P<distance>-?\d+(?:\.\d+)?)\s+meters', re.I)
+_DZ_HIT = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+\(id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>\)\[HP:\s*(?P<hp>-?\d+(?:\.\d+)?)\]\s+hit by\s+(?P<attacker>.+?)\s+into\s+(?P<bodypart>.+?)\s+for\s+(?P<damage>-?\d+(?:\.\d+)?)\s+damage\s+\((?P<damage_type>[^)]+)\)(?:\s+with\s+(?P<weapon>.+?))?(?:\s+from\s+(?P<distance>-?\d+(?:\.\d+)?)\s+meters)?$', re.I)
+_DZ_DEATH = re.compile(r'Player\s+"(?P<victim>[^"]+)"\s+(?:\(DEAD\)\s+)?\(id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?(?P<reason>committed suicide|bled out|killed by Infected|died\.)', re.I)
+
+def _dz_parse(raw):
+    events, positions = [], {}
+    suicide_emotes, death_candidates = {}, {}
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line: continue
+        stamp_match = re.match(r'^(\d{2}:\d{2}:\d{2})\s*\|', line)
+        stamp = stamp_match.group(1) if stamp_match else ""
+        p = _DZ_POS.search(line)
+        if p:
+            g = p.groupdict()
+            positions[g["guid"]] = {"name":g["name"],"guid":g["guid"],"x":float(g["x"]),"z":float(g["z"]),"y":float(g["y"]),"updated_at":time.time(),"online":True}
+        emote = re.search(r'Player\s+"[^"]+"\s+\(id=([^,\)\s]+).*?performed EmoteSuicide\b', line, re.I)
+        if emote: suicide_emotes[emote.group(1)] = stamp
+        m = _DZ_KILL.search(line)
+        if m:
+            g=m.groupdict()
+            events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"kill","killer":g["killer"],"killer_guid":g["killer_id"],"victim":g["victim"],"victim_guid":g["victim_id"],"weapon":g["weapon"].strip(),"distance":float(g["distance"]),"killer_pos":{"x":float(g["kx"]),"z":float(g["kz"]),"y":float(g["ky"])},"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"timestamp":stamp,"raw":line})
+            continue
+        h = _DZ_HIT.search(line)
+        if h:
+            g=h.groupdict(); attacker=g["attacker"].strip()
+            am=re.search(r'Player\s+"(?P<name>[^"]+)"\s+\(id=(?P<guid>[^,\)\s]+).*?pos=<(?P<x>-?\d+(?:\.\d+)?),\s*(?P<z>-?\d+(?:\.\d+)?),\s*(?P<y>-?\d+(?:\.\d+)?)>',attacker,re.I)
+            events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"hit","victim":g["victim"],"victim_guid":g["victim_id"],"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"hp":float(g["hp"]),"damage":float(g["damage"]),"bodypart":g["bodypart"].strip(),"damage_type":g["damage_type"].strip(),"weapon":(g.get("weapon") or g["damage_type"]).strip(),"distance":float(g["distance"]) if g.get("distance") else None,"attacker_type":"player" if am else attacker,"attacker":am.group("name") if am else attacker,"attacker_guid":am.group("guid") if am else "","attacker_pos":{"x":float(am.group("x")),"z":float(am.group("z")),"y":float(am.group("y"))} if am else None,"timestamp":stamp,"raw":line})
+            continue
+        d = _DZ_DEATH.search(line)
+        if d:
+            g=d.groupdict(); reason=g["reason"].lower()
+            if reason=="died.": reason="suicide" if g["victim_id"] in suicide_emotes and suicide_emotes[g["victim_id"]]==stamp else "died"
+            elif reason=="committed suicide": reason="suicide"
+            key=(g["victim_id"],stamp or "unstamped")
+            death_candidates[key]={"id":hashlib.sha256(("death|"+g["victim_id"]+"|"+(stamp or line)).encode()).hexdigest(),"type":"death","victim":g["victim"],"victim_guid":g["victim_id"],"reason":reason,"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"timestamp":stamp,"raw":line}
+        dis=re.search(r'Player\s+"([^"]+)"\s+\(id=([^,\)\s]+).*?disconnected',line,re.I)
+        if dis and dis.group(2) in positions: positions[dis.group(2)]["online"]=False
+    events.extend(death_candidates.values())
+    events.sort(key=lambda e:e.get("timestamp",""))
+    return events, positions
+def _dz_link(guild_id, discord_id=None, guid=None, gamertag=None):
     root=_dz_players(); guild=root["guilds"].setdefault(str(guild_id),{"users":{}}); users=guild.setdefault("users",{})
     if discord_id is not None: return users.get(str(discord_id))
     for uid,r in users.items():
