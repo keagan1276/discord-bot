@@ -8050,12 +8050,222 @@ async def dayz_log_loop():
 @dayz_log_loop.before_loop
 async def before_dayz_log_loop(): await bot.wait_until_ready()
 
+
+def _dz_faction_data(guild_id):
+    root = _dz_players()
+    guild = root["guilds"].setdefault(str(guild_id), {"users": {}})
+    guild.setdefault("users", {})
+    guild.setdefault("factions", {})
+    guild.setdefault("invites", {})
+    return root, guild
+
+def _dz_faction_for_user(guild, user_id):
+    user_id = str(user_id)
+    for faction in guild.get("factions", {}).values():
+        if user_id == str(faction.get("leader_id")) or user_id in [str(x) for x in faction.get("members", [])]:
+            return faction
+    return None
+
+def _dz_faction_name(faction):
+    return discord.utils.escape_markdown(str(faction.get("name", "Unnamed faction")))[:80]
+
+dz_faction_group = app_commands.Group(name="faction", description="Create and manage player-led DayZ factions")
+
+@dz_faction_group.command(name="create", description="Create a player-led DayZ faction")
+@app_commands.describe(name="Faction name")
+async def dz_faction_create(interaction: discord.Interaction, name: app_commands.Range[str, 3, 32]):
+    if not interaction.guild:
+        return await interaction.response.send_message("Use this command in your Discord server.", ephemeral=True)
+    root, guild = _dz_faction_data(interaction.guild_id)
+    link = guild["users"].get(str(interaction.user.id))
+    if not link:
+        return await interaction.response.send_message("Link your DayZ identity first with /dz link.", ephemeral=True)
+    if _dz_faction_for_user(guild, interaction.user.id):
+        return await interaction.response.send_message("You already belong to a faction. Leave it before creating another.", ephemeral=True)
+    clean = name.strip()
+    if not clean:
+        return await interaction.response.send_message("Enter a valid faction name.", ephemeral=True)
+    if any(str(f.get("name", "")).casefold() == clean.casefold() for f in guild["factions"].values()):
+        return await interaction.response.send_message("A faction with that name already exists.", ephemeral=True)
+    faction_id = secrets.token_urlsafe(9)
+    guild["factions"][faction_id] = {"id": faction_id, "name": clean, "leader_id": str(interaction.user.id), "leader_name": str(interaction.user), "leader_gamertag": str(link.get("gamertag", "")), "members": [], "officers": [], "created_at": time.time()}
+    link["faction_id"] = faction_id
+    _write_config(DAYZ_PLAYERS_FILE, root)
+    await interaction.response.send_message(f"Faction **{_dz_faction_name(guild['factions'][faction_id])}** created. You are its leader.", ephemeral=True)
+
+@dz_faction_group.command(name="invite", description="Invite a linked Discord member to your faction")
+@app_commands.describe(member="Discord member to invite")
+async def dz_faction_invite(interaction: discord.Interaction, member: discord.Member):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    faction = _dz_faction_for_user(guild, interaction.user.id)
+    if not faction or (str(interaction.user.id) != str(faction.get("leader_id")) and str(interaction.user.id) not in [str(x) for x in faction.get("officers", [])]):
+        return await interaction.response.send_message("Only your faction leader or officers can invite members.", ephemeral=True)
+    if member.bot or member.id == interaction.user.id:
+        return await interaction.response.send_message("Choose another server member.", ephemeral=True)
+    if str(member.id) not in guild["users"]:
+        return await interaction.response.send_message("That member must link their DayZ identity with /dz link first.", ephemeral=True)
+    if _dz_faction_for_user(guild, member.id):
+        return await interaction.response.send_message("That member already belongs to a faction.", ephemeral=True)
+    guild["invites"][str(member.id)] = {"faction_id": faction["id"], "invited_by": str(interaction.user.id), "created_at": time.time()}
+    _write_config(DAYZ_PLAYERS_FILE, root)
+    await interaction.response.send_message(f"Invitation recorded for {member.mention}. They can use /dz faction accept to join **{_dz_faction_name(faction)}**.", ephemeral=True)
+
+@dz_faction_group.command(name="accept", description="Accept your pending faction invitation")
+async def dz_faction_accept(interaction: discord.Interaction):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    link = guild["users"].get(str(interaction.user.id))
+    invite = guild["invites"].get(str(interaction.user.id))
+    if not link:
+        return await interaction.response.send_message("Link your DayZ identity first with /dz link.", ephemeral=True)
+    if _dz_faction_for_user(guild, interaction.user.id):
+        return await interaction.response.send_message("You already belong to a faction.", ephemeral=True)
+    faction = guild["factions"].get(str(invite.get("faction_id"))) if invite else None
+    if not faction:
+        return await interaction.response.send_message("You have no valid pending faction invitation.", ephemeral=True)
+    faction.setdefault("members", []).append(str(interaction.user.id))
+    link["faction_id"] = faction["id"]
+    guild["invites"].pop(str(interaction.user.id), None)
+    _write_config(DAYZ_PLAYERS_FILE, root)
+    await interaction.response.send_message(f"You joined **{_dz_faction_name(faction)}**.", ephemeral=True)
+
+@dz_faction_group.command(name="leave", description="Leave your current faction")
+async def dz_faction_leave(interaction: discord.Interaction):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    faction = _dz_faction_for_user(guild, interaction.user.id)
+    if not faction:
+        return await interaction.response.send_message("You are not in a faction.", ephemeral=True)
+    if str(interaction.user.id) == str(faction.get("leader_id")):
+        return await interaction.response.send_message("Faction leaders must use /dz faction disband. Leadership transfer is not enabled yet.", ephemeral=True)
+    uid = str(interaction.user.id)
+    faction["members"] = [x for x in faction.get("members", []) if str(x) != uid]
+    faction["officers"] = [x for x in faction.get("officers", []) if str(x) != uid]
+    guild["users"].get(uid, {}).pop("faction_id", None)
+    _write_config(DAYZ_PLAYERS_FILE, root)
+    await interaction.response.send_message(f"You left **{_dz_faction_name(faction)}**.", ephemeral=True)
+
+@dz_faction_group.command(name="disband", description="Disband your faction (leader only)")
+async def dz_faction_disband(interaction: discord.Interaction):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    faction = _dz_faction_for_user(guild, interaction.user.id)
+    if not faction or str(interaction.user.id) != str(faction.get("leader_id")):
+        return await interaction.response.send_message("Only your faction leader can disband it.", ephemeral=True)
+    faction_id = str(faction["id"])
+    for uid, link in guild["users"].items():
+        if str(link.get("faction_id", "")) == faction_id:
+            link.pop("faction_id", None)
+    for uid, invite in list(guild["invites"].items()):
+        if str(invite.get("faction_id", "")) == faction_id:
+            guild["invites"].pop(uid, None)
+    guild["factions"].pop(faction_id, None)
+    _write_config(DAYZ_PLAYERS_FILE, root)
+    await interaction.response.send_message("Your faction has been disbanded.", ephemeral=True)
+
+@dz_faction_group.command(name="officer", description="Promote or demote a faction member (leader only)")
+@app_commands.describe(member="Faction member", action="Promote to officer or remove officer status")
+@app_commands.choices(action=[app_commands.Choice(name="Promote", value="promote"), app_commands.Choice(name="Demote", value="demote")])
+async def dz_faction_officer(interaction: discord.Interaction, member: discord.Member, action: app_commands.Choice[str]):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    faction = _dz_faction_for_user(guild, interaction.user.id)
+    if not faction or str(interaction.user.id) != str(faction.get("leader_id")):
+        return await interaction.response.send_message("Only the faction leader can manage officers.", ephemeral=True)
+    uid = str(member.id)
+    if uid not in [str(x) for x in faction.get("members", [])]:
+        return await interaction.response.send_message("That member is not in your faction.", ephemeral=True)
+    officers = [str(x) for x in faction.setdefault("officers", [])]
+    if action.value == "promote":
+        if uid not in officers: officers.append(uid)
+        faction["officers"] = officers
+        result = f"{member.mention} is now an officer."
+    else:
+        faction["officers"] = [x for x in officers if x != uid]
+        result = f"{member.mention} is no longer an officer."
+    _write_config(DAYZ_PLAYERS_FILE, root)
+    await interaction.response.send_message(result, ephemeral=True)
+
+@dz_faction_group.command(name="kick", description="Remove a member from your faction")
+@app_commands.describe(member="Faction member to remove")
+async def dz_faction_kick(interaction: discord.Interaction, member: discord.Member):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    faction = _dz_faction_for_user(guild, interaction.user.id)
+    if not faction:
+        return await interaction.response.send_message("You are not in a faction.", ephemeral=True)
+    actor, target = str(interaction.user.id), str(member.id)
+    officers = [str(x) for x in faction.get("officers", [])]
+    is_leader, is_officer = actor == str(faction.get("leader_id")), actor in officers
+    if not (is_leader or is_officer):
+        return await interaction.response.send_message("Only the leader or an officer can remove members.", ephemeral=True)
+    if target == str(faction.get("leader_id")) or target not in [str(x) for x in faction.get("members", [])]:
+        return await interaction.response.send_message("That member cannot be removed.", ephemeral=True)
+    if target in officers and not is_leader:
+        return await interaction.response.send_message("Officers cannot remove another officer.", ephemeral=True)
+    faction["members"] = [x for x in faction.get("members", []) if str(x) != target]
+    faction["officers"] = [x for x in officers if x != target]
+    guild["users"].get(target, {}).pop("faction_id", None)
+    _write_config(DAYZ_PLAYERS_FILE, root)
+    await interaction.response.send_message(f"{member.mention} was removed from **{_dz_faction_name(faction)}**.", ephemeral=True)
+
+@dz_faction_group.command(name="info", description="Show your faction and roster")
+async def dz_faction_info(interaction: discord.Interaction):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    faction = _dz_faction_for_user(guild, interaction.user.id)
+    if not faction:
+        return await interaction.response.send_message("You are not in a faction.", ephemeral=True)
+    roster = []
+    for uid in [str(faction.get("leader_id"))] + [str(x) for x in faction.get("members", [])]:
+        link = guild["users"].get(uid, {})
+        member = interaction.guild.get_member(int(uid)) if interaction.guild and uid.isdigit() else None
+        tag = member.display_name if member else link.get("discord_name", "Member")
+        rank = "Leader" if uid == str(faction.get("leader_id")) else ("Officer" if uid in [str(x) for x in faction.get("officers", [])] else "Member")
+        roster.append(f"**{discord.utils.escape_markdown(str(tag))}** — {rank} • {discord.utils.escape_markdown(str(link.get('gamertag', 'Unlinked')))}")
+    embed = discord.Embed(title=f"Faction: {_dz_faction_name(faction)}", description="\n".join(roster)[:4000], colour=0x991111)
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+@dz_faction_group.command(name="map", description="Privately view the latest positions of your faction")
+async def dz_faction_map(interaction: discord.Interaction):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    faction = _dz_faction_for_user(guild, interaction.user.id)
+    if not faction:
+        return await interaction.response.send_message("Join a faction to view its private location list.", ephemeral=True)
+    positions = _dz_stats().get("servers", {}).get(str(interaction.guild_id), {}).get("positions", {})
+    lines = []
+    ids = [str(faction.get("leader_id"))] + [str(x) for x in faction.get("members", [])]
+    for uid in ids:
+        link = guild["users"].get(uid, {})
+        guid = str(link.get("guid", ""))
+        gamertag = str(link.get("gamertag", ""))
+        pos = positions.get(guid) if guid else None
+        if not pos:
+            pos = next((p for p in positions.values() if gamertag and str(p.get("name", "")).casefold() == gamertag.casefold()), None)
+        if pos:
+            online = "online in latest snapshot" if pos.get("online", True) else "offline"
+            lines.append(f"**{discord.utils.escape_markdown(str(pos.get('name', gamertag)))}** — X {float(pos.get('x', 0)):.0f} • Z {float(pos.get('z', 0)):.0f} • {online}")
+    if not lines:
+        return await interaction.response.send_message("No faction member positions are available in the latest admin-log snapshots.", ephemeral=True)
+    embed = discord.Embed(title=f"🔒 {_dz_faction_name(faction)} — private locations", description="\n".join(lines)[:4000], colour=0x991111)
+    embed.set_footer(text="Approximate admin-log snapshots, not live GPS. Visible only to your faction.")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
 dz_group=app_commands.Group(name="dz",description="DayZ server and player commands")
+dz_group.add_command(dz_faction_group)
 
 @dz_group.command(name="link",description="Link your Discord account to a DayZ gamertag")
 @app_commands.describe(gamertag="Exact DayZ player name",guid="DayZ GUID if known")
 async def dz_link(interaction:discord.Interaction,gamertag:str,guid:str=""):
-    root=_dz_players(); guild=root["guilds"].setdefault(str(interaction.guild_id),{"users":{}}); guild.setdefault("users",{})[str(interaction.user.id)]={"gamertag":gamertag.strip(),"guid":guid.strip(),"linked_at":time.time(),"discord_name":str(interaction.user)}; _write_config(DAYZ_PLAYERS_FILE,root); await interaction.response.send_message(f"✅ Linked {interaction.user.mention} to **{discord.utils.escape_markdown(gamertag)}**.")
+    if not interaction.guild:
+        return await interaction.response.send_message("Use this command in your Discord server.",ephemeral=True)
+    root,guild=_dz_faction_data(interaction.guild_id); uid=str(interaction.user.id)
+    clean=gamertag.strip(); clean_guid=guid.strip()
+    if not clean or len(clean)>64 or len(clean_guid)>128:
+        return await interaction.response.send_message("Enter a valid gamertag and optional GUID.",ephemeral=True)
+    for other_id,record in guild["users"].items():
+        if other_id!=uid and ((clean_guid and str(record.get("guid","")).casefold()==clean_guid.casefold()) or str(record.get("gamertag","")).casefold()==clean.casefold()):
+            return await interaction.response.send_message("That DayZ identity is already linked to another Discord account. Ask a server admin to resolve it.",ephemeral=True)
+    existing=guild["users"].get(uid,{})
+    existing.update({"gamertag":clean,"guid":clean_guid,"linked_at":time.time(),"discord_name":str(interaction.user)})
+    guild["users"][uid]=existing
+    _write_config(DAYZ_PLAYERS_FILE,root)
+    await interaction.response.send_message(f"✅ Linked {interaction.user.mention} to **{discord.utils.escape_markdown(clean)}**.",ephemeral=True)
 
 @dz_group.command(name="whereami",description="Show your latest DayZ coordinates")
 async def dz_whereami(interaction:discord.Interaction):
