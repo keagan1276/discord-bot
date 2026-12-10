@@ -648,12 +648,8 @@ def _dz_test_nitrado(config):
     return _dz_api(config, f"/services/{service_id}/gameservers")
 
 
-def _dz_fetch_log(config):
-    """Fetch the newest .ADM file from the configured Nitrado log folder.
-
-    The dashboard's admin_log_path remains compatible with its existing value:
-    when it points to a .ADM file, only its parent folder is used for discovery.
-    """
+def _dz_fetch_logs(config):
+    """Fetch every .ADM file so live updates are not tied to one stale file."""
     host = str(config.get("ftp_host", "")).strip()
     username = str(config.get("ftp_username", "")).strip()
     password = str(config.get("ftp_password", ""))
@@ -670,12 +666,10 @@ def _dz_fetch_log(config):
         else clean_path
     )
     ftp = ftplib.FTP_TLS(timeout=25)
-    buffer = io.BytesIO()
     try:
         ftp.connect(host, int(config.get("ftp_port", 21) or 21))
         ftp.login(username, password)
         ftp.prot_p()
-
         try:
             entries = ftp.nlst(directory)
         except ftplib.all_errors as exc:
@@ -683,54 +677,40 @@ def _dz_fetch_log(config):
                 f"Could not list the Nitrado admin log folder over FTPS: {exc}"
             ) from exc
 
-        candidates = []
-        for entry in entries:
-            name = posixpath.basename(str(entry).rstrip("/"))
-            if name.lower().endswith(".adm"):
-                candidates.append(posixpath.join(directory, name))
-
+        candidates = sorted({
+            posixpath.join(directory, posixpath.basename(str(entry).rstrip("/")))
+            for entry in entries
+            if posixpath.basename(str(entry).rstrip("/")).lower().endswith(".adm")
+        }, key=lambda path: posixpath.basename(path).casefold())
         if not candidates:
             raise RuntimeError(
                 f"No .ADM files were found in the configured Nitrado folder: {directory}"
             )
 
-        # Prefer the server's modification timestamps. Some Nitrado FTP
-        # endpoints do not support MDTM, so fall back to timestamped filenames.
-        dated = []
-        for candidate in candidates:
+        logs = []
+        for path in candidates:
+            buffer = io.BytesIO()
             try:
-                response = ftp.sendcmd(f"MDTM {candidate}")
-                stamp = response.split()[-1]
-                dated.append((stamp, candidate))
+                modified = ftp.sendcmd(f"MDTM {path}").split()[-1]
             except ftplib.all_errors:
-                continue
-
-        if dated:
-            latest_path = max(dated, key=lambda item: item[0])[1]
-        else:
-            latest_path = max(candidates, key=lambda item: posixpath.basename(item).casefold())
-
-        try:
-            latest_size = ftp.size(latest_path)
-        except ftplib.all_errors:
-            latest_size = None
-        try:
-            latest_modified = ftp.sendcmd(f"MDTM {latest_path}").split()[-1]
-        except ftplib.all_errors:
-            latest_modified = "unavailable"
-
-        ftp.retrbinary(f"RETR {latest_path}", buffer.write)
-        content = buffer.getvalue()
-        print(
-            "DayZ admin log source: "
-            f"{posixpath.basename(latest_path)}; "
-            f"remote_size={latest_size if latest_size is not None else 'unavailable'}; "
-            f"downloaded_bytes={len(content)}; "
-            f"modified_utc={latest_modified}"
-        )
-        return content.decode("utf-8", errors="replace")
+                modified = "unavailable"
+            try:
+                size = ftp.size(path)
+            except ftplib.all_errors:
+                size = None
+            ftp.retrbinary(f"RETR {path}", buffer.write)
+            raw = buffer.getvalue().decode("utf-8", errors="replace")
+            logs.append((posixpath.basename(path), raw))
+            print(
+                "DayZ admin log source: "
+                f"{posixpath.basename(path)}; "
+                f"remote_size={size if size is not None else 'unavailable'}; "
+                f"downloaded_bytes={len(buffer.getvalue())}; "
+                f"modified_utc={modified}"
+            )
+        return logs
     except ftplib.all_errors as exc:
-        raise RuntimeError(f"Could not fetch the newest DayZ admin log over FTPS: {exc}") from exc
+        raise RuntimeError(f"Could not fetch DayZ admin logs over FTPS: {exc}") from exc
     finally:
         try:
             ftp.quit()
@@ -860,23 +840,92 @@ async def _dz_radar(gid, config, stats, state):
 
 @tasks.loop(seconds=30)
 async def dayz_log_loop():
-    servers=_dz_servers(); state=_dz_state(); stats=_dz_stats(); changed=False; stat_changed=False; now=time.time()
-    for gid,config in servers.items():
-        if not isinstance(config,dict) or not config.get("enabled"): continue
-        s=state["servers"].setdefault(str(gid),{"seen":[],"last_poll":0,"last_radar":0})
-        if now-float(s.get("last_poll",0) or 0)<max(30,int(config.get("poll_interval",60) or 60)): continue
-        s["last_poll"]=now; changed=True
+    servers = _dz_servers()
+    state = _dz_state()
+    stats = _dz_stats()
+    changed = False
+    stat_changed = False
+    now = time.time()
+
+    for gid, config in servers.items():
+        if not isinstance(config, dict) or not config.get("enabled"):
+            continue
+        server_state = state["servers"].setdefault(
+            str(gid), {"seen": [], "seen_by_file": {}, "last_poll": 0, "last_radar": 0}
+        )
+        if now - float(server_state.get("last_poll", 0) or 0) < max(
+            30, int(config.get("poll_interval", 60) or 60)
+        ):
+            continue
+
+        server_state["last_poll"] = now
+        changed = True
         try:
-            raw=await asyncio.to_thread(_dz_fetch_log,config); events,positions=_dz_parse(raw); seen=set(s.get("seen",[])); new=[e for e in events if e["id"] not in seen]
-            if not seen and events: new=[]
-            stats["servers"].setdefault(str(gid),{"players":{},"positions":{}}).setdefault("positions",{}).update(positions)
-            for event in new[-50:]: await _dz_post(config,event); _dz_update_stats(stats,gid,event); await _dz_economy(gid,config,event); stat_changed=True
-            await _dz_radar(gid,config,stats,s); s["seen"]=[e["id"] for e in events[-1000:]]; s.pop("last_error",None)
-            print(f"DayZ poll successful: fetched admin log; parsed {len(events)} event(s) and {len(positions)} position(s); {len(new)} new event(s).")
-            if positions: stat_changed=True
-        except Exception as error: s["last_error"]=str(error)[:500]; print(f"DayZ poll error for guild {gid}: {error}")
-    if changed: _write_config(DAYZ_STATE_FILE,state)
-    if stat_changed: _write_config(DAYZ_STATS_FILE,stats)
+            logs = await asyncio.to_thread(_dz_fetch_logs, config)
+            seen_by_file = server_state.setdefault("seen_by_file", {})
+            legacy_seen = set(server_state.get("seen", []))
+            all_event_ids = set()
+
+            for filename, raw in logs:
+                events, positions = _dz_parse(raw)
+                file_seen = seen_by_file.get(filename)
+                event_ids = [event["id"] for event in events]
+                all_event_ids.update(event_ids)
+
+                # Establish a baseline for files first discovered after this
+                # update. This prevents historical entries in archived logs or
+                # a newly rotated file from being replayed as fresh activity.
+                if file_seen is None:
+                    seen_by_file[filename] = event_ids[-1000:]
+                    continue
+
+                seen = set(file_seen)
+                new_events = [event for event in events if event["id"] not in seen]
+                stats["servers"].setdefault(
+                    str(gid), {"players": {}, "positions": {}}
+                ).setdefault("positions", {}).update(positions)
+
+                for event in new_events[-50:]:
+                    await _dz_post(config, event)
+                    _dz_update_stats(stats, gid, event)
+                    await _dz_economy(gid, config, event)
+                    stat_changed = True
+
+                seen_by_file[filename] = event_ids[-1000:]
+                if positions:
+                    stat_changed = True
+
+                if new_events:
+                    print(
+                        f"DayZ poll successful: {filename}; "
+                        f"parsed {len(events)} event(s); "
+                        f"{len(new_events)} new event(s)."
+                    )
+
+            # Retain only files still present in the configured folder.
+            active_files = {filename for filename, _ in logs}
+            for filename in list(seen_by_file):
+                if filename not in active_files:
+                    del seen_by_file[filename]
+
+            # Keep compatibility with older state readers while the per-file
+            # signatures become the source of truth.
+            server_state["seen"] = list(all_event_ids)[-1000:]
+            await _dz_radar(gid, config, stats, server_state)
+            server_state.pop("last_error", None)
+            print(
+                "DayZ poll successful: fetched "
+                f"{len(logs)} admin log file(s); "
+                f"tracked {len(seen_by_file)} file(s)."
+            )
+        except Exception as error:
+            server_state["last_error"] = str(error)[:500]
+            print(f"DayZ poll error for guild {gid}: {error}")
+
+    if changed:
+        _write_config(DAYZ_STATE_FILE, state)
+    if stat_changed:
+        _write_config(DAYZ_STATS_FILE, stats)
 
 @dayz_log_loop.before_loop
 async def before_dayz_log_loop(): await bot.wait_until_ready()
