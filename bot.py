@@ -989,6 +989,10 @@ async def dayz_log_loop():
                 ):
                     # A newly created newest .ADM file means the server restarted.
                     online_players.clear()
+                    stats["servers"].setdefault(
+                        str(gid), {"players": {}, "positions": {}}
+                    ).setdefault("positions", {}).clear()
+                    stat_changed = True
                 event_ids = [event["id"] for event in events]
                 all_event_ids.update(event_ids)
 
