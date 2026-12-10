@@ -864,7 +864,12 @@ async def dayz_log_loop():
         try:
             logs = await asyncio.to_thread(_dz_fetch_logs, config)
             seen_by_file = server_state.setdefault("seen_by_file", {})
-            legacy_seen = set(server_state.get("seen", []))
+            # On the first-ever poll, baseline existing archives to avoid
+            # replaying old history. Once initialized, a newly rotated file
+            # is treated as live and its events are processed.
+            tracking_initialized = server_state.get(
+                "file_tracking_initialized", bool(seen_by_file)
+            )
             all_event_ids = set()
 
             for filename, raw in logs:
@@ -873,18 +878,26 @@ async def dayz_log_loop():
                 event_ids = [event["id"] for event in events]
                 all_event_ids.update(event_ids)
 
-                # Establish a baseline for files first discovered after this
-                # update. This prevents historical entries in archived logs or
-                # a newly rotated file from being replayed as fresh activity.
-                if file_seen is None:
-                    seen_by_file[filename] = event_ids[-1000:]
-                    continue
-
-                seen = set(file_seen)
-                new_events = [event for event in events if event["id"] not in seen]
                 stats["servers"].setdefault(
                     str(gid), {"players": {}, "positions": {}}
                 ).setdefault("positions", {}).update(positions)
+                if positions:
+                    stat_changed = True
+
+                if file_seen is None:
+                    if not tracking_initialized:
+                        # Initial startup: mark existing files as history.
+                        seen_by_file[filename] = event_ids[-1000:]
+                        continue
+                    # A file appearing after initialization is a new log
+                    # rotation. Process its contents instead of silently
+                    # marking all of its events as already seen.
+                    new_events = events
+                else:
+                    seen = set(file_seen)
+                    new_events = [
+                        event for event in events if event["id"] not in seen
+                    ]
 
                 for event in new_events[-50:]:
                     await _dz_post(config, event)
@@ -893,15 +906,14 @@ async def dayz_log_loop():
                     stat_changed = True
 
                 seen_by_file[filename] = event_ids[-1000:]
-                if positions:
-                    stat_changed = True
-
                 if new_events:
                     print(
                         f"DayZ poll successful: {filename}; "
                         f"parsed {len(events)} event(s); "
                         f"{len(new_events)} new event(s)."
                     )
+
+            server_state["file_tracking_initialized"] = True
 
             # Retain only files still present in the configured folder.
             active_files = {filename for filename, _ in logs}
