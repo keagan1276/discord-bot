@@ -8256,7 +8256,43 @@ async def dz_faction_map(interaction: discord.Interaction):
 
 
 dz_group=app_commands.Group(name="dz",description="DayZ server and player commands")
+
+dz_faction_admin_group = app_commands.Group(name="factionadmin", description="Administrator controls for DayZ factions")
+
+@dz_faction_admin_group.command(name="list", description="List all DayZ factions (administrator only)")
+@app_commands.guild_only()
+@app_commands.checks.has_permissions(administrator=True)
+async def dz_faction_admin_list(interaction: discord.Interaction):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    lines = []
+    for faction in guild["factions"].values():
+        leader = interaction.guild.get_member(int(faction.get("leader_id", 0))) if str(faction.get("leader_id", "")).isdigit() else None
+        leader_name = leader.display_name if leader else faction.get("leader_name", "Unknown")
+        lines.append(f"**{_dz_faction_name(faction)}** — leader {discord.utils.escape_markdown(str(leader_name))} • {len(faction.get('members', [])) + 1} members")
+    embed = discord.Embed(title="DayZ factions (admin)", description="\n".join(lines)[:4000] if lines else "No player-led factions exist.", colour=0xD5A248)
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+@dz_faction_admin_group.command(name="disband", description="Disband a faction by exact name (administrator only)")
+@app_commands.guild_only()
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(name="Exact faction name")
+async def dz_faction_admin_disband(interaction: discord.Interaction, name: str):
+    root, guild = _dz_faction_data(interaction.guild_id)
+    faction_id = next((fid for fid, f in guild["factions"].items() if str(f.get("name", "")).casefold() == name.strip().casefold()), None)
+    if not faction_id:
+        return await interaction.response.send_message("No faction with that exact name was found.", ephemeral=True)
+    for uid, link in guild["users"].items():
+        if str(link.get("faction_id", "")) == str(faction_id):
+            link.pop("faction_id", None)
+    for uid, invite in list(guild["invites"].items()):
+        if str(invite.get("faction_id", "")) == str(faction_id):
+            guild["invites"].pop(uid, None)
+    guild["factions"].pop(faction_id, None)
+    _write_config(DAYZ_PLAYERS_FILE, root)
+    await interaction.response.send_message("Faction disbanded by an administrator.", ephemeral=True)
+
 dz_group.add_command(dz_faction_group)
+dz_group.add_command(dz_faction_admin_group)
 
 @dz_group.command(name="link",description="Link your Discord account to a DayZ gamertag")
 @app_commands.describe(gamertag="Exact DayZ player name",guid="DayZ GUID if known")
