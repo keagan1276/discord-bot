@@ -797,10 +797,11 @@ def _dz_update_online(online_players, event):
     if not guid:
         return
     if event.get("type") == "join":
+        existing = online_players.get(guid, {})
         online_players[guid] = {
             "name": event.get("player", "Unknown player"),
             "guid": guid,
-            "position": event.get("position"),
+            "position": event.get("position") or existing.get("position"),
             "last_seen": time.time(),
         }
     elif event.get("type") == "leave":
@@ -813,22 +814,33 @@ def _dz_parse(raw):
         line=line.strip()
         if not line: continue
         p=_DZ_POS.search(line)
+        position = None
         if p:
             g=p.groupdict()
             position={"x":float(g["x"]),"z":float(g["z"]),"y":float(g["y"])}
             positions[g["guid"]]={"name":g["name"],"guid":g["guid"],**position,"updated_at":time.time()}
-            disconnected = re.search(r"\b(?:has been )?disconnected\b", line, re.I)
-            connected = re.search(r"\b(?:is )?connected\b", line, re.I)
-            if disconnected or connected:
-                status = "leave" if disconnected else "join"
+
+        # Vanilla connect/disconnect lines often have no position at all.
+        # Newer console builds can also include pos=<X, Z, altitude>.
+        connection = re.search(
+            r'Player\\s+"(?P<name>[^"]+)" .*?\\b(?P<status>is connected|has been disconnected)\\b',
+            line,
+            re.I
+        )
+        if connection:
+            identity = re.search(r"\\bid=([^,\\)\\s]+)", line, re.I)
+            guid = identity.group(1) if identity else ""
+            if guid and guid.casefold() != "unknown":
+                status = "leave" if "disconnected" in connection.group("status").casefold() else "join"
                 events.append({
                     "id":hashlib.sha256(line.encode()).hexdigest(),
                     "type":status,
-                    "player":g["name"],
-                    "player_guid":g["guid"],
+                    "player":connection.group("name"),
+                    "player_guid":guid,
                     "position":position,
                     "raw":line,
                 })
+
         m=_DZ_KILL.search(line)
         if m:
             g=m.groupdict(); events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"kill","killer":g["killer"],"killer_guid":g["killer_id"],"victim":g["victim"],"victim_guid":g["victim_id"],"weapon":(g.get("weapon") or "Unknown").strip(),"distance":float(g.get("distance") or 0),"killer_pos":{"x":float(g["kx"]),"z":float(g["kz"]),"y":float(g["ky"])},"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"raw":line}); continue
@@ -989,10 +1001,27 @@ async def dayz_log_loop():
                     ]
 
                 for event in new_events[-50:]:
-                    await _dz_post(config, event)
                     if event["type"] in {"join", "leave"}:
+                        player_guid = str(event.get("player_guid", ""))
+                        if not event.get("position"):
+                            known = stats["servers"].setdefault(
+                                str(gid), {"players": {}, "positions": {}}
+                            ).setdefault("positions", {}).get(player_guid)
+                            if known:
+                                event["position"] = {
+                                    "x": known["x"], "z": known["z"], "y": known.get("y", 0)
+                                }
+                        # DayZ 1.29+ can log a second "connected" line on respawn.
+                        # Only announce a join when the player changes from offline to online.
+                        should_post = (
+                            event["type"] == "leave"
+                            or player_guid not in online_players
+                        )
+                        if should_post:
+                            await _dz_post(config, event)
                         _dz_update_online(online_players, event)
                     else:
+                        await _dz_post(config, event)
                         _dz_update_stats(stats, gid, event)
                         await _dz_economy(gid, config, event)
                     stat_changed = True
