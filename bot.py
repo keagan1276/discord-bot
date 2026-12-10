@@ -6985,17 +6985,20 @@ async def apply_dashboard_feature(feature, guild_id=None):
             raise RuntimeError("No DayZ settings are saved for this Discord server.")
 
         if config.get("enabled"):
-            await asyncio.to_thread(_dz_test_nitrado, config)
-            await asyncio.to_thread(_dz_fetch_logs, config)
-
+            # Applying settings must not wait for remote Nitrado/FTPS calls.
+            # The background monitor performs the first connection attempt and
+            # records any connection error in dayz_state.json without making
+            # the dashboard request time out or falsely report that saving failed.
             if not dayz_log_loop.is_running():
                 dayz_log_loop.start()
                 print("DayZ log monitor started.")
 
+            guild = bot.get_guild(int(guild_id))
             return {
                 "message": (
-                    "DayZ settings validated and published for "
-                    f"{bot.get_guild(int(guild_id)).name if bot.get_guild(int(guild_id)) else guild_id}"
+                    "DayZ settings saved and live monitoring enabled for "
+                    f"{guild.name if guild else guild_id}. "
+                    "The background monitor is checking the Nitrado admin logs."
                 )
             }
 
