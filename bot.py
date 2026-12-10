@@ -8422,6 +8422,24 @@ async def dz_bounty(interaction:discord.Interaction,gamertag:str,amount:int):
     _write_config(DAYZ_BOUNTIES_FILE,root)
     await interaction.response.send_message(f"Bounty escrowed: ${amount:,} on **{discord.utils.escape_markdown(target)}**. Reference: {bounty_id}.",ephemeral=True)
 
+@dz_group.command(name="bountyapprove",description="Approve a verified DayZ bounty claim (administrator only)")
+@app_commands.guild_only()
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(claim_id="Claim ID shown in the bounty claim list")
+async def dz_bounty_approve(interaction: discord.Interaction, claim_id: str):
+    root=_dz_bounties()
+    guild=root["guilds"].setdefault(str(interaction.guild_id),{"items":[]})
+    bounty=next((b for b in guild.setdefault("items",[]) if str(b.get("id",""))==claim_id.strip() and b.get("status")=="pending_claim"),None)
+    if not bounty:
+        return await interaction.response.send_message("No pending bounty claim matches that ID.",ephemeral=True)
+    claimant=str(bounty.get("claimed_by",""))
+    if not claimant or claimant==str(bounty.get("creator_id","")):
+        return await interaction.response.send_message("This claim failed the self-claim check and cannot be paid.",ephemeral=True)
+    _dz_add_money(interaction.guild_id,claimant,int(bounty.get("amount",0)))
+    bounty.update({"status":"claimed","claimed_at":time.time(),"approved_by":str(interaction.user.id)})
+    _write_config(DAYZ_BOUNTIES_FILE,root)
+    await interaction.response.send_message(f"Approved. {int(bounty.get('amount',0)):,} Pirate Coins paid to <@{claimant}>.",ephemeral=True)
+
 @dz_group.command(name="bountyclaims",description="List pending bounty claims (administrator only)")
 @app_commands.guild_only()
 @app_commands.checks.has_permissions(administrator=True)
