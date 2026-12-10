@@ -1,6 +1,6 @@
 {% extends "dayz/base.html" %}
 {% block dayz_content %}
-<section class="deadside-panel">
+<section class="integration-panel">
   <h2>⚔️ Player-led DayZ factions</h2>
   <p>Players create and manage their own factions in Discord. Each DayZ identity can belong to one faction at a time. A player must submit /dz link, then an administrator must verify the gamertag and GUID against a recent Nitrado PlayerList snapshot with /dz linkapprove @member before private locations are enabled.</p>
   <div class="dayz-list-row"><div><strong>Link and verify player identity</strong><small>Player: /dz link • Administrator: /dz linkapprove @member or /dz linkreject @member</small></div></div>
@@ -9,6 +9,6 @@
   <div class="dayz-list-row"><div><strong>Roster and roles</strong><small>/dz faction info • /dz faction officer • /dz faction transfer • /dz faction kick</small></div></div>
   <div class="dayz-list-row"><div><strong>Leave or disband</strong><small>/dz faction leave • /dz faction disband</small></div></div>
   <div class="dayz-list-row"><div><strong>Private faction locations</strong><small>/dz faction map — ephemeral reply visible only to the requesting player</small></div></div>
-  <p class="deadside-help">Faction location lists are restricted to the caller's own faction. Alliances do not grant visibility. Server administrators retain an all-player location view through the admin-only /dz playerlocations command and can audit factions with /dz factionadmin list and disband them with /dz factionadmin disband.</p>
+  <p class="integration-help">Faction location lists are restricted to the caller's own faction. Alliances do not grant visibility. Server administrators retain an all-player location view through the admin-only /dz playerlocations command and can audit factions with /dz factionadmin list and disband them with /dz factionadmin disband.</p>
 </section>
 {% endblock %}
