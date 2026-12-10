@@ -710,8 +710,25 @@ def _dz_fetch_log(config):
         else:
             latest_path = max(candidates, key=lambda item: posixpath.basename(item).casefold())
 
+        try:
+            latest_size = ftp.size(latest_path)
+        except ftplib.all_errors:
+            latest_size = None
+        try:
+            latest_modified = ftp.sendcmd(f"MDTM {latest_path}").split()[-1]
+        except ftplib.all_errors:
+            latest_modified = "unavailable"
+
         ftp.retrbinary(f"RETR {latest_path}", buffer.write)
-        return buffer.getvalue().decode("utf-8", errors="replace")
+        content = buffer.getvalue()
+        print(
+            "DayZ admin log source: "
+            f"{posixpath.basename(latest_path)}; "
+            f"remote_size={latest_size if latest_size is not None else 'unavailable'}; "
+            f"downloaded_bytes={len(content)}; "
+            f"modified_utc={latest_modified}"
+        )
+        return content.decode("utf-8", errors="replace")
     except ftplib.all_errors as exc:
         raise RuntimeError(f"Could not fetch the newest DayZ admin log over FTPS: {exc}") from exc
     finally:
