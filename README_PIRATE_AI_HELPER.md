@@ -1,4 +1,4 @@
-# Pirates Bot AI Helper
+# DayZ Discord Bot AI Helper
 
 Replace:
 - bot.py
@@ -15,13 +15,12 @@ Railway BOT service variables:
 Examples:
 - Pirate what command checks my balance?
 - Pirate how do I play blackjack?
-- Pirate how do I link my Deadside account?
-- Pirate how do I see my DayZ coordinates?
+- DayZ how do I see my coordinates?
 - Pirate what command buys from the DayZ shop?
 - Pirate how do I access the dashboard?
 
 The helper:
-- only responds when the message starts with `Pirate`
+- responds when a message starts with `DayZ`; the former `Pirate` prefix remains as a backwards-compatible alias
 - ignores bot users through the existing on_message guard
 - uses current registered slash commands as extra context
 - is told not to invent commands
