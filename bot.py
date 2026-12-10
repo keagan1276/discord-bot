@@ -784,10 +784,10 @@ def _dz_location_name(map_name, position):
     if "livonia" not in str(map_name or "Livonia").casefold():
         return "Location unavailable for this map"
     x, z = float(position["x"]), float(position["z"])
-    place, distance = min(
+    place = min(
         _DZ_LIVONIA_PLACES,
         key=lambda item: (item[1] - x) ** 2 + (item[2] - z) ** 2
-    ), None
+    )
     distance = ((place[1] - x) ** 2 + (place[2] - z) ** 2) ** 0.5
     return place[0] if distance <= 1800 else f"Near {place[0]}"
 
@@ -817,8 +817,8 @@ def _dz_parse(raw):
             g=p.groupdict()
             position={"x":float(g["x"]),"z":float(g["z"]),"y":float(g["y"])}
             positions[g["guid"]]={"name":g["name"],"guid":g["guid"],**position,"updated_at":time.time()}
-            disconnected = re.search(r"\\b(?:has been )?disconnected\\b", line, re.I)
-            connected = re.search(r"\\b(?:is )?connected\\b", line, re.I)
+            disconnected = re.search(r"\b(?:has been )?disconnected\b", line, re.I)
+            connected = re.search(r"\b(?:is )?connected\b", line, re.I)
             if disconnected or connected:
                 status = "leave" if disconnected else "join"
                 events.append({
@@ -3748,7 +3748,7 @@ async def dayz_online_command(interaction: discord.Interaction):
         lines.append(f"• **{discord.utils.escape_markdown(str(player.get('name','Unknown player')))}** — {location}")
     embed = discord.Embed(
         title=f"🧟 DayZ Online • {len(lines)} player(s)",
-        description="\\n".join(lines)[:4000],
+        description="\n".join(lines)[:4000],
         colour=parse_colour(config.get("embed_color","991111")),
         timestamp=datetime.now(timezone.utc)
     )
