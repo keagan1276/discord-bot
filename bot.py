@@ -679,6 +679,142 @@ def _dz_fetch_log(config):
                 pass
 
 
+def _dz_stats():
+    r=_dz_read(DAYZ_STATS_FILE,{"servers":{}}); r.setdefault("servers",{}); return r
+
+def _dz_state():
+    r=_dz_read(DAYZ_STATE_FILE,{"servers":{}}); r.setdefault("servers",{}); return r
+
+def _dz_players():
+    r=_dz_read(DAYZ_PLAYERS_FILE,{"guilds":{}}); r.setdefault("guilds",{}); return r
+
+def _dz_bounties():
+    r=_dz_read(DAYZ_BOUNTIES_FILE,{"guilds":{}}); r.setdefault("guilds",{}); return r
+
+def _dz_shop():
+    r=_dz_read(DAYZ_SHOP_FILE,{"guilds":{}}); r.setdefault("guilds",{}); return r
+
+def _dz_queue():
+    r=_dz_read(DAYZ_SPAWN_QUEUE_FILE,{"guilds":{}}); r.setdefault("guilds",{}); return r
+
+def _dz_config(guild_id): return _dz_servers().get(str(guild_id),{}) or {}
+
+
+_DZ_KILL=re.compile(r'Player\s+"(?P<victim>[^"]+)".*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?killed by\s+"(?P<killer>[^"]+)".*?id=(?P<killer_id>[^,\)\s]+).*?pos=<(?P<kx>-?\d+(?:\.\d+)?),\s*(?P<kz>-?\d+(?:\.\d+)?),\s*(?P<ky>-?\d+(?:\.\d+)?)>(?:.*?with\s+(?P<weapon>.+?)\s+from\s+(?P<distance>\d+(?:\.\d+)?)\s+meters)?',re.I)
+_DZ_DEATH=re.compile(r'Player\s+"(?P<victim>[^"]+)".*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?(?P<reason>killed by Infected|committed suicide|bled out|died\.)',re.I)
+_DZ_POS=re.compile(r'Player\s+"(?P<name>[^"]+)"\s*\(id=(?P<guid>[^,\)\s]+)[,\s]+pos=<(?P<x>-?\d+(?:\.\d+)?),\s*(?P<z>-?\d+(?:\.\d+)?),\s*(?P<y>-?\d+(?:\.\d+)?)>',re.I)
+
+def _dz_parse(raw):
+    events=[]; positions={}
+    for line in raw.splitlines():
+        line=line.strip()
+        if not line: continue
+        p=_DZ_POS.search(line)
+        if p:
+            g=p.groupdict(); positions[g["guid"]]={"name":g["name"],"guid":g["guid"],"x":float(g["x"]),"z":float(g["z"]),"y":float(g["y"]),"updated_at":time.time()}
+        m=_DZ_KILL.search(line)
+        if m:
+            g=m.groupdict(); events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"kill","killer":g["killer"],"killer_guid":g["killer_id"],"victim":g["victim"],"victim_guid":g["victim_id"],"weapon":(g.get("weapon") or "Unknown").strip(),"distance":float(g.get("distance") or 0),"killer_pos":{"x":float(g["kx"]),"z":float(g["kz"]),"y":float(g["ky"])},"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"raw":line}); continue
+        d=_DZ_DEATH.search(line)
+        if d:
+            g=d.groupdict(); events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"death","victim":g["victim"],"victim_guid":g["victim_id"],"reason":g["reason"],"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"raw":line})
+    return events,positions
+
+def _dz_link(guild_id, discord_id=None, guid=None, gamertag=None):
+    root=_dz_players(); guild=root["guilds"].setdefault(str(guild_id),{"users":{}}); users=guild.setdefault("users",{})
+    if discord_id is not None: return users.get(str(discord_id))
+    for uid,r in users.items():
+        if guid and str(r.get("guid","")).casefold()==str(guid).casefold(): return uid,r
+        if gamertag and str(r.get("gamertag","")).casefold()==str(gamertag).casefold(): return uid,r
+    return None,None
+
+def _dz_add_money(guild_id, uid, amount):
+    users=get_bank(guild_id); uid=str(uid); users.setdefault(uid,{"wallet":0,"bank":0,"last_daily":None}); users[uid]["wallet"]=int(users[uid].get("wallet",0))+max(0,int(amount)); save_bank(guild_id,users)
+
+def _dz_take_money(guild_id, uid, amount):
+    users=get_bank(guild_id); uid=str(uid); users.setdefault(uid,{"wallet":0,"bank":0,"last_daily":None}); amount=max(0,int(amount))
+    if int(users[uid].get("wallet",0))<amount: return False
+    users[uid]["wallet"]-=amount; save_bank(guild_id,users); return True
+
+def _dz_update_stats(root,gid,event):
+    server=root["servers"].setdefault(str(gid),{"players":{},"positions":{}}); players=server.setdefault("players",{})
+    def rec(name,guid): return players.setdefault(name,{"guid":guid,"kills":0,"deaths":0,"streak":0,"best_streak":0,"longest_kill":0,"weapons":{}})
+    if event["type"]=="kill":
+        k=rec(event["killer"],event.get("killer_guid","")); v=rec(event["victim"],event.get("victim_guid","")); k["kills"]+=1; k["streak"]+=1; k["best_streak"]=max(k["best_streak"],k["streak"]); k["longest_kill"]=max(float(k.get("longest_kill",0)),float(event.get("distance",0))); w=k.setdefault("weapons",{}); w[event.get("weapon","Unknown")]=int(w.get(event.get("weapon","Unknown"),0))+1; v["deaths"]+=1; v["streak"]=0
+    else:
+        v=rec(event["victim"],event.get("victim_guid","")); v["deaths"]+=1; v["streak"]=0
+
+async def _dz_post(config,event):
+    ch=_find_text_channel(config.get("killfeed_channel" if event["type"]=="kill" else "deathfeed_channel"))
+    if not ch: return
+    colour=parse_colour(config.get("embed_color","991111"))
+    if event["type"]=="kill":
+        e=discord.Embed(title=str(config.get("killfeed_title","☠️ DayZ Killfeed"))[:256],description=f"**{discord.utils.escape_markdown(event['killer'])}** killed **{discord.utils.escape_markdown(event['victim'])}**",colour=colour,timestamp=datetime.now(timezone.utc))
+        if config.get("show_weapon",True): e.add_field(name="Weapon",value=str(event.get("weapon","Unknown"))[:1024])
+        if config.get("show_distance",True) and event.get("distance"): e.add_field(name="Distance",value=f"{event['distance']:.1f} m")
+        if config.get("show_location",True): p=event.get("victim_pos",{}); e.add_field(name="Location",value=f"X {p.get('x',0):.0f} • Z {p.get('z',0):.0f}",inline=False)
+    else:
+        e=discord.Embed(title=str(config.get("deathfeed_title","💀 DayZ Deathfeed"))[:256],description=f"**{discord.utils.escape_markdown(event['victim'])}** {event.get('reason','died')}",colour=colour,timestamp=datetime.now(timezone.utc)); p=event.get("victim_pos",{}); e.add_field(name="Location",value=f"X {p.get('x',0):.0f} • Z {p.get('z',0):.0f}",inline=False)
+    e.set_footer(text=str(config.get("server_name","DayZ Server"))[:2048]); await ch.send(embed=e)
+
+async def _dz_economy(gid,config,event):
+    if event.get("type")!="kill": return
+    killer_id,_=_dz_link(gid,guid=event.get("killer_guid"),gamertag=event.get("killer"))
+    if killer_id and config.get("pay_per_kill_enabled",False): _dz_add_money(gid,killer_id,int(config.get("pay_per_kill",0) or 0))
+    root=_dz_bounties(); guild=root["guilds"].setdefault(str(gid),{"items":[]}); target=str(event.get("victim","")).casefold(); claimed=[b for b in guild.setdefault("items",[]) if b.get("status")=="active" and str(b.get("target_gamertag","")).casefold()==target]
+    if killer_id and claimed:
+        total=sum(int(b.get("amount",0)) for b in claimed); _dz_add_money(guild_id,killer_id,total)
+        for b in claimed: b.update(status="claimed",claimed_by=str(killer_id),claimed_at=time.time())
+        _write_config(DAYZ_BOUNTIES_FILE,root)
+
+def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
+
+async def _dz_radar(gid, config, stats, state):
+    """Publish a coarse radar count only; never disclose player coordinates."""
+    now = time.time()
+    interval = max(60, int(config.get("radar_interval_seconds", 600) or 600))
+    if now - float(state.get("last_radar", 0) or 0) < interval:
+        return
+    state["last_radar"] = now
+    if not config.get("radar_enabled", False):
+        return
+    positions = stats["servers"].setdefault(
+        str(gid), {"players": {}, "positions": {}}
+    ).setdefault("positions", {})
+    channel = _find_text_channel(config.get("radar_channel"))
+    if channel:
+        await channel.send(embed=discord.Embed(
+            title="📡 DayZ Radar",
+            description=f"{len(positions)} player(s) detected in the latest admin-log snapshot.",
+            colour=parse_colour(config.get("embed_color", "991111")),
+            timestamp=datetime.now(timezone.utc),
+        ))
+
+
+@tasks.loop(seconds=30)
+async def dayz_log_loop():
+    servers=_dz_servers(); state=_dz_state(); stats=_dz_stats(); changed=False; stat_changed=False; now=time.time()
+    for gid,config in servers.items():
+        if not isinstance(config,dict) or not config.get("enabled"): continue
+        s=state["servers"].setdefault(str(gid),{"seen":[],"last_poll":0,"last_radar":0})
+        if now-float(s.get("last_poll",0) or 0)<max(30,int(config.get("poll_interval",60) or 60)): continue
+        s["last_poll"]=now; changed=True
+        try:
+            raw=await asyncio.to_thread(_dz_fetch_log,config); events,positions=_dz_parse(raw); seen=set(s.get("seen",[])); new=[e for e in events if e["id"] not in seen]
+            if not seen and events: new=[]
+            stats["servers"].setdefault(str(gid),{"players":{},"positions":{}}).setdefault("positions",{}).update(positions)
+            for event in new[-50:]: await _dz_post(config,event); _dz_update_stats(stats,gid,event); await _dz_economy(gid,config,event); stat_changed=True
+            await _dz_radar(gid,config,stats,s); s["seen"]=[e["id"] for e in events[-1000:]]; s.pop("last_error",None)
+            if positions: stat_changed=True
+        except Exception as error: s["last_error"]=str(error)[:500]; print(f"DayZ poll error for guild {gid}: {error}")
+    if changed: _write_config(DAYZ_STATE_FILE,state)
+    if stat_changed: _write_config(DAYZ_STATS_FILE,stats)
+
+@dayz_log_loop.before_loop
+async def before_dayz_log_loop(): await bot.wait_until_ready()
+
+
+
 @app.route("/api/dashboard/settings/dayz/<guild_id>", methods=["GET"])
 def dashboard_get_dayz_settings(guild_id):
     if not dashboard_authorized():
