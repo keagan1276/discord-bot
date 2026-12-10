@@ -752,6 +752,61 @@ _DZ_KILL=re.compile(r'Player\s+"(?P<victim>[^"]+)".*?id=(?P<victim_id>[^,\)\s]+)
 _DZ_DEATH=re.compile(r'Player\s+"(?P<victim>[^"]+)".*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?(?P<reason>killed by Infected|committed suicide|bled out|died\.)',re.I)
 _DZ_POS=re.compile(r'Player\s+"(?P<name>[^"]+)"\s*\(id=(?P<guid>[^,\)\s]+)[,\s]+pos=<(?P<x>-?\d+(?:\.\d+)?),\s*(?P<z>-?\d+(?:\.\d+)?),\s*(?P<y>-?\d+(?:\.\d+)?)>',re.I)
 
+# Approximate settlement centres for the Livonia map, in DayZ world metres.
+# The map grid is 1 km per square; X increases east and Z increases south.
+_DZ_LIVONIA_PLACES = (
+    ("Brena",6600,1500),("Nadbor",6100,8800),("Radunin",7200,6300),
+    ("Tarnow",9300,1800),("Topolin",1800,5400),("Adamow",3000,5900),
+    ("Bielawa",1500,3100),("Borek",9800,4300),("Dolnik",11300,12100),
+    ("Gieraltow",11200,8400),("Gliniska",4900,2800),("Grabin",10600,1700),
+    ("Huta",5100,7300),("Karlin",10000,5800),("Kolembrody",8400,800),
+    ("Konopki",11400,9900),("Lembork",8600,6100),("Lipina",5900,5900),
+    ("Lukow",3500,800),("Muratyn",4500,6400),("Nidek",6100,4700),
+    ("Olszanka",4800,5100),("Polana",3200,10600),("Radacz",4000,4800),
+    ("Roztoka",7600,7400),("Sarnowek",3300,7800),("Sitnik",11500,3200),
+    ("Sobotka",6200,2500),("Zalesie",800,7200),("Zapadlisko",8000,4000),
+    ("Bagno",11800,1600),("Drewniki",5800,7700),("Hedrykow",4500,8000),
+    ("Hrud",6400,3400),("Jezurow",2000,10400),("Maksymilian Quarry",6500,7900),
+    ("Kulno",11100,10400),("Pieklo",3300,9000),("Tymbark",2900,11500),
+    ("Widok",10200,10600),("Wrzeszcz",9000,8300),("Grabinskie",11200,1800),
+    ("Jantar",3500,3800),("Sitnickie",11400,2300),("Wolisko",12300,1900),
+    ("Dambog",500,11600),("Kopa",5500,4000),("Krsnik",7800,2700),
+    ("Piorun",600,600),("Rodzanica",8800,10700),("Skala",2900,10800),
+    ("Sowa",11600,700),("Swarog",4800,10500),("Branzow Castle",1000,1300),
+    ("Lawenda",800,4100),("Pionier",1300,7900),("Potoki",11600,10800),
+    ("Polkrabiec",11800,6200),("Rumianek",11700,7300),("Tymianka",11300,2700),
+)
+
+
+def _dz_location_name(map_name, position):
+    if not isinstance(position, dict) or "x" not in position or "z" not in position:
+        return "Location unavailable"
+    if "livonia" not in str(map_name or "Livonia").casefold():
+        return "Location unavailable for this map"
+    x, z = float(position["x"]), float(position["z"])
+    place, distance = min(
+        _DZ_LIVONIA_PLACES,
+        key=lambda item: (item[1] - x) ** 2 + (item[2] - z) ** 2
+    ), None
+    distance = ((place[1] - x) ** 2 + (place[2] - z) ** 2) ** 0.5
+    return place[0] if distance <= 1800 else f"Near {place[0]}"
+
+
+def _dz_update_online(online_players, event):
+    guid = str(event.get("player_guid") or "")
+    if not guid:
+        return
+    if event.get("type") == "join":
+        online_players[guid] = {
+            "name": event.get("player", "Unknown player"),
+            "guid": guid,
+            "position": event.get("position"),
+            "last_seen": time.time(),
+        }
+    elif event.get("type") == "leave":
+        online_players.pop(guid, None)
+
+
 def _dz_parse(raw):
     events=[]; positions={}
     for line in raw.splitlines():
@@ -759,7 +814,21 @@ def _dz_parse(raw):
         if not line: continue
         p=_DZ_POS.search(line)
         if p:
-            g=p.groupdict(); positions[g["guid"]]={"name":g["name"],"guid":g["guid"],"x":float(g["x"]),"z":float(g["z"]),"y":float(g["y"]),"updated_at":time.time()}
+            g=p.groupdict()
+            position={"x":float(g["x"]),"z":float(g["z"]),"y":float(g["y"])}
+            positions[g["guid"]]={"name":g["name"],"guid":g["guid"],**position,"updated_at":time.time()}
+            disconnected = re.search(r"\\b(?:has been )?disconnected\\b", line, re.I)
+            connected = re.search(r"\\b(?:is )?connected\\b", line, re.I)
+            if disconnected or connected:
+                status = "leave" if disconnected else "join"
+                events.append({
+                    "id":hashlib.sha256(line.encode()).hexdigest(),
+                    "type":status,
+                    "player":g["name"],
+                    "player_guid":g["guid"],
+                    "position":position,
+                    "raw":line,
+                })
         m=_DZ_KILL.search(line)
         if m:
             g=m.groupdict(); events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"kill","killer":g["killer"],"killer_guid":g["killer_id"],"victim":g["victim"],"victim_guid":g["victim_id"],"weapon":(g.get("weapon") or "Unknown").strip(),"distance":float(g.get("distance") or 0),"killer_pos":{"x":float(g["kx"]),"z":float(g["kz"]),"y":float(g["ky"])},"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"raw":line}); continue
@@ -793,10 +862,24 @@ def _dz_update_stats(root,gid,event):
         v=rec(event["victim"],event.get("victim_guid","")); v["deaths"]+=1; v["streak"]=0
 
 async def _dz_post(config,event):
-    ch=_find_text_channel(config.get("killfeed_channel" if event["type"]=="kill" else "deathfeed_channel"))
+    if event["type"] in {"join", "leave"}:
+        ch=_find_text_channel(config.get("player_activity_channel"))
+    else:
+        ch=_find_text_channel(config.get("killfeed_channel" if event["type"]=="kill" else "deathfeed_channel"))
     if not ch: return
     colour=parse_colour(config.get("embed_color","991111"))
-    if event["type"]=="kill":
+    if event["type"] in {"join", "leave"}:
+        joined = event["type"] == "join"
+        player = discord.utils.escape_markdown(str(event.get("player","Unknown player")))
+        location = _dz_location_name(config.get("map_name","Livonia"), event.get("position"))
+        e=discord.Embed(
+            title="🟢 Player Joined" if joined else "🔴 Player Left",
+            description=f"**{player}** {'joined' if joined else 'left'} the server.",
+            colour=discord.Colour.green() if joined else discord.Colour.red(),
+            timestamp=datetime.now(timezone.utc)
+        )
+        e.add_field(name="Last known area",value=location,inline=False)
+    elif event["type"]=="kill":
         e=discord.Embed(title=str(config.get("killfeed_title","☠️ DayZ Killfeed"))[:256],description=f"**{discord.utils.escape_markdown(event['killer'])}** killed **{discord.utils.escape_markdown(event['victim'])}**",colour=colour,timestamp=datetime.now(timezone.utc))
         if config.get("show_weapon",True): e.add_field(name="Weapon",value=str(event.get("weapon","Unknown"))[:1024])
         if config.get("show_distance",True) and event.get("distance"): e.add_field(name="Distance",value=f"{event['distance']:.1f} m")
@@ -870,10 +953,16 @@ async def dayz_log_loop():
             tracking_initialized = server_state.get(
                 "file_tracking_initialized", bool(seen_by_file)
             )
+            online_players = server_state.setdefault("online_players", {})
+            rebuild_online = not server_state.get("online_tracking_initialized", False)
             all_event_ids = set()
 
             for filename, raw in logs:
                 events, positions = _dz_parse(raw)
+                if rebuild_online:
+                    for historical_event in events:
+                        if historical_event["type"] in {"join", "leave"}:
+                            _dz_update_online(online_players, historical_event)
                 file_seen = seen_by_file.get(filename)
                 event_ids = [event["id"] for event in events]
                 all_event_ids.update(event_ids)
@@ -901,9 +990,22 @@ async def dayz_log_loop():
 
                 for event in new_events[-50:]:
                     await _dz_post(config, event)
-                    _dz_update_stats(stats, gid, event)
-                    await _dz_economy(gid, config, event)
+                    if event["type"] in {"join", "leave"}:
+                        _dz_update_online(online_players, event)
+                    else:
+                        _dz_update_stats(stats, gid, event)
+                        await _dz_economy(gid, config, event)
                     stat_changed = True
+
+                for player_guid, online_player in online_players.items():
+                    latest_position = positions.get(player_guid)
+                    if latest_position:
+                        online_player["position"] = {
+                            "x": latest_position["x"],
+                            "z": latest_position["z"],
+                            "y": latest_position["y"],
+                        }
+                        online_player["last_seen"] = latest_position.get("updated_at", time.time())
 
                 seen_by_file[filename] = event_ids[-1000:]
                 if new_events:
@@ -914,6 +1016,7 @@ async def dayz_log_loop():
                     )
 
             server_state["file_tracking_initialized"] = True
+            server_state["online_tracking_initialized"] = True
 
             # Retain only files still present in the configured folder.
             active_files = {filename for filename, _ in logs}
@@ -3609,6 +3712,51 @@ def _xbox_achievements_embed(summary):
         text="DayZ Discord Bot • Xbox via OpenXBL"
     )
     return embed
+
+
+@app_commands.command(
+    name="dayz-online",
+    description="Show DayZ players currently online and their nearest town"
+)
+@app_commands.checks.has_permissions(administrator=True)
+async def dayz_online_command(interaction: discord.Interaction):
+    if interaction.guild is None:
+        await interaction.response.send_message(
+            "This command can only be used inside a Discord server.",
+            ephemeral=True
+        )
+        return
+    config = _dz_config(interaction.guild.id)
+    if not config.get("enabled"):
+        await interaction.response.send_message(
+            "DayZ is not enabled for this Discord server.",
+            ephemeral=True
+        )
+        return
+    server_state = _dz_state().get("servers", {}).get(str(interaction.guild.id), {})
+    online = server_state.get("online_players", {})
+    if not online:
+        await interaction.response.send_message(
+            "No connected players have been detected yet. The list updates from the Nitrado admin logs.",
+            ephemeral=True
+        )
+        return
+
+    lines = []
+    for player in sorted(online.values(), key=lambda item: str(item.get("name","")).casefold()):
+        location = _dz_location_name(config.get("map_name","Livonia"), player.get("position"))
+        lines.append(f"• **{discord.utils.escape_markdown(str(player.get('name','Unknown player')))}** — {location}")
+    embed = discord.Embed(
+        title=f"🧟 DayZ Online • {len(lines)} player(s)",
+        description="\\n".join(lines)[:4000],
+        colour=parse_colour(config.get("embed_color","991111")),
+        timestamp=datetime.now(timezone.utc)
+    )
+    embed.set_footer(text=str(config.get("server_name","DayZ Server"))[:2048])
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
+bot.tree.add_command(dayz_online_command)
 
 
 xbox_group = app_commands.Group(
