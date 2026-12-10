@@ -7903,25 +7903,1788 @@ def _dz_fetch_log(config):
         except Exception: pass
     return buf.getvalue().decode("utf-8",errors="replace")
 
-_DZ_KILL=re.compile(r'Player\s+"(?P<victim>[^"]+)".*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?killed by\s+"(?P<killer>[^"]+)".*?id=(?P<killer_id>[^,\)\s]+).*?pos=<(?P<kx>-?\d+(?:\.\d+)?),\s*(?P<kz>-?\d+(?:\.\d+)?),\s*(?P<ky>-?\d+(?:\.\d+)?)>(?:.*?with\s+(?P<weapon>.+?)\s+from\s+(?P<distance>\d+(?:\.\d+)?)\s+meters)?',re.I)
-_DZ_DEATH=re.compile(r'Player\s+"(?P<victim>[^"]+)".*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?(?P<reason>killed by Infected|committed suicide|bled out|died\.)',re.I)
-_DZ_POS=re.compile(r'Player\s+"(?P<name>[^"]+)"\s*\(id=(?P<guid>[^,\)\s]+)[,\s]+pos=<(?P<x>-?\d+(?:\.\d+)?),\s*(?P<z>-?\d+(?:\.\d+)?),\s*(?P<y>-?\d+(?:\.\d+)?)>',re.I)
+_DZ_NUMBER = r"-?\d+(?:\.\d+)?"
+_DZ_POS = re.compile(
+    rf'Player\s+"(?P<name>[^"]+)"\s*\(.*?id=(?P<guid>[^,\)\s]+).*?pos=<(?P<x>{_DZ_NUMBER}),\s*(?P<z>{_DZ_NUMBER}),\s*(?P<y>{_DZ_NUMBER})>',
+    re.I
+)
+_DZ_KILL = re.compile(
+    rf'Player\s+"(?P<victim>[^"]+)"\s+\(DEAD\).*?id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>{_DZ_NUMBER}),\s*(?P<vz>{_DZ_NUMBER}),\s*(?P<vy>{_DZ_NUMBER})>.*?killed by Player\s+"(?P<killer>[^"]+)"\s+\(id=(?P<killer_id>[^,\)\s]+).*?pos=<(?P<kx>{_DZ_NUMBER}),\s*(?P<kz>{_DZ_NUMBER}),\s*(?P<ky>{_DZ_NUMBER})>\)\s+with\s+(?P<weapon>.+?)\s+from\s+(?P<distance>{_DZ_NUMBER})\s+meters',
+    re.I
+)
+_DZ_HIT = re.compile(
+    rf'Player\s+"(?P<victim>[^"]+)"\s+\(id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>{_DZ_NUMBER}),\s*(?P<vz>{_DZ_NUMBER}),\s*(?P<vy>{_DZ_NUMBER})>\)\[HP:\s*(?P<hp>{_DZ_NUMBER})\]\s+hit by\s+(?P<attacker>.+?)\s+into\s+(?P<bodypart>.+?)\s+for\s+(?P<damage>{_DZ_NUMBER})\s+damage\s+\((?P<damage_type>[^)]+)\)(?:\s+with\s+(?P<weapon>.+?))?(?:\s+from\s+(?P<distance>{_DZ_NUMBER})\s+meters)?\s*def _dz_link(guild_id, discord_id=None, guid=None, gamertag=None):
+    root=_dz_players(); guild=root["guilds"].setdefault(str(guild_id),{"users":{}}); users=guild.setdefault("users",{})
+    if discord_id is not None: return users.get(str(discord_id))
+    for uid,r in users.items():
+        if guid and str(r.get("guid","")).casefold()==str(guid).casefold(): return uid,r
+        if gamertag and str(r.get("gamertag","")).casefold()==str(gamertag).casefold(): return uid,r
+    return None,None
+
+def _dz_add_money(guild_id, uid, amount):
+    users=get_bank(guild_id); uid=str(uid); users.setdefault(uid,{"wallet":0,"bank":0,"last_daily":None}); users[uid]["wallet"]=int(users[uid].get("wallet",0))+max(0,int(amount)); save_bank(guild_id,users)
+
+def _dz_take_money(guild_id, uid, amount):
+    users=get_bank(guild_id); uid=str(uid); users.setdefault(uid,{"wallet":0,"bank":0,"last_daily":None}); amount=max(0,int(amount))
+    if int(users[uid].get("wallet",0))<amount: return False
+    users[uid]["wallet"]-=amount; save_bank(guild_id,users); return True
+
+def _dz_update_stats(root,gid,event):
+    server=root["servers"].setdefault(str(gid),{"players":{},"positions":{}}); players=server.setdefault("players",{})
+    def rec(name,guid): return players.setdefault(name,{"guid":guid,"kills":0,"deaths":0,"streak":0,"best_streak":0,"longest_kill":0,"weapons":{}})
+    if event["type"]=="kill":
+        k=rec(event["killer"],event.get("killer_guid","")); v=rec(event["victim"],event.get("victim_guid","")); k["kills"]+=1; k["streak"]+=1; k["best_streak"]=max(k["best_streak"],k["streak"]); k["longest_kill"]=max(float(k.get("longest_kill",0)),float(event.get("distance",0))); w=k.setdefault("weapons",{}); w[event.get("weapon","Unknown")]=int(w.get(event.get("weapon","Unknown"),0))+1; v["deaths"]+=1; v["streak"]=0
+    elif event["type"]=="death":
+        v=rec(event["victim"],event.get("victim_guid","")); v["deaths"]+=1; v["streak"]=0
+
+async def _dz_post(config,event):
+    event_type = event.get("type")
+    if event_type == "hit":
+        if float(event.get("damage", 0) or 0) <= 0:
+            return
+        channel_key = "hitfeed_channel"
+    else:
+        channel_key = "killfeed_channel" if event_type == "kill" else "deathfeed_channel"
+    ch = _find_text_channel(config.get(channel_key))
+    if not ch:
+        return
+    colour = parse_colour(config.get("embed_color", "991111"))
+    if event_type == "kill":
+        e = discord.Embed(
+            title=str(config.get("killfeed_title", "☠️ DayZ Killfeed"))[:256],
+            description=f"**{discord.utils.escape_markdown(event['killer'])}** killed **{discord.utils.escape_markdown(event['victim'])}**",
+            colour=colour, timestamp=datetime.now(timezone.utc)
+        )
+        if config.get("show_weapon", True):
+            e.add_field(name="Weapon", value=str(event.get("weapon", "Unknown"))[:1024])
+        if config.get("show_distance", True) and event.get("distance") is not None:
+            e.add_field(name="Distance", value=f"{event['distance']:.1f} m")
+        if config.get("show_location", True):
+            p = event.get("victim_pos", {})
+            e.add_field(name="Location", value=f"X {p.get('x', 0):.0f} • Z {p.get('z', 0):.0f}", inline=False)
+    elif event_type == "hit":
+        attacker = event.get("attacker", "Unknown")
+        description = f"**{discord.utils.escape_markdown(str(attacker))}** hit **{discord.utils.escape_markdown(event['victim'])}**"
+        e = discord.Embed(title="🎯 DayZ Hitfeed", description=description, colour=colour, timestamp=datetime.now(timezone.utc))
+        e.add_field(name="Damage", value=f"{float(event.get('damage', 0)):.1f}")
+        e.add_field(name="Body part", value=str(event.get("bodypart", "Unknown"))[:1024])
+        e.add_field(name="Weapon / source", value=str(event.get("weapon", "Unknown"))[:1024])
+        if event.get("distance") is not None:
+            e.add_field(name="Distance", value=f"{event['distance']:.1f} m")
+        if event.get("attacker_type") != "player":
+            e.add_field(name="Source", value=str(event.get("attacker_type", "Unknown"))[:1024])
+    else:
+        e = discord.Embed(
+            title=str(config.get("deathfeed_title", "💀 DayZ Deathfeed"))[:256],
+            description=f"**{discord.utils.escape_markdown(event['victim'])}** {event.get('reason', 'died')}",
+            colour=colour, timestamp=datetime.now(timezone.utc)
+        )
+        p = event.get("victim_pos", {})
+        e.add_field(name="Location", value=f"X {p.get('x', 0):.0f} • Z {p.get('z', 0):.0f}", inline=False)
+    e.set_footer(text=str(config.get("server_name", "DayZ Server"))[:2048])
+    await ch.send(embed=e)
+
+async def _dz_economy(gid,config,event):
+    if event.get("type")!="kill": return
+    killer_id,_=_dz_link(gid,guid=event.get("killer_guid"),gamertag=event.get("killer"))
+    if killer_id and config.get("pay_per_kill_enabled",False): _dz_add_money(gid,killer_id,int(config.get("pay_per_kill",0) or 0))
+    root=_dz_bounties(); guild=root["guilds"].setdefault(str(gid),{"items":[]}); target=str(event.get("victim","")).casefold(); claimed=[b for b in guild.setdefault("items",[]) if b.get("status")=="active" and str(b.get("target_gamertag","")).casefold()==target]
+    if killer_id and claimed:
+        total=sum(int(b.get("amount",0)) for b in claimed); _dz_add_money(gid,killer_id,total)
+        for b in claimed: b.update(status="claimed",claimed_by=str(killer_id),claimed_at=time.time())
+        _write_config(DAYZ_BOUNTIES_FILE,root)
+
+def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
+
+async def _dz_radar(gid,config,stats,state):
+    now = time.time()
+    interval = max(60, int(config.get("radar_interval_seconds", 600) or 600))
+    if now - float(state.get("last_radar", 0) or 0) < interval:
+        return
+    state["last_radar"] = now
+    positions = stats["servers"].setdefault(str(gid), {"players": {}, "positions": {}}).setdefault("positions", {})
+    if config.get("radar_enabled", False):
+        ch = _find_text_channel(config.get("radar_channel"))
+        center = {"x": float(config.get("radar_center_x", 0) or 0), "z": float(config.get("radar_center_z", 0) or 0)}
+        radius = max(1, float(config.get("radar_radius", 1000) or 1000))
+        inside = [p for p in positions.values() if p.get("online", True) and _dz_dist(p, center) <= radius]
+        if ch:
+            # Do not publish player identities or coordinates in a shared channel.
+            await ch.send(embed=discord.Embed(
+                title=f"📡 DayZ Radar — {len(inside)} player(s) detected",
+                description=f"Players detected within the configured {radius:.0f} m radar radius. Individual locations remain private.",
+                colour=parse_colour(config.get("embed_color", "991111"))
+            ))
+    # Bounty targets' locations must never be broadcast to a public bounty channel.
+
+@tasks.loop(seconds=30)
+async def dayz_log_loop():
+    servers=_dz_servers(); state=_dz_state(); stats=_dz_stats(); changed=False; stat_changed=False; now=time.time()
+    for gid,config in servers.items():
+        if not isinstance(config,dict) or not config.get("enabled"): continue
+        s=state["servers"].setdefault(str(gid),{"seen":[],"last_poll":0,"last_radar":0})
+        if now-float(s.get("last_poll",0) or 0)<max(30,int(config.get("poll_interval",60) or 60)): continue
+        s["last_poll"]=now; changed=True
+        try:
+            raw=await asyncio.to_thread(_dz_fetch_log,config); events,positions=_dz_parse(raw); seen=set(s.get("seen",[])); new=[e for e in events if e["id"] not in seen]
+            if not seen and events: new=[]
+            stats["servers"].setdefault(str(gid),{"players":{},"positions":{}}).setdefault("positions",{}).update(positions)
+            for event in new[-50:]: await _dz_post(config,event); _dz_update_stats(stats,gid,event); await _dz_economy(gid,config,event); stat_changed=True
+            await _dz_radar(gid,config,stats,s); s["seen"]=[e["id"] for e in events[-1000:]]; s.pop("last_error",None)
+            if positions: stat_changed=True
+        except Exception as error: s["last_error"]=str(error)[:500]; print(f"DayZ poll error for guild {gid}: {error}")
+    if changed: _write_config(DAYZ_STATE_FILE,state)
+    if stat_changed: _write_config(DAYZ_STATS_FILE,stats)
+
+@dayz_log_loop.before_loop
+async def before_dayz_log_loop(): await bot.wait_until_ready()
+
+dz_group=app_commands.Group(name="dz",description="DayZ server and player commands")
+
+@dz_group.command(name="link",description="Link your Discord account to a DayZ gamertag")
+@app_commands.describe(gamertag="Exact DayZ player name",guid="DayZ GUID if known")
+async def dz_link(interaction:discord.Interaction,gamertag:str,guid:str=""):
+    root=_dz_players(); guild=root["guilds"].setdefault(str(interaction.guild_id),{"users":{}}); guild.setdefault("users",{})[str(interaction.user.id)]={"gamertag":gamertag.strip(),"guid":guid.strip(),"linked_at":time.time(),"discord_name":str(interaction.user)}; _write_config(DAYZ_PLAYERS_FILE,root); await interaction.response.send_message(f"✅ Linked {interaction.user.mention} to **{discord.utils.escape_markdown(gamertag)}**.")
+
+@dz_group.command(name="whereami",description="Show your latest DayZ coordinates")
+async def dz_whereami(interaction:discord.Interaction):
+    link=_dz_link(interaction.guild_id,discord_id=interaction.user.id)
+    if not link: return await interaction.response.send_message("❌ Link first with `/dz link`.",ephemeral=True)
+    positions=_dz_stats().get("servers",{}).get(str(interaction.guild_id),{}).get("positions",{}); pos=positions.get(str(link.get("guid",""))) or next((p for p in positions.values() if str(p.get("name","")).casefold()==str(link.get("gamertag","")).casefold()),None)
+    if not pos: return await interaction.response.send_message("❌ No recent admin-log position is available.",ephemeral=True)
+    await interaction.response.send_message(f"📍 **{pos['name']}** — X **{pos['x']:.0f}**, Z **{pos['z']:.0f}**, Y **{pos['y']:.0f}**", ephemeral=True)
+
+@dz_group.command(name="stats",description="Show DayZ player statistics")
+@app_commands.describe(member="Optional linked Discord member")
+async def dz_stats(interaction:discord.Interaction,member:discord.Member|None=None):
+    member=member or interaction.user; link=_dz_link(interaction.guild_id,discord_id=member.id)
+    if not link: return await interaction.response.send_message("❌ That member has no linked DayZ gamertag.",ephemeral=True)
+    players=_dz_stats().get("servers",{}).get(str(interaction.guild_id),{}).get("players",{}); data=next((d for n,d in players.items() if n.casefold()==str(link.get("gamertag","")).casefold()),{}); k=int(data.get("kills",0)); d=int(data.get("deaths",0)); weapons=data.get("weapons",{}); fav=max(weapons,key=weapons.get) if weapons else "None"; e=discord.Embed(title=f"🧟 DayZ Stats — {link.get('gamertag')}",colour=0x991111); e.add_field(name="Kills",value=str(k)); e.add_field(name="Deaths",value=str(d)); e.add_field(name="K/D",value=f"{k/max(1,d):.2f}"); e.add_field(name="Current streak",value=str(data.get("streak",0))); e.add_field(name="Best streak",value=str(data.get("best_streak",0))); e.add_field(name="Longest kill",value=f"{float(data.get('longest_kill',0) or 0):.1f} m"); e.add_field(name="Favourite weapon",value=fav,inline=False); await interaction.response.send_message(embed=e)
+
+@dz_group.command(name="leaderboard",description="Show the DayZ kill leaderboard")
+async def dz_leaderboard(interaction:discord.Interaction):
+    players=_dz_stats().get("servers",{}).get(str(interaction.guild_id),{}).get("players",{}); ranked=sorted(players.items(),key=lambda x:(-int(x[1].get("kills",0)),int(x[1].get("deaths",0))))[:10]; lines=[f"**{i}. {discord.utils.escape_markdown(n)}** — {int(d.get('kills',0))} kills • {int(d.get('deaths',0))} deaths" for i,(n,d) in enumerate(ranked,1)]; await interaction.response.send_message(embed=discord.Embed(title="🏆 DayZ Leaderboard",description="\n".join(lines) if lines else "No stats yet.",colour=0x991111))
+
+@dz_group.command(name="playerlocations",description="Admin: latest DayZ player locations")
+@app_commands.checks.has_permissions(administrator=True)
+async def dz_playerlocations(interaction:discord.Interaction):
+    pos=_dz_stats().get("servers",{}).get(str(interaction.guild_id),{}).get("positions",{}); lines=[f"**{discord.utils.escape_markdown(p['name'])}** — X {p['x']:.0f}, Z {p['z']:.0f}" for p in list(pos.values())[:40]]; await interaction.response.send_message(embed=discord.Embed(title="📍 Latest DayZ Player Locations",description="\n".join(lines) if lines else "No player-list positions yet.",colour=0xD5A248),ephemeral=True)
+
+@dz_group.command(name="bounty",description="Place a DayZ bounty using your shared wallet")
+@app_commands.describe(gamertag="Target DayZ gamertag",amount="Bounty amount")
+async def dz_bounty(interaction:discord.Interaction,gamertag:str,amount:int):
+    cfg=_dz_config(interaction.guild_id); lo=max(1,int(cfg.get("minimum_bounty",100) or 100)); hi=max(lo,int(cfg.get("maximum_bounty",10000) or 10000))
+    if not lo<=amount<=hi: return await interaction.response.send_message(f"❌ Bounty must be between ${lo:,} and ${hi:,}.",ephemeral=True)
+    if not _dz_take_money(interaction.guild_id,interaction.user.id,amount): return await interaction.response.send_message("❌ Not enough money in your shared wallet.",ephemeral=True)
+    root=_dz_bounties(); guild=root["guilds"].setdefault(str(interaction.guild_id),{"items":[]}); guild.setdefault("items",[]).append({"id":secrets.token_urlsafe(8),"creator_id":str(interaction.user.id),"target_gamertag":gamertag.strip(),"amount":int(amount),"status":"active","created_at":time.time()}); _write_config(DAYZ_BOUNTIES_FILE,root); await interaction.response.send_message(f"🎯 **${amount:,}** bounty placed on **{discord.utils.escape_markdown(gamertag)}**.")
+
+@dz_group.command(name="bounties",description="List active DayZ bounties")
+async def dz_bounties(interaction:discord.Interaction):
+    active=[b for b in _dz_bounties().get("guilds",{}).get(str(interaction.guild_id),{}).get("items",[]) if b.get("status")=="active"]; lines=[f"🎯 **{discord.utils.escape_markdown(str(b.get('target_gamertag')))}** — **${int(b.get('amount',0)):,}**" for b in active[:20]]; await interaction.response.send_message(embed=discord.Embed(title="DayZ Bounties",description="\n".join(lines) if lines else "No active bounties.",colour=0xD5A248))
+
+@dz_group.command(
+    name="buy",
+    description="Buy a DayZ shop item"
+)
+@app_commands.describe(
+    item_key="Shop item key",
+    quantity="How many bundles to buy",
+    x="Drop X coordinate when custom locations are enabled",
+    z="Drop Z coordinate when custom locations are enabled",
+    y="Drop Y/height coordinate; normally 0"
+)
+async def dz_buy(
+    interaction: discord.Interaction,
+    item_key: str,
+    quantity: app_commands.Range[int, 1, 100] = 1,
+    x: float | None = None,
+    z: float | None = None,
+    y: float = 0.0
+):
+    if interaction.guild is None:
+        return await interaction.response.send_message(
+            "❌ Use this command in a server.",
+            ephemeral=True
+        )
+
+    config = _dayz_config(interaction.guild_id)
+    if not config.get("enabled", False):
+        return await interaction.response.send_message(
+            "❌ DayZ has not been set up for this Discord server yet.",
+            ephemeral=True
+        )
+
+    shop = _dayz_shop()
+    guild = shop["guilds"].setdefault(
+        str(interaction.guild_id),
+        {
+            "settings": {},
+            "items": [],
+            "vehicles": []
+        }
+    )
+    settings = guild.setdefault("settings", {})
+    guild.setdefault("items", [])
+    guild.setdefault("vehicles", [])
+
+    if not settings.get("enabled", True):
+        return await interaction.response.send_message(
+            "❌ The DayZ online shop is currently disabled.",
+            ephemeral=True
+        )
+
+    item = next(
+        (
+            entry for entry in guild["items"]
+            if str(entry.get("key", "")).casefold() == item_key.strip().casefold()
+            and entry.get("enabled", True)
+        ),
+        None
+    )
+
+    if not item:
+        return await interaction.response.send_message(
+            "❌ That item is not available in the DayZ shop.",
+            ephemeral=True
+        )
+
+    max_per_purchase = max(1, int(item.get("max_per_purchase", 10) or 10))
+    if quantity > max_per_purchase:
+        return await interaction.response.send_message(
+            f"❌ You can buy a maximum of **{max_per_purchase}** at once.",
+            ephemeral=True
+        )
+
+    stock = int(item.get("stock", -1) or -1)
+    if stock >= 0 and quantity > stock:
+        return await interaction.response.send_message(
+            f"❌ Only **{stock}** bundle(s) are currently in stock.",
+            ephemeral=True
+        )
+
+    allow_custom = bool(item.get("allow_custom_location", False))
+    if allow_custom:
+        if x is None or z is None:
+            return await interaction.response.send_message(
+                "❌ This item requires a drop location. Enter both **X** and **Z**.",
+                ephemeral=True
+            )
+        drop_x = float(x)
+        drop_z = float(z)
+        drop_y = float(y or 0)
+        location_name = "Custom coordinates"
+    else:
+        try:
+            drop_x = float(item["x"])
+            drop_z = float(item["z"])
+            drop_y = float(item.get("y", 0) or 0)
+        except (KeyError, TypeError, ValueError):
+            return await interaction.response.send_message(
+                "❌ This shop item has no valid delivery coordinates configured.",
+                ephemeral=True
+            )
+        location_name = (
+            str(item.get("location_name", "")).strip()
+            or str(settings.get("default_location_name", "")).strip()
+            or "Configured drop point"
+        )
+
+    unit_price = max(0, int(item.get("price", 0) or 0))
+    total_price = unit_price * quantity
+    bundle_quantity = max(1, int(item.get("quantity", 1) or 1))
+    total_units = bundle_quantity * quantity
+
+    if not _dayz_wallet_take(interaction.user.id, total_price):
+        return await interaction.response.send_message(
+            "❌ You do not have enough money in your shared economy wallet.",
+            ephemeral=True
+        )
+
+    # Reduce finite stock only after payment succeeds.
+    if stock >= 0:
+        item["stock"] = stock - quantity
+        _write_config(DAYZ_SHOP_FILE, shop)
+
+    queue = _dayz_spawn_queue()
+    qguild = queue["guilds"].setdefault(
+        str(interaction.guild_id),
+        {"requests": []}
+    )
+
+    request_id = secrets.token_urlsafe(8)
+    qguild.setdefault("requests", []).append({
+        "id": request_id,
+        "type": "item_delivery",
+        "discord_id": str(interaction.user.id),
+        "discord_name": str(interaction.user),
+        "item_key": str(item.get("key", "")),
+        "class_name": item.get("class_name"),
+        "display_name": item.get("display_name"),
+        "bundles": quantity,
+        "quantity_per_bundle": bundle_quantity,
+        "quantity": total_units,
+        "x": drop_x,
+        "z": drop_z,
+        "y": drop_y,
+        "location_name": location_name,
+        "unit_price": unit_price,
+        "price": total_price,
+        "created_at": time.time(),
+        "status": "queued",
+    })
+    _write_config(DAYZ_SPAWN_QUEUE_FILE, queue)
+
+    embed = discord.Embed(
+        title=str(settings.get("purchase_title", "🛒 DayZ Purchase Queued"))[:256],
+        description=(
+            f"**{item.get('display_name', item_key)}**\n"
+            f"Bundles: **{quantity}** • Total items: **{total_units}**"
+        ),
+        colour=0xD5A248,
+        timestamp=datetime.now(timezone.utc),
+    )
+    embed.add_field(name="Total", value=f"${total_price:,}", inline=True)
+    embed.add_field(name="Drop point", value=location_name, inline=True)
+    embed.add_field(
+        name="Coordinates",
+        value=f"X **{drop_x:.1f}** • Z **{drop_z:.1f}** • Y **{drop_y:.1f}**",
+        inline=False,
+    )
+
+    image_url = str(item.get("image_url", "")).strip()
+    if image_url:
+        embed.set_thumbnail(url=image_url)
+
+    embed.set_footer(text=f"Delivery request: {request_id}")
+    await interaction.response.send_message(embed=embed)
+
+
+@tree.command(
+    name="buy",
+    description="Buy a DayZ shop item"
+)
+@app_commands.describe(
+    item="DayZ shop item key",
+    quantity="How many bundles to buy",
+    x="Drop X coordinate when custom locations are enabled",
+    z="Drop Z coordinate when custom locations are enabled",
+    y="Drop Y/height coordinate; normally 0"
+)
+async def dayz_buy_alias(
+    interaction: discord.Interaction,
+    item: str,
+    quantity: app_commands.Range[int, 1, 100] = 1,
+    x: float | None = None,
+    z: float | None = None,
+    y: float = 0.0
+):
+    await dz_buy.callback(
+        interaction,
+        item_key=item,
+        quantity=quantity,
+        x=x,
+        z=z,
+        y=y
+    )
+
+
+tree.add_command(dz_group)
+
+async def _publish_deadside_leaderboard(guild_id, config, stats_root, force=False):
+    if not config.get("leaderboard_enabled", True):
+        return
+    channel = _find_text_channel(config.get("leaderboard_channel"))
+    if not channel:
+        return
+    server = stats_root["servers"].setdefault(str(guild_id), {"players": {}, "leaderboard_message_id": "", "last_leaderboard": 0})
+    interval = max(60, min(int(config.get("leaderboard_interval", 300) or 300), 86400))
+    now = time.time()
+    if not force and now - float(server.get("last_leaderboard", 0) or 0) < interval:
+        return
+    limit = max(3, min(int(config.get("leaderboard_limit", 10) or 10), 25))
+    players = server.get("players", {})
+    ranked = sorted(players.items(), key=lambda item: (-int(item[1].get("kills", 0)), int(item[1].get("deaths", 0)), item[0].casefold()))[:limit]
+    lines = []
+    for index, (name, data) in enumerate(ranked, 1):
+        kills = int(data.get("kills", 0)); deaths = int(data.get("deaths", 0))
+        kd = kills / max(1, deaths)
+        lines.append(f"**{index}. {discord.utils.escape_markdown(name)}** — {kills} kills • {deaths} deaths • {kd:.2f} K/D")
+    if not lines:
+        lines = ["No kills have been recorded yet."]
+    embed = discord.Embed(
+        title=str(config.get("leaderboard_title", "🏆 Deadside Leaderboard"))[:256],
+        description="\n".join(lines)[:4096],
+        colour=parse_colour(config.get("embed_color", "991111")),
+        timestamp=datetime.now(timezone.utc),
+    )
+    embed.set_footer(text=str(config.get("server_name", "Deadside Server"))[:2048])
+    message = None
+    message_id = str(server.get("leaderboard_message_id", ""))
+    if message_id.isdigit():
+        try:
+            message = await channel.fetch_message(int(message_id))
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            message = None
+    if message:
+        await message.edit(embed=embed)
+    else:
+        message = await channel.send(embed=embed)
+        server["leaderboard_message_id"] = str(message.id)
+    server["last_leaderboard"] = now
+
+
+async def _post_deadside_event(config, event):
+    channel = _find_text_channel(config.get("killfeed_channel"))
+    if not channel:
+        return
+    killer = event["killer"]
+    victim = event["victim"]
+    if not config.get("show_suicides", True) and killer.lower() == victim.lower():
+        return
+    colour = parse_colour(config.get("embed_color", "991111"))
+    title = str(config.get("embed_title", "☠️ Deadside Killfeed"))[:256]
+    embed = discord.Embed(title=title, colour=colour, timestamp=datetime.now(timezone.utc))
+    embed.description = f"**{discord.utils.escape_markdown(killer)}** eliminated **{discord.utils.escape_markdown(victim)}**"
+    if config.get("show_weapon", True) and event.get("weapon"):
+        embed.add_field(name="Weapon", value=str(event["weapon"])[:1024], inline=True)
+    if config.get("show_distance", True) and event.get("distance"):
+        distance = str(event["distance"])
+        if not distance.lower().endswith("m"):
+            distance += " m"
+        embed.add_field(name="Distance", value=distance[:1024], inline=True)
+    if config.get("show_headshots", True) and event.get("headshot"):
+        embed.add_field(name="Headshot", value="Yes 🎯", inline=True)
+    server_name = str(config.get("server_name", "Deadside Server"))
+    footer = str(config.get("embed_footer") or server_name)
+    embed.set_footer(text=footer[:2048])
+    thumbnail = str(config.get("embed_thumbnail", "")).strip()
+    if thumbnail:
+        embed.set_thumbnail(url=thumbnail)
+    await channel.send(embed=embed)
+
+
+@tasks.loop(seconds=30)
+async def deadside_killfeed_loop():
+    servers = _deadside_servers()
+    state = _deadside_state()
+    stats_root = _deadside_stats()
+    changed = False
+    stats_changed = False
+    now = time.time()
+    for guild_id, config in servers.items():
+        if not isinstance(config, dict) or not config.get("enabled"):
+            continue
+        interval = max(30, min(int(config.get("poll_interval", 60) or 60), 900))
+        guild_state = state["seen"].setdefault(str(guild_id), {"ids": [], "admin_ids": [], "last_poll": 0})
+        if now - float(guild_state.get("last_poll", 0)) < interval:
+            continue
+        guild_state["last_poll"] = now
+        changed = True
+        try:
+            raw = await asyncio.to_thread(_deadside_fetch_sync, config)
+            events = _deadside_parse_events(raw, config)
+            seen = set(guild_state.get("ids", []))
+            new_events = [event for event in events if event["id"] not in seen]
+            # On first connection, remember the existing history without flooding Discord.
+            if not seen and events:
+                new_events = []
+            for event in new_events[-25:]:
+                await _post_deadside_event(config, event)
+                _update_deadside_stats(stats_root, guild_id, event)
+                await _process_deadside_rewards(
+                    guild_id,
+                    config,
+                    event,
+                    stats_root
+                )
+                stats_changed = True
+            await _publish_deadside_leaderboard(guild_id, config, stats_root)
+            guild_state["ids"] = [event["id"] for event in events[-500:]]
+
+            if config.get("admin_logs_enabled") and str(config.get("admin_logs_directory", "")).strip():
+                admin_raw = await asyncio.to_thread(_deadside_fetch_admin_sync, config)
+                admin_events = _deadside_parse_admin_events(admin_raw)
+                admin_seen = set(guild_state.get("admin_ids", []))
+                new_admin_events = [item for item in admin_events if item["id"] not in admin_seen]
+                if not admin_seen and admin_events:
+                    new_admin_events = []
+                for admin_event in new_admin_events[-25:]:
+                    await _post_deadside_admin_event(config, admin_event)
+                guild_state["admin_ids"] = [item["id"] for item in admin_events[-500:]]
+
+            guild_state.pop("last_error", None)
+        except Exception as error:
+            guild_state["last_error"] = str(error)[:500]
+            print(f"Deadside poll error for guild {guild_id}: {error}")
+    if changed:
+        _write_config(DEADSIDE_STATE_FILE, state)
+    if stats_changed or changed:
+        _write_config(DEADSIDE_STATS_FILE, stats_root)
+
+
+@deadside_killfeed_loop.before_loop
+async def before_deadside_killfeed_loop():
+    await bot.wait_until_ready()
+
+
+async def apply_dashboard_feature(feature, guild_id=None):
+    if feature == "dayz":
+        if not str(guild_id or "").isdigit():
+            raise RuntimeError("A valid Discord server is required.")
+
+        config = _dz_servers().get(str(guild_id))
+        if not isinstance(config, dict):
+            raise RuntimeError("No DayZ settings are saved for this Discord server.")
+
+        if config.get("enabled"):
+            await asyncio.to_thread(_dz_test_nitrado, config)
+            await asyncio.to_thread(_dz_fetch_log, config)
+
+            if not dayz_log_loop.is_running():
+                dayz_log_loop.start()
+
+            return {
+                "message": (
+                    "DayZ settings validated and published for "
+                    f"{bot.get_guild(int(guild_id)).name if bot.get_guild(int(guild_id)) else guild_id}"
+                )
+            }
+
+        return {"message": "DayZ settings saved for this server (integration disabled)."}
+
+    if feature == "deadside":
+        if not str(guild_id or "").isdigit():
+            raise RuntimeError("A valid Discord server is required.")
+
+        config = _deadside_servers().get(str(guild_id))
+        if not isinstance(config, dict):
+            raise RuntimeError("No Deadside settings are saved for this Discord server.")
+
+        if not config.get("enabled"):
+            return {"message": "Deadside settings saved for this server (integration disabled)."}
+
+        if not _find_guild_text_channel(guild_id, config.get("killfeed_channel")):
+            raise RuntimeError("Choose a valid Deadside killfeed channel in this Discord server.")
+
+        if (
+            config.get("leaderboard_enabled", True)
+            and not _find_guild_text_channel(guild_id, config.get("leaderboard_channel"))
+        ):
+            raise RuntimeError(
+                "Choose a valid Deadside leaderboard channel in this Discord server "
+                "or disable leaderboards."
+            )
+
+        protocol = str(
+            config.get("protocol")
+            or config.get("connection_method")
+            or "ftp"
+        ).lower()
+
+        if protocol in {"ftp", "ftps", "sftp"}:
+            required = ("host", "username", "password")
+            missing = [
+                field for field in required
+                if not str(config.get(field, "")).strip()
+            ]
+            if missing:
+                raise RuntimeError(
+                    f"Deadside {protocol.upper()} connection is missing: "
+                    f"{', '.join(missing)}"
+                )
+            if not _deadside_log_directory(config):
+                raise RuntimeError(
+                    "Enter a Deadside log path or death logs directory."
+                )
+
+        elif protocol in {"http", "https"}:
+            if not str(config.get("feed_url", "")).startswith(("http://", "https://")):
+                raise RuntimeError(
+                    "Enter a valid HTTP(S) Deadside log feed URL."
+                )
+        else:
+            raise RuntimeError(
+                "Choose FTP, FTPS, SFTP or HTTP(S) as the protocol."
+            )
+
+        raw = await asyncio.to_thread(
+            _deadside_fetch_sync,
+            config
+        )
+        _deadside_parse_events(raw, config)
+
+        if not deadside_killfeed_loop.is_running():
+            deadside_killfeed_loop.start()
+
+        return {
+            "message": (
+                "Deadside settings validated and published for "
+                f"{bot.get_guild(int(guild_id)).name if bot.get_guild(int(guild_id)) else guild_id}"
+            )
+        }
+
+    if feature == "rules":
+        data = _guild_feature_read(RULES_FILE, guild_id, {"menu": {}, "sections": {}})
+        menu = data.setdefault("menu", {})
+        if not data.get("sections"):
+            raise RuntimeError("Add at least one rules section first.")
+        channel = _find_guild_text_channel(guild_id, menu.get("channel_id"))
+        if not channel:
+            raise RuntimeError("Choose a valid rules channel.")
+        embed = discord.Embed(
+            title=menu.get("title", "🏴‍☠️ Pirates Server Rules"),
+            description=menu.get("description", "Choose a rules section below."),
+            colour=parse_colour(menu.get("color", "991111"))
+        )
+        if menu.get("thumbnail_url"): embed.set_thumbnail(url=menu["thumbnail_url"])
+        if menu.get("image_url"): embed.set_image(url=menu["image_url"])
+        if menu.get("footer"): embed.set_footer(text=menu["footer"])
+        await _send_or_edit(channel, menu, "message_id", embed=embed, view=RulesMenuView(guild_id))
+        _guild_feature_write(RULES_FILE, guild_id, data)
+        return {"message": f"Rules menu updated in #{channel.name}"}
+
+    if feature == "embeds":
+        data = _guild_feature_read(EMBED_FILE, guild_id, {})
+        channel = _find_guild_text_channel(guild_id, data.get("channel_id"))
+        if not channel: raise RuntimeError("Choose a valid embed channel.")
+        embed = discord.Embed(
+            title=data.get("title") or None,
+            description=data.get("description") or None,
+            colour=parse_colour(data.get("color", "ff0000"))
+        )
+        if data.get("thumbnail"): embed.set_thumbnail(url=data["thumbnail"])
+        if data.get("image"): embed.set_image(url=data["image"])
+        if data.get("footer"): embed.set_footer(text=data["footer"])
+        await _send_or_edit(channel, data, "message_id", embed=embed)
+        _guild_feature_write(EMBED_FILE, guild_id, data)
+        return {"message": f"Embed updated in #{channel.name}"}
+
+    if feature == "tickets":
+        data = load_ticket_settings(guild_id)
+
+        if not data.get("enabled", True):
+            raise RuntimeError(
+                "The ticket system is currently disabled."
+            )
+
+        channel = _find_text_channel(
+            data.get("ticket_channel")
+        )
+
+        if not channel:
+            raise RuntimeError(
+                "Choose a valid ticket panel channel."
+            )
+
+        enabled_options = active_ticket_options(guild_id)
+
+        if not enabled_options:
+            raise RuntimeError(
+                "Create at least one enabled ticket option."
+            )
+
+        if len(enabled_options) > 25:
+            raise RuntimeError(
+                "Discord allows a maximum of 25 ticket options."
+            )
+
+        panel = data.get("panel", {})
+
+        embed = discord.Embed(
+            title=panel.get(
+                "title",
+                "🎟 Open a Ticket"
+            ),
+            description=panel.get(
+                "description",
+                "Select the type of ticket you want to open."
+            ),
+            colour=parse_colour(
+                panel.get("color", "991111")
+            )
+        )
+
+        footer = str(
+            panel.get("footer", "")
+        ).strip()
+
+        image_url = str(
+            panel.get("image_url", "")
+        ).strip()
+
+        thumbnail_url = str(
+            panel.get("thumbnail_url", "")
+        ).strip()
+
+        if footer:
+            embed.set_footer(text=footer)
+
+        if image_url:
+            embed.set_image(url=image_url)
+
+        if thumbnail_url:
+            embed.set_thumbnail(url=thumbnail_url)
+
+        selection_type = str(
+            data.get("selection_type", "buttons")
+        ).lower()
+
+        if selection_type == "dropdown":
+            ticket_view = TicketDropdownView(guild_id)
+        else:
+            ticket_view = TicketButtonsView(guild_id)
+
+        await _send_or_edit(
+            channel,
+            data,
+            "panel_message_id",
+            embed=embed,
+            view=ticket_view
+        )
+
+        data["guild_id"] = str(channel.guild.id)
+        data["option_count"] = len(
+            data.get("options", [])
+        )
+
+        save_ticket_settings(data)
+
+        return {
+            "message": (
+                f"Ticket panel updated in "
+                f"#{channel.name}"
+            )
+        }
+
+    if feature == "reaction_roles":
+        data = _guild_feature_read(REACTION_ROLE_FILE, guild_id, {"roles": []})
+        channel = _find_guild_text_channel(guild_id, data.get("channel_id"))
+        if not channel: raise RuntimeError("Choose a valid reaction-role channel.")
+        lines = ["React below to receive a role:"]
+        for item in data.get("roles", []):
+            role = channel.guild.get_role(int(item.get("role_id"))) if str(item.get("role_id", "")).isdigit() else None
+            lines.append(f"{item.get('emoji', '🎭')} — {role.mention if role else 'Configured role'}")
+        message = await _send_or_edit(channel, data, "message_id", content="\n".join(lines))
+        for item in data.get("roles", []):
+            if item.get("emoji"):
+                try: await message.add_reaction(item["emoji"])
+                except discord.HTTPException: pass
+        data["guild_id"] = str(channel.guild.id)
+        _guild_feature_write(REACTION_ROLE_FILE, guild_id, data)
+        return {"message": f"Reaction roles updated in #{channel.name}"}
+
+    if feature == "welcome":
+        data = _guild_feature_read(WELCOME_FILE, guild_id, {})
+
+        if not data.get("enabled", False):
+            return {
+                "message": "Welcome system saved for this server (currently disabled)."
+            }
+
+        channel = _find_guild_text_channel(
+            guild_id,
+            data.get("channel") or data.get("channel_id")
+        )
+
+        if not channel:
+            raise RuntimeError(
+                "Choose a valid welcome channel in this Discord server."
+            )
+
+        data["guild_id"] = str(guild_id)
+
+        preview = str(
+            data.get(
+                "message",
+                "Welcome {user} to {server}!"
+            )
+        )
+        preview = (
+            preview
+            .replace("{user}", bot.user.mention)
+            .replace("{server}", channel.guild.name)
+        )
+
+        embed = discord.Embed(
+            title="👋 Welcome preview",
+            description=preview,
+            colour=discord.Color.red()
+        )
+
+        image = (
+            data.get("banner_url")
+            or data.get("image_url")
+        )
+        if image:
+            embed.set_image(url=image)
+
+        await _send_or_edit(
+            channel,
+            data,
+            "preview_message_id",
+            embed=embed
+        )
+        _guild_feature_write(
+            WELCOME_FILE,
+            guild_id,
+            data
+        )
+
+        return {
+            "message": f"Welcome settings applied in #{channel.name}"
+        }
+
+    if feature == "moderation":
+        data = _guild_feature_read(MODERATION_FILE, guild_id, {})
+        channel = _find_guild_text_channel(guild_id, data.get("log_channel"))
+        if not channel: raise RuntimeError("Choose a valid moderation log channel.")
+        automod = data.get("automod", {})
+        description = (
+            f"**Enabled:** {data.get('enabled', False)}\n"
+            f"**Anti-spam:** {automod.get('anti_spam', False)}\n"
+            f"**Anti-links:** {automod.get('anti_links', False)}\n"
+            f"**Word filter:** {automod.get('word_filter', False)}"
+        )
+        embed = discord.Embed(title="🛡 Moderation settings updated", description=description, colour=discord.Color.red())
+        await _send_or_edit(channel, data, "status_message_id", embed=embed)
+        data["guild_id"] = str(channel.guild.id)
+        _guild_feature_write(MODERATION_FILE, guild_id, data)
+        return {"message": f"Moderation settings applied for {channel.guild.name}"}
+
+    if feature == "polls":
+        data = _guild_feature_read(POLL_FILE, guild_id, {})
+        channel = _find_guild_text_channel(guild_id, data.get("channel_id"))
+        if not channel:
+            raise RuntimeError("Choose a valid poll channel.")
+
+        question = str(data.get("question", "")).strip()
+        if not question:
+            raise RuntimeError("Enter a poll question.")
+
+        colour = parse_colour(data.get("color", "5865F2"), 0x5865F2)
+        embed = discord.Embed(
+            title=data.get("title") or "📊 Poll",
+            description=f"**{question}**",
+            colour=colour
+        )
+        embed.add_field(name="✅ Yes", value="0", inline=True)
+        embed.add_field(name="❌ No", value="0", inline=True)
+        if data.get("footer"):
+            embed.set_footer(text=str(data["footer"]))
+
+        # A new poll is intentionally posted each time so old votes are not erased.
+        message = await channel.send(embed=embed, view=PollView(question))
+        data["message_id"] = str(message.id)
+        data["guild_id"] = str(channel.guild.id)
+        _guild_feature_write(POLL_FILE, guild_id, data)
+        return {"message": f"Poll published in #{channel.name}", "message_id": str(message.id)}
+
+    if feature == "giveaways":
+        data = _guild_feature_read(GIVEAWAY_FILE, guild_id, {})
+        channel = _find_guild_text_channel(guild_id, data.get("channel_id"))
+        if not channel:
+            raise RuntimeError("Choose a valid giveaway channel.")
+
+        prize = str(data.get("prize", "")).strip()
+        if not prize:
+            raise RuntimeError("Enter a giveaway prize.")
+
+        try:
+            duration = max(10, int(data.get("duration_seconds", 3600)))
+        except (TypeError, ValueError):
+            duration = 3600
+
+        colour = parse_colour(data.get("color", "F1C40F"), 0xF1C40F)
+        embed = discord.Embed(
+            title=data.get("title") or "🎉 Giveaway",
+            description=(
+                f"**Prize:** {prize}\n"
+                f"**Winners:** {max(1, int(data.get('winner_count', 1)))}\n"
+                f"**Ends in:** {duration} seconds\n\n"
+                "Press the button below to enter!"
+            ),
+            colour=colour
+        )
+        if data.get("image_url"):
+            embed.set_image(url=str(data["image_url"]))
+        if data.get("footer"):
+            embed.set_footer(text=str(data["footer"]))
+
+        view = GiveawayView(
+            duration,
+            prize,
+            winner_count=max(1, int(data.get("winner_count", 1)))
+        )
+        message = await channel.send(embed=embed, view=view)
+        view.message = message
+        data["message_id"] = str(message.id)
+        data["guild_id"] = str(channel.guild.id)
+        _guild_feature_write(GIVEAWAY_FILE, guild_id, data)
+        return {"message": f"Giveaway started in #{channel.name}", "message_id": str(message.id)}
+
+    if feature == "settings":
+        data = _read_config(DASHBOARD_FILE, {})
+        status_text = str(data.get("status", "Pirates Bot"))
+        await bot.change_presence(activity=discord.Game(name=status_text))
+        return {"message": "Bot presence updated"}
+
+    if feature == "economy":
+        if not str(guild_id or "").isdigit():
+            raise RuntimeError("A valid Discord server is required.")
+        _guild_feature_read(ECONOMY_FILE, guild_id, {})
+        guild = bot.get_guild(int(guild_id))
+        return {
+            "message": (
+                "Economy settings saved for "
+                f"{guild.name if guild else guild_id}"
+            )
+        }
+
+    return {"message": "Settings applied"}
+
+
+
+
+# ------------------- PIRATES BOT HELP SETUP -------------------
+PIRATES_HELP_IMAGE = os.path.join(
+    BASE_DIR,
+    "assets",
+    "help",
+    "pirates_bot_help.png"
+)
+
+PIRATES_DASHBOARD_URL = (
+    "https://amusing-inspiration-production-eab1.up.railway.app/"
+)
+
+
+class PiratesHelpView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+        self.add_item(
+            discord.ui.Button(
+                label="Open Pirates Bot Dashboard",
+                emoji="🖥️",
+                style=discord.ButtonStyle.link,
+                url=PIRATES_DASHBOARD_URL,
+            )
+        )
+
+
+help_group = app_commands.Group(
+    name="help",
+    description="Pirates Bot help and setup tools"
+)
+
+
+@help_group.command(
+    name="setup",
+    description="Admin: Post the Pirates Bot help guide"
+)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(
+    channel="Channel to post the help guide in; leave blank for this channel"
+)
+async def help_setup(
+    interaction: discord.Interaction,
+    channel: discord.TextChannel | None = None
+):
+    if interaction.guild is None:
+        return await interaction.response.send_message(
+            "❌ Use this command inside a Discord server.",
+            ephemeral=True,
+        )
+
+    target = channel or interaction.channel
+
+    if not isinstance(target, discord.TextChannel):
+        return await interaction.response.send_message(
+            "❌ Choose a normal Discord text channel.",
+            ephemeral=True,
+        )
+
+    permissions = target.permissions_for(interaction.guild.me)
+    if not permissions.view_channel or not permissions.send_messages:
+        return await interaction.response.send_message(
+            f"❌ I cannot send messages in {target.mention}.",
+            ephemeral=True,
+        )
+
+    if not os.path.isfile(PIRATES_HELP_IMAGE):
+        return await interaction.response.send_message(
+            "❌ The Pirates Bot help image is missing from "
+            "`assets/help/pirates_bot_help.png`.",
+            ephemeral=True,
+        )
+
+    await interaction.response.defer(ephemeral=True)
+
+    image_file = discord.File(
+        PIRATES_HELP_IMAGE,
+        filename="pirates_bot_help.png"
+    )
+
+    embed = discord.Embed(
+        title="☠️ Pirates Bot Help Centre",
+        description=(
+            "Everything you need to get started with Pirates Bot.\n\n"
+            "Use the guide below for commands, game integrations and "
+            "dashboard setup."
+        ),
+        colour=0xB8860B,
+    )
+    embed.set_image(url="attachment://pirates_bot_help.png")
+    embed.set_footer(text="Pirates Bot • Rule the server. Command the seas.")
+
+    message = await target.send(
+        embed=embed,
+        file=image_file,
+        view=PiratesHelpView(),
+    )
+
+    await interaction.followup.send(
+        f"✅ Help guide posted in {target.mention}.\n"
+        f"[Jump to message]({message.jump_url})",
+        ephemeral=True,
+    )
+
+
+tree.add_command(help_group)
+
+
+    # ------------------- READY -------------------
+
+
+# =========================================================
+# FONT / TEXT STYLE COMMAND
+# =========================================================
+
+_FONT_ASCII_LOWER = "abcdefghijklmnopqrstuvwxyz"
+_FONT_ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+_FONT_DIGITS = "0123456789"
+
+
+def _font_range(start: int, count: int) -> str:
+    return "".join(chr(start + index) for index in range(count))
+
+
+FONT_STYLES = {
+    "bold": {
+        "label": "Bold",
+        "lower": _font_range(0x1D41A, 26),
+        "upper": _font_range(0x1D400, 26),
+        "digits": _font_range(0x1D7CE, 10),
+    },
+    "italic": {
+        "label": "Italic",
+        "lower": _font_range(0x1D44E, 26),
+        "upper": _font_range(0x1D434, 26),
+        "digits": _FONT_DIGITS,
+    },
+    "bold_italic": {
+        "label": "Bold Italic",
+        "lower": _font_range(0x1D482, 26),
+        "upper": _font_range(0x1D468, 26),
+        "digits": _FONT_DIGITS,
+    },
+    "sans": {
+        "label": "Sans Serif",
+        "lower": _font_range(0x1D5BA, 26),
+        "upper": _font_range(0x1D5A0, 26),
+        "digits": _font_range(0x1D7E2, 10),
+    },
+    "sans_bold": {
+        "label": "Sans Bold",
+        "lower": _font_range(0x1D5EE, 26),
+        "upper": _font_range(0x1D5D4, 26),
+        "digits": _font_range(0x1D7EC, 10),
+    },
+    "sans_italic": {
+        "label": "Sans Italic",
+        "lower": _font_range(0x1D622, 26),
+        "upper": _font_range(0x1D608, 26),
+        "digits": _FONT_DIGITS,
+    },
+    "sans_bold_italic": {
+        "label": "Sans Bold Italic",
+        "lower": _font_range(0x1D656, 26),
+        "upper": _font_range(0x1D63C, 26),
+        "digits": _FONT_DIGITS,
+    },
+    "monospace": {
+        "label": "Monospace",
+        "lower": _font_range(0x1D68A, 26),
+        "upper": _font_range(0x1D670, 26),
+        "digits": _font_range(0x1D7F6, 10),
+    },
+    "double": {
+        "label": "Double Struck",
+        "lower": _font_range(0x1D552, 26),
+        "upper": _font_range(0x1D538, 26),
+        "digits": _font_range(0x1D7D8, 10),
+    },
+    "fraktur": {
+        "label": "Fraktur",
+        "lower": _font_range(0x1D51E, 26),
+        "upper": _font_range(0x1D504, 26),
+        "digits": _FONT_DIGITS,
+    },
+    "bold_fraktur": {
+        "label": "Bold Fraktur",
+        "lower": _font_range(0x1D586, 26),
+        "upper": _font_range(0x1D56C, 26),
+        "digits": _FONT_DIGITS,
+    },
+    "script": {
+        "label": "Script",
+        "lower": _font_range(0x1D4B6, 26),
+        "upper": _font_range(0x1D49C, 26),
+        "digits": _FONT_DIGITS,
+    },
+    "bold_script": {
+        "label": "Bold Script",
+        "lower": _font_range(0x1D4EA, 26),
+        "upper": _font_range(0x1D4D0, 26),
+        "digits": _FONT_DIGITS,
+    },
+    "fullwidth": {
+        "label": "Fullwidth",
+        "lower": _font_range(0xFF41, 26),
+        "upper": _font_range(0xFF21, 26),
+        "digits": _font_range(0xFF10, 10),
+    },
+    "circled": {
+        "label": "Circled",
+        "lower": _font_range(0x24D0, 26),
+        "upper": _font_range(0x24B6, 26),
+        "digits": "⓪①②③④⑤⑥⑦⑧⑨",
+    },
+}
+
+
+_FONT_EXCEPTIONS = {
+    "script": {
+        "B": "ℬ", "E": "ℰ", "F": "ℱ", "H": "ℋ", "I": "ℐ",
+        "L": "ℒ", "M": "ℳ", "R": "ℛ",
+        "e": "ℯ", "g": "ℊ", "o": "ℴ",
+    },
+    "fraktur": {
+        "C": "ℭ", "H": "ℌ", "I": "ℑ", "R": "ℜ", "Z": "ℨ",
+    },
+    "double": {
+        "C": "ℂ", "H": "ℍ", "N": "ℕ", "P": "ℙ", "Q": "ℚ",
+        "R": "ℝ", "Z": "ℤ",
+    },
+    "italic": {
+        "h": "ℎ",
+    },
+}
+
+
+def pirates_apply_font_style(text: str, style_key: str) -> str:
+    style = FONT_STYLES.get(style_key)
+    if not style:
+        return text
+
+    translation = {}
+
+    for source, target in zip(_FONT_ASCII_LOWER, style["lower"]):
+        translation[source] = target
+
+    for source, target in zip(_FONT_ASCII_UPPER, style["upper"]):
+        translation[source] = target
+
+    for source, target in zip(_FONT_DIGITS, style["digits"]):
+        translation[source] = target
+
+    translation.update(_FONT_EXCEPTIONS.get(style_key, {}))
+
+    return "".join(
+        translation.get(character, character)
+        for character in str(text)
+    )
+
+
+@bot.tree.command(
+    name="font",
+    description="Change your message into a different Unicode text style"
+)
+@app_commands.describe(
+    style="Choose the font/text style",
+    message="The message you want to restyle"
+)
+@app_commands.choices(
+    style=[
+        app_commands.Choice(name="Bold", value="bold"),
+        app_commands.Choice(name="Italic", value="italic"),
+        app_commands.Choice(name="Bold Italic", value="bold_italic"),
+        app_commands.Choice(name="Sans Serif", value="sans"),
+        app_commands.Choice(name="Sans Bold", value="sans_bold"),
+        app_commands.Choice(name="Sans Italic", value="sans_italic"),
+        app_commands.Choice(name="Sans Bold Italic", value="sans_bold_italic"),
+        app_commands.Choice(name="Monospace", value="monospace"),
+        app_commands.Choice(name="Double Struck", value="double"),
+        app_commands.Choice(name="Fraktur", value="fraktur"),
+        app_commands.Choice(name="Bold Fraktur", value="bold_fraktur"),
+        app_commands.Choice(name="Script", value="script"),
+        app_commands.Choice(name="Bold Script", value="bold_script"),
+        app_commands.Choice(name="Fullwidth", value="fullwidth"),
+        app_commands.Choice(name="Circled", value="circled"),
+    ]
+)
+async def font_command(
+    interaction: discord.Interaction,
+    style: app_commands.Choice[str],
+    message: str
+):
+    message = str(message or "").strip()
+
+    if not message:
+        await interaction.response.send_message(
+            "❌ Enter a message to restyle.",
+            ephemeral=True
+        )
+        return
+
+    if len(message) > 1000:
+        await interaction.response.send_message(
+            "❌ Keep the message under 1,000 characters.",
+            ephemeral=True
+        )
+        return
+
+    styled = pirates_apply_font_style(
+        message,
+        style.value
+    )
+
+    if len(styled) > 1900:
+        styled = styled[:1900]
+
+    embed = discord.Embed(
+        title=f"✍️ {style.name}",
+        description=styled,
+        colour=discord.Colour.dark_red()
+    )
+    embed.add_field(
+        name="Copyable text",
+        value=f"```{styled}```"[:1024],
+        inline=False
+    )
+    embed.set_footer(
+        text="Pirates Bot • Font Generator"
+    )
+
+    await interaction.response.send_message(
+        embed=embed,
+        allowed_mentions=discord.AllowedMentions.none()
+    )
+
+
+
+
+# =========================================================
+# ADMIN MEMBER MODERATION SLASH COMMANDS
+# =========================================================
+
+async def _pirates_send_mod_reply(
+    interaction: discord.Interaction,
+    message: str
+):
+    """Reply safely even if another handler has already deferred."""
+    if interaction.response.is_done():
+        await interaction.followup.send(message, ephemeral=True)
+    else:
+        await interaction.response.send_message(message, ephemeral=True)
+
+
+def _pirates_can_moderate_member(
+    interaction: discord.Interaction,
+    member: discord.Member
+):
+    if interaction.guild is None:
+        return False, "❌ This command can only be used inside a Discord server."
+
+    if member.id == interaction.user.id:
+        return False, "❌ You cannot use this moderation command on yourself."
+
+    if member.id == interaction.guild.owner_id:
+        return False, "❌ The server owner cannot be moderated."
+
+    bot_member = interaction.guild.me
+    if bot_member is None:
+        return False, "❌ I could not determine my server permissions."
+
+    if member.top_role >= bot_member.top_role:
+        return (
+            False,
+            "❌ I cannot moderate that member. Move the Pirates Bot role above "
+            "their highest role."
+        )
+
+    # Administrators cannot moderate peers/superiors unless they own the guild.
+    actor = interaction.user
+    if (
+        isinstance(actor, discord.Member)
+        and actor.id != interaction.guild.owner_id
+        and member.top_role >= actor.top_role
+    ):
+        return False, "❌ You cannot moderate a member with an equal or higher role."
+
+    return True, ""
+
+
+@bot.tree.command(
+    name="ban-member",
+    description="Ban a member from the Discord server."
+)
+@app_commands.describe(
+    member="Member to ban",
+    reason="Reason for the ban"
+)
+@app_commands.checks.has_permissions(ban_members=True)
+@app_commands.guild_only()
+async def ban_member_command(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    reason: str = "No reason provided"
+):
+    allowed, error = _pirates_can_moderate_member(interaction, member)
+    if not allowed:
+        await _pirates_send_mod_reply(interaction, error)
+        return
+
+    reason = str(reason).strip()[:450] or "No reason provided"
+
+    try:
+        await member.ban(
+            reason=f"{reason} | Moderator: {interaction.user}"
+        )
+        save_guild_log(
+            interaction.guild.id,
+            "member_ban",
+            {
+                "user_id": str(member.id),
+                "user_name": str(member),
+                "display_name": member.display_name,
+                "moderator_id": str(interaction.user.id),
+                "moderator_name": str(interaction.user),
+                "reason": reason
+            }
+        )
+        await _pirates_send_mod_reply(
+            interaction,
+            f"🔨 **{member}** has been banned.\n**Reason:** {reason}"
+        )
+    except discord.Forbidden:
+        await _pirates_send_mod_reply(
+            interaction,
+            "❌ I do not have permission to ban that member. Check my role position."
+        )
+    except discord.HTTPException as error:
+        await _pirates_send_mod_reply(
+            interaction,
+            f"❌ Discord could not ban that member: {error}"
+        )
+
+
+@bot.tree.command(
+    name="remove-member",
+    description="Remove (kick) a member from the Discord server."
+)
+@app_commands.describe(
+    member="Member to remove",
+    reason="Reason for removing the member"
+)
+@app_commands.checks.has_permissions(kick_members=True)
+@app_commands.guild_only()
+async def remove_member_command(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    reason: str = "No reason provided"
+):
+    allowed, error = _pirates_can_moderate_member(interaction, member)
+    if not allowed:
+        await _pirates_send_mod_reply(interaction, error)
+        return
+
+    reason = str(reason).strip()[:450] or "No reason provided"
+
+    try:
+        member_data = {
+            "user_id": str(member.id),
+            "user_name": str(member),
+            "display_name": member.display_name,
+            "moderator_id": str(interaction.user.id),
+            "moderator_name": str(interaction.user),
+            "reason": reason
+        }
+        await member.kick(
+            reason=f"{reason} | Moderator: {interaction.user}"
+        )
+        save_guild_log(
+            interaction.guild.id,
+            "member_kick",
+            member_data
+        )
+        await _pirates_send_mod_reply(
+            interaction,
+            f"👢 **{member}** has been removed from the server.\n**Reason:** {reason}"
+        )
+    except discord.Forbidden:
+        await _pirates_send_mod_reply(
+            interaction,
+            "❌ I do not have permission to remove that member. Check my role position."
+        )
+    except discord.HTTPException as error:
+        await _pirates_send_mod_reply(
+            interaction,
+            f"❌ Discord could not remove that member: {error}"
+        )
+
+
+@bot.tree.command(
+    name="timeout-member",
+    description="Temporarily timeout a member."
+)
+@app_commands.describe(
+    member="Member to timeout",
+    minutes="Timeout length in minutes",
+    reason="Reason for the timeout"
+)
+@app_commands.checks.has_permissions(moderate_members=True)
+@app_commands.guild_only()
+async def timeout_member_command(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    minutes: app_commands.Range[int, 1, 40320],
+    reason: str = "No reason provided"
+):
+    allowed, error = _pirates_can_moderate_member(interaction, member)
+    if not allowed:
+        await _pirates_send_mod_reply(interaction, error)
+        return
+
+    reason = str(reason).strip()[:450] or "No reason provided"
+    until = discord.utils.utcnow() + timedelta(minutes=int(minutes))
+
+    try:
+        await member.timeout(
+            until,
+            reason=f"{reason} | Moderator: {interaction.user}"
+        )
+        save_guild_log(
+            interaction.guild.id,
+            "member_timeout",
+            {
+                "user_id": str(member.id),
+                "user_name": str(member),
+                "display_name": member.display_name,
+                "moderator_id": str(interaction.user.id),
+                "moderator_name": str(interaction.user),
+                "minutes": int(minutes),
+                "until": until.isoformat(),
+                "reason": reason
+            }
+        )
+        await _pirates_send_mod_reply(
+            interaction,
+            f"⏳ **{member}** has been timed out for **{minutes} minute(s)**."
+            f"\n**Reason:** {reason}"
+        )
+    except discord.Forbidden:
+        await _pirates_send_mod_reply(
+            interaction,
+            "❌ I do not have permission to timeout that member. Check my role position."
+        )
+    except discord.HTTPException as error:
+        await _pirates_send_mod_reply(
+            interaction,
+            f"❌ Discord could not timeout that member: {error}"
+        )
+
+
+@bot.tree.command(
+    name="warn-member",
+    description="Warn a member and record the warning in Pirates Bot logs."
+)
+@app_commands.describe(
+    member="Member to warn",
+    reason="Reason for the warning"
+)
+@app_commands.checks.has_permissions(moderate_members=True)
+@app_commands.guild_only()
+async def warn_member_command(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    reason: str
+):
+    allowed, error = _pirates_can_moderate_member(interaction, member)
+    if not allowed:
+        await _pirates_send_mod_reply(interaction, error)
+        return
+
+    reason = str(reason).strip()[:450]
+    if not reason:
+        await _pirates_send_mod_reply(
+            interaction,
+            "❌ Enter a reason for the warning."
+        )
+        return
+
+    save_guild_log(
+        interaction.guild.id,
+        "member_warn",
+        {
+            "user_id": str(member.id),
+            "user_name": str(member),
+            "display_name": member.display_name,
+            "moderator_id": str(interaction.user.id),
+            "moderator_name": str(interaction.user),
+            "reason": reason
+        }
+    )
+
+    dm_status = ""
+    try:
+        await member.send(
+            f"⚠️ You have been warned in **{interaction.guild.name}**."
+            f"\n**Reason:** {reason}"
+        )
+        dm_status = "\n📨 The member was also notified by DM."
+    except (discord.Forbidden, discord.HTTPException):
+        dm_status = "\nℹ️ I could not DM the member, but the warning was recorded."
+
+    await _pirates_send_mod_reply(
+        interaction,
+        f"⚠️ **{member}** has been warned."
+        f"\n**Reason:** {reason}"
+        f"{dm_status}"
+    )
+
+
+@ban_member_command.error
+async def ban_member_command_error(
+    interaction: discord.Interaction,
+    error: app_commands.AppCommandError
+):
+    if isinstance(error, app_commands.MissingPermissions):
+        await _pirates_send_mod_reply(
+            interaction,
+            "❌ You need the **Ban Members** permission to use this command."
+        )
+        return
+    await _pirates_send_mod_reply(interaction, f"❌ Command failed: {error}")
+
+
+@remove_member_command.error
+async def remove_member_command_error(
+    interaction: discord.Interaction,
+    error: app_commands.AppCommandError
+):
+    if isinstance(error, app_commands.MissingPermissions):
+        await _pirates_send_mod_reply(
+            interaction,
+            "❌ You need the **Kick Members** permission to use this command."
+        )
+        return
+    await _pirates_send_mod_reply(interaction, f"❌ Command failed: {error}")
+
+
+@timeout_member_command.error
+async def timeout_member_command_error(
+    interaction: discord.Interaction,
+    error: app_commands.AppCommandError
+):
+    if isinstance(error, app_commands.MissingPermissions):
+        await _pirates_send_mod_reply(
+            interaction,
+            "❌ You need the **Moderate Members** permission to use this command."
+        )
+        return
+    await _pirates_send_mod_reply(interaction, f"❌ Command failed: {error}")
+
+
+@warn_member_command.error
+async def warn_member_command_error(
+    interaction: discord.Interaction,
+    error: app_commands.AppCommandError
+):
+    if isinstance(error, app_commands.MissingPermissions):
+        await _pirates_send_mod_reply(
+            interaction,
+            "❌ You need the **Moderate Members** permission to use this command."
+        )
+        return
+    await _pirates_send_mod_reply(interaction, f"❌ Command failed: {error}")
+
+
+
+@bot.event
+async def on_ready():
+    if not getattr(
+        bot,
+        "_persistent_views_registered",
+        False
+    ):
+        for guild in bot.guilds:
+            bot.add_view(RulesMenuView(guild.id))
+        bot.add_view(CloseTicketView())
+
+        # Register persistent ticket views separately for every Discord server.
+        # Guild-specific custom IDs prevent one server's ticket panel from
+        # reading another server's ticket options after a restart.
+        for guild in bot.guilds:
+            ticket_data = load_ticket_settings(guild.id)
+
+            selection_type = str(
+                ticket_data.get(
+                    "selection_type",
+                    "buttons"
+                )
+            ).lower()
+
+            enabled_options = active_ticket_options(guild.id)
+
+            if enabled_options:
+                if selection_type == "dropdown":
+                    bot.add_view(TicketDropdownView(guild.id))
+                else:
+                    bot.add_view(TicketButtonsView(guild.id))
+
+        bot._persistent_views_registered = True
+
+    await tree.sync()
+
+    if not auto_announcement_loop.is_running():
+        auto_announcement_loop.start()
+        
+    if not reminder_loop.is_running():
+        reminder_loop.start()
+
+    if not deadside_killfeed_loop.is_running():
+        deadside_killfeed_loop.start()
+
+    if not dayz_log_loop.is_running():
+        dayz_log_loop.start()
+
+    print(f"✅ Logged in as {bot.user}")
+    print(
+        f"✅ Connected to "
+        f"{len(bot.guilds)} servers"
+    )
+
+TOKEN = os.getenv("DISCORD_TOKEN")
+
+if not TOKEN:
+    raise RuntimeError(
+        "DISCORD_TOKEN is missing from your .env file."
+    )
+
+print("STARTING DISCORD BOT...")
+
+Thread(target=run_web, daemon=True).start()
+bot.run(TOKEN)
+,
+    re.I
+)
+_DZ_DEATH = re.compile(
+    r'Player\s+"(?P<victim>[^"]+)"\s+(?:\(DEAD\)\s+)?\(id=(?P<victim_id>[^,\)\s]+).*?pos=<(?P<vx>-?\d+(?:\.\d+)?),\s*(?P<vz>-?\d+(?:\.\d+)?),\s*(?P<vy>-?\d+(?:\.\d+)?)>.*?(?P<reason>committed suicide|bled out|killed by Infected|died\.)',
+    re.I
+)
 
 def _dz_parse(raw):
-    events=[]; positions={}
+    events = []
+    positions = {}
+    suicide_emotes = {}
+    death_candidates = {}
     for line in raw.splitlines():
-        line=line.strip()
-        if not line: continue
-        p=_DZ_POS.search(line)
+        line = line.strip()
+        if not line:
+            continue
+        stamp_match = re.match(r'^(\d{2}:\d{2}:\d{2})\s*\|', line)
+        stamp = stamp_match.group(1) if stamp_match else ""
+        p = _DZ_POS.search(line)
         if p:
-            g=p.groupdict(); positions[g["guid"]]={"name":g["name"],"guid":g["guid"],"x":float(g["x"]),"z":float(g["z"]),"y":float(g["y"]),"updated_at":time.time()}
-        m=_DZ_KILL.search(line)
-        if m:
-            g=m.groupdict(); events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"kill","killer":g["killer"],"killer_guid":g["killer_id"],"victim":g["victim"],"victim_guid":g["victim_id"],"weapon":(g.get("weapon") or "Unknown").strip(),"distance":float(g.get("distance") or 0),"killer_pos":{"x":float(g["kx"]),"z":float(g["kz"]),"y":float(g["ky"])},"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"raw":line}); continue
-        d=_DZ_DEATH.search(line)
-        if d:
-            g=d.groupdict(); events.append({"id":hashlib.sha256(line.encode()).hexdigest(),"type":"death","victim":g["victim"],"victim_guid":g["victim_id"],"reason":g["reason"],"victim_pos":{"x":float(g["vx"]),"z":float(g["vz"]),"y":float(g["vy"])},"raw":line})
-    return events,positions
+            g = p.groupdict()
+            positions[g["guid"]] = {
+                "name": g["name"], "guid": g["guid"],
+                "x": float(g["x"]), "z": float(g["z"]), "y": float(g["y"]),
+                "updated_at": time.time(), "online": True
+            }
+
+        emote = re.search(r'Player\s+"[^"]+"\s+\(id=([^,\)\s]+).*?performed EmoteSuicide\b', line, re.I)
+        if emote:
+            suicide_emotes[emote.group(1)] = stamp
+
+        kill = _DZ_KILL.search(line)
+        if kill:
+            g = kill.groupdict()
+            event = {
+                "id": hashlib.sha256(line.encode()).hexdigest(), "type": "kill",
+                "killer": g["killer"], "killer_guid": g["killer_id"],
+                "victim": g["victim"], "victim_guid": g["victim_id"],
+                "weapon": g["weapon"].strip(), "distance": float(g["distance"]),
+                "killer_pos": {"x": float(g["kx"]), "z": float(g["kz"]), "y": float(g["ky"])},
+                "victim_pos": {"x": float(g["vx"]), "z": float(g["vz"]), "y": float(g["vy"])},
+                "timestamp": stamp, "raw": line
+            }
+            events.append(event)
+            continue
+
+        hit = _DZ_HIT.search(line)
+        if hit:
+            g = hit.groupdict()
+            attacker_text = g["attacker"].strip()
+            attacker_match = re.search(
+                rf'^Player\s+"(?P<name>[^"]+)"\s+\(id=(?P<guid>[^,\)\s]+).*?pos=<(?P<x>{_DZ_NUMBER}),\s*(?P<z>{_DZ_NUMBER}),\s*(?P<y>{_DZ_NUMBER})>',
+                attacker_text, re.I
+            )
+            event = {
+                "id": hashlib.sha256(line.encode()).hexdigest(), "type": "hit",
+                "victim": g["victim"], "victim_guid": g["victim_id"],
+                "victim_pos": {"x": float(g["vx"]), "z": float(g["vz"]), "y": float(g["vy"])},
+                "hp": float(g["hp"]), "damage": float(g["damage"]),
+                "bodypart": g["bodypart"].strip(), "damage_type": g["damage_type"].strip(),
+                "weapon": (g.get("weapon") or g["damage_type"]).strip(),
+                "distance": float(g["distance"]) if g.get("distance") else None,
+                "attacker_type": "player" if attacker_match else attacker_text,
+                "attacker": attacker_match.group("name") if attacker_match else attacker_text,
+                "attacker_guid": attacker_match.group("guid") if attacker_match else "",
+                "attacker_pos": (
+                    {"x": float(attacker_match.group("x")), "z": float(attacker_match.group("z")), "y": float(attacker_match.group("y"))}
+                    if attacker_match else None
+                ),
+                "timestamp": stamp, "raw": line
+            }
+            events.append(event)
+            continue
+
+        death = _DZ_DEATH.search(line)
+        if death:
+            g = death.groupdict()
+            reason = g["reason"].lower()
+            if reason == "died.":
+                reason = "suicide" if g["victim_id"] in suicide_emotes and suicide_emotes[g["victim_id"]] == stamp else "died"
+            elif reason == "committed suicide":
+                reason = "suicide"
+            key = (g["victim_id"], stamp or hashlib.sha256(line.encode()).hexdigest())
+            death_candidates[key] = {
+                "id": hashlib.sha256(("death|" + g["victim_id"] + "|" + (stamp or line)).encode()).hexdigest(),
+                "type": "death", "victim": g["victim"], "victim_guid": g["victim_id"],
+                "reason": reason,
+                "victim_pos": {"x": float(g["vx"]), "z": float(g["vz"]), "y": float(g["vy"])},
+                "timestamp": stamp, "raw": line
+            }
+
+        disconnected = re.search(r'Player\s+"([^"]+)"\s+\(id=([^,\)\s]+).*?has been disconnected', line, re.I)
+        if disconnected and disconnected.group(2) in positions:
+            positions[disconnected.group(2)]["online"] = False
+
+    events.extend(death_candidates.values())
+    events.sort(key=lambda item: item.get("timestamp", ""))
+    return events, positions
 
 def _dz_link(guild_id, discord_id=None, guid=None, gamertag=None):
     root=_dz_players(); guild=root["guilds"].setdefault(str(guild_id),{"users":{}}); users=guild.setdefault("users",{})
