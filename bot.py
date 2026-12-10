@@ -1057,6 +1057,19 @@ async def dayz_log_loop():
                         f"{len(new_events)} new event(s)."
                     )
 
+            known_positions = stats["servers"].setdefault(
+                str(gid), {"players": {}, "positions": {}}
+            ).setdefault("positions", {})
+            for player_guid, online_player in online_players.items():
+                latest_position = known_positions.get(player_guid)
+                if latest_position:
+                    online_player["position"] = {
+                        "x": latest_position["x"],
+                        "z": latest_position["z"],
+                        "y": latest_position.get("y", 0),
+                    }
+                    online_player["last_seen"] = latest_position.get("updated_at", time.time())
+
             server_state["file_tracking_initialized"] = True
             server_state["online_tracking_initialized"] = True
 
