@@ -3536,6 +3536,12 @@ def require_dayz_guild():
     if not can_manage_guild(gid):abort(403)
     return gid,s
 
+@app.route("/integrations")
+def integrations():
+    """Show the available dashboard integrations."""
+    return render_template("integrations.html")
+
+
 @app.route("/integrations/dayz")
 def dayz_overview():
     gid,s=require_dayz_guild()
