@@ -3547,8 +3547,8 @@ def dayz_connection():
     gid,s=require_dayz_guild()
     if not gid:return redirect(url_for("servers"))
     if request.method=="POST":
-        s.update({"enabled":"enabled" in request.form,"guild_id":gid,"server_name":request.form.get("server_name","My DayZ Server").strip(),"platform":request.form.get("platform","pc").strip(),"map_name":request.form.get("map_name","Chernarus").strip(),"nitrado_service_id":request.form.get("nitrado_service_id","").strip(),"nitrado_api_token":request.form.get("nitrado_api_token",""),"ftp_host":request.form.get("ftp_host","").strip(),"ftp_username":request.form.get("ftp_username","").strip(),"ftp_password":request.form.get("ftp_password",""),"admin_log_path":request.form.get("admin_log_path","").strip()})
-        for key,default,lo,hi in (("ftp_port",21,1,65535),("poll_interval",60,30,900),("map_size",15360,1000,100000)):
+        s.update({"enabled":"enabled" in request.form,"guild_id":gid,"server_name":request.form.get("server_name","My DayZ Server").strip(),"platform":request.form.get("platform","xbox").strip(),"map_name":request.form.get("map_name","Livonia").strip(),"nitrado_service_id":request.form.get("nitrado_service_id","").strip(),"nitrado_api_token":request.form.get("nitrado_api_token",""),"ftp_host":request.form.get("ftp_host","").strip(),"ftp_username":request.form.get("ftp_username","").strip(),"ftp_password":request.form.get("ftp_password",""),"admin_log_path":request.form.get("admin_log_path","").strip()})
+        for key,default,lo,hi in (("ftp_port",21,1,65535),("poll_interval",60,30,900),("map_size",12800,1000,100000)):
             try:s[key]=max(lo,min(int(request.form.get(key,default) or default),hi))
             except ValueError:s[key]=default
         save_dayz_settings(s);return redirect(url_for("dayz_connection"))
