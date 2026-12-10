@@ -4156,7 +4156,7 @@ def dayz_connection():
 def dayz_feeds():
     gid,s=require_dayz_guild();channels=bot_api_get(f"/api/guild/{gid}/channels") or []; channels=[c for c in channels if c.get("type") in {"text","news","forum"}]
     if request.method=="POST":
-        for k in ("killfeed_channel","deathfeed_channel","bounty_channel"):s[k]=request.form.get(k,"").strip()
+        for k in ("killfeed_channel","deathfeed_channel","hitfeed_channel","bounty_channel"):s[k]=request.form.get(k,"").strip()
         for k in ("show_weapon","show_distance","show_location"):s[k]=k in request.form
         s["killfeed_title"]=request.form.get("killfeed_title","☠️ DayZ Killfeed").strip();s["deathfeed_title"]=request.form.get("deathfeed_title","💀 DayZ Deathfeed").strip();s["embed_color"]=request.form.get("embed_color","991111").replace("#","").strip();save_dayz_settings(s);return redirect(url_for("dayz_feeds"))
     return render_template("dayz/feeds.html",dayz=s,channels=channels,dayz_tab="feeds")
