@@ -24,6 +24,7 @@ import hashlib
 import io
 import posixpath
 
+import dayz_features
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
 from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, guild_data as dayz_guild_data
@@ -8166,19 +8167,6 @@ async def on_ready():
         f"{len(bot.guilds)} servers"
     )
 
-TOKEN = os.getenv("DISCORD_TOKEN")
-
-if not TOKEN:
-    raise RuntimeError(
-        "DISCORD_TOKEN is missing from your .env file."
-    )
-
-print("STARTING DISCORD BOT...")
-
-Thread(target=run_web, daemon=True).start()
-bot.run(TOKEN)
-
-
 # ------------------- DAYZ ADMIN WIPE COMMANDS -------------------
 class _DayZWipeConfirmView(discord.ui.View):
     def __init__(self, interaction, wipe_type):
@@ -8254,3 +8242,18 @@ async def wipe_everyone_command(interaction: discord.Interaction):
     await _start_dayz_wipe(interaction, "everyone", "the full PvP and Discord economy wipe")
 
 bot.tree.add_command(wipe_group)
+
+
+TOKEN = os.getenv("DISCORD_TOKEN")
+
+if not TOKEN:
+    raise RuntimeError(
+        "DISCORD_TOKEN is missing from your .env file."
+    )
+
+print("STARTING DISCORD BOT...")
+
+Thread(target=run_web, daemon=True).start()
+bot.run(TOKEN)
+
+
