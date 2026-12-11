@@ -797,15 +797,22 @@ async def whereami(interaction: discord.Interaction, member: discord.Member = No
     if target.id != interaction.user.id and not interaction.user.guild_permissions.administrator:
         return await interaction.response.send_message("You can only look up your own character location.", ephemeral=True)
     guild_dayz = dayz_guild_data(interaction.guild_id)
+    linked_names = {str(name).casefold() for name, discord_id in guild_dayz.get("player_links", {}).items() if str(discord_id) == str(target.id)}
     server = _dz_stats().get("servers", {}).get(str(interaction.guild_id), {})
     positions = server.get("positions", {})
     matches = []
-    # Playtime records exist for connected players even if they have never had a PvP kill.
+    # Playtime records work for connected players even if they have never had a PvP kill.
     for guid, record in guild_dayz.get("playtime", {}).items():
         if str(record.get("discord_id", "")) == str(target.id):
             position = positions.get(str(guid))
             if position:
                 matches.append((float(position.get("updated_at", 0)), record.get("name", "DayZ player"), position))
+    # Also support linked players with an existing PvP stats record.
+    for name, record in server.get("players", {}).items():
+        if str(name).casefold() in linked_names:
+            position = positions.get(str(record.get("guid", "")))
+            if position:
+                matches.append((float(position.get("updated_at", 0)), name, position))
     if not matches:
         return await interaction.response.send_message("I don't have a live location for that linked DayZ character yet. Ask your faction leader to link the gamertag with /faction link-player, then wait for the next position update.", ephemeral=True)
     _, gamertag, position = max(matches, key=lambda item: item[0])
