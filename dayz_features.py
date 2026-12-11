@@ -155,7 +155,9 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
                 terrain = "livonia" if "livonia" in str(map_name).casefold() or "enoch" in str(map_name).casefold() else ""
                 if 0 <= x <= 20000 and 0 <= z <= 20000:
                     url = f"https://www.izurvive.com/{terrain + '/' if terrain else ''}#location={x:.1f};{z:.1f};5"
-                location = f"[X {x:.0f} · Z {z:.0f}]({url})" if url else f"X {x:.0f} · Z {z:.0f}"
+                y = float(player.get("y", 0))
+                coords = f"X {x:.0f} · Y {y:.1f} · Z {z:.0f}"
+                location = f"[{coords}]({url})" if url else coords
                 await channel.send(f"📡 **Zone radar:** **{str(player.get('name', 'Player'))[:64]}** entered **{zone.get('name', zone_key)}** ({zone.get('type', 'zone')}) · {location}")
     if dirty:
         _mutate(guild_id, lambda current: current.update(zone_presence=presence))
