@@ -3879,7 +3879,16 @@ def dayz_factions():
 
 @app.route("/integrations/dayz/map")
 def dayz_map():
-    gid,s=require_dayz_guild();stats=load_or_create_json(os.path.join(BASE_DIR,"dayz_stats.json"),{"servers":{}});b=load_or_create_json(os.path.join(BASE_DIR,"dayz_bounties.json"),{"guilds":{}});server_stats=stats.get("servers",{}).get(str(gid),{});positions=list(server_stats.get("positions",{}).values());events=list(server_stats.get("events",[]));active=[x for x in b.get("guilds",{}).get(str(gid),{}).get("items",[]) if x.get("status")=="active"];return render_template("dayz/map.html",dayz=s,positions=positions,events=events,bounties=active,dayz_tab="map")
+    gid,s=require_dayz_guild()
+    stats=load_or_create_json(os.path.join(BASE_DIR,"dayz_stats.json"),{"servers":{}})
+    b=load_or_create_json(os.path.join(BASE_DIR,"dayz_bounties.json"),{"guilds":{}})
+    server_stats=stats.get("servers",{}).get(str(gid),{})
+    positions=list(server_stats.get("positions",{}).values())
+    events=list(server_stats.get("events",[]))
+    active=[x for x in b.get("guilds",{}).get(str(gid),{}).get("items",[]) if x.get("status")=="active"]
+    heatmap_response=bot_api_get(f"/api/dayz/heatmap/{gid}") or {}
+    heatmap=heatmap_response.get("points",[]) if isinstance(heatmap_response,dict) else []
+    return render_template("dayz/map.html",dayz=s,positions=positions,events=events,bounties=active,heatmap=heatmap,dayz_tab="map")
 
 @app.route("/integrations/dayz/stats")
 def dayz_stats_dashboard():
