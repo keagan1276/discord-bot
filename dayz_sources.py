@@ -203,15 +203,64 @@ def fetch_logs_ftps(config):
         ftp.connect(host, int(config.get("ftp_port", 21) or 21))
         ftp.login(username, password)
         ftp.prot_p()
-        entries = ftp.nlst(directory)
-        candidates = {
-            posixpath.join(directory, posixpath.basename(str(entry).rstrip("/")))
-            for entry in entries
-            if posixpath.basename(str(entry).rstrip("/")).casefold().endswith(".adm")
-            and (wanted is None or posixpath.basename(str(entry).rstrip("/")).casefold() == wanted)
-        }
+        # Nitrado's FTP front end can expose a different listing depending on
+        # whether the path is addressed relatively or absolutely. Prefer MLSD
+        # (which returns structured directory entries), then merge NLST results
+        # from both path forms and a CWD-based listing.
+        entries = []
+        listing_methods = []
+        path_variants = list(dict.fromkeys((directory, "/" + directory.lstrip("/"))))
+        for remote_dir in path_variants:
+            try:
+                structured = list(ftp.mlsd(remote_dir))
+                if structured:
+                    entries.extend(name for name, _facts in structured)
+                    listing_methods.append("MLSD:" + remote_dir)
+            except (AttributeError, NotImplementedError, ftplib.all_errors):
+                pass
+            try:
+                listed = ftp.nlst(remote_dir)
+                if listed:
+                    entries.extend(listed)
+                    listing_methods.append("NLST:" + remote_dir)
+            except ftplib.all_errors:
+                pass
+        try:
+            original_dir = ftp.pwd()
+            ftp.cwd(directory)
+            try:
+                listed = ftp.nlst()
+                if listed:
+                    entries.extend(listed)
+                    listing_methods.append("CWD/NLST:" + directory)
+            finally:
+                ftp.cwd(original_dir)
+        except (AttributeError, ftplib.all_errors):
+            pass
+
+        candidates = set()
+        for entry in entries:
+            name = posixpath.basename(str(entry).rstrip("/"))
+            if not name.casefold().endswith(".adm"):
+                continue
+            if wanted is not None and name.casefold() != wanted:
+                continue
+            candidates.add(posixpath.join(directory, name))
         if not candidates:
-            raise RuntimeError(f"FTPS found no .ADM files in {directory}.")
+            try:
+                current_dir = ftp.pwd()
+            except Exception:
+                current_dir = "unavailable"
+            raise RuntimeError(
+                f"FTPS found no .ADM files in {directory}; "
+                f"listing_methods={listing_methods or ['none']}; ftp_pwd={current_dir}."
+            )
+        print(
+            f"DayZ FTPS directory scan: directory={directory}; "
+            f"listing_methods={listing_methods}; adm_files={len(candidates)}; "
+            f"newest_filename={max(candidates, key=lambda path: "
+            f"(_filename_timestamp(posixpath.basename(path)) or float('-inf'), path))}"
+        )
 
         downloaded = []
         for path in candidates:
