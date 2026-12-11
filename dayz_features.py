@@ -447,7 +447,9 @@ def register_dayz_commands(bot):
     @tasks.loop(seconds=20)
     async def reset_announcement_loop():
         now = datetime.now(timezone.utc)
-        for gid, g in _read().get("guilds", {}).items():
+        data = _read()
+        dirty = False
+        for gid, g in data.get("guilds", {}).items():
             cfg = g.get("reset", {})
             if not cfg.get("enabled") or not cfg.get("channel_id"):
                 continue
@@ -471,11 +473,16 @@ def register_dayz_commands(bot):
                         await channel.send("🔄 **DayZ server restart is due now.**")
                         sent.append(f"{key}:reset")
                     cfg["sent"] = sent[-100:]
+                    dirty = True
                 except (ValueError, discord.HTTPException):
                     continue
-        _write(_read() | {"guilds": _read().get("guilds", {})})
+        if dirty:
+            _write(data)
 
-    if not getattr(bot, "_dayz_reset_loop", None):
-        bot._dayz_reset_loop = reset_announcement_loop
-    if not bot._dayz_reset_loop.is_running():
-        bot._dayz_reset_loop.start()
+    bot._dayz_reset_loop = reset_announcement_loop
+
+
+def start_dayz_reset_loop(bot):
+    loop = getattr(bot, "_dayz_reset_loop", None)
+    if loop and not loop.is_running():
+        loop.start()
