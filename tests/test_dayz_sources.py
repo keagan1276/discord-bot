@@ -123,6 +123,44 @@ class NitradoSourceTests(unittest.TestCase):
         )
         self.assertTrue(all(raw.startswith("contents of ") for _, raw in logs))
 
+    def test_ftps_reader_uses_mlsd_and_absolute_path_to_find_current_log(self):
+        class FakeFTP:
+            def __init__(self, timeout=25):
+                self.cwd_path = "/"
+            def connect(self, host, port): pass
+            def login(self, username, password): pass
+            def prot_p(self): pass
+            def mlsd(self, directory):
+                if directory == "/dayzxb/config":
+                    return iter([
+                        ("DayZServer_X1_x64_2026-12-11_00-20-26.ADM", {"type": "file"}),
+                    ])
+                raise RuntimeError("not found")
+            def nlst(self, directory=None):
+                return ["DayZServer_X1_x64_2026-12-07_15-56-13.ADM"]
+            def pwd(self): return self.cwd_path
+            def cwd(self, path): self.cwd_path = path
+            def sendcmd(self, command): return "213 20261211002026"
+            def size(self, path): return 120
+            def retrbinary(self, command, callback):
+                callback(b"fresh admin log")
+            def quit(self): pass
+            def close(self): pass
+
+        config = {
+            "ftp_host": "ftp.example",
+            "ftp_username": "user",
+            "ftp_password": "pass",
+            "ftp_port": 21,
+            "admin_log_path": "dayzxb/config",
+        }
+        with patch.object(dayz_sources.ftplib, "FTP_TLS", FakeFTP):
+            logs = dayz_sources.fetch_logs_ftps(config)
+        self.assertIn(
+            ("DayZServer_X1_x64_2026-12-11_00-20-26.ADM", "fresh admin log"),
+            logs,
+        )
+
     def test_api_failure_falls_back_to_ftps(self):
         expected = [("server.ADM", "new line")]
         with patch.object(dayz_sources, "fetch_logs_api", side_effect=RuntimeError("API down")), \
