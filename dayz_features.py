@@ -589,6 +589,9 @@ def register_dayz_commands(bot):
 
     @faction.command(name="remove-member", description="Leader: remove a member from your faction")
     async def faction_remove_member(interaction: discord.Interaction, member: discord.Member):
+        before = guild_data(interaction.guild_id)
+        _, prior_faction = _faction_for(before, interaction.user.id)
+        prior_role_id = prior_faction.get("role_id") if prior_faction else None
         def apply(g):
             _, f = _faction_for(g, interaction.user.id)
             if not f or not leader_or_permission(g, interaction.user.id, f, "manage_members"): return "Only your faction leader can remove members."
@@ -599,13 +602,8 @@ def register_dayz_commands(bot):
         if error:
             return await reply(interaction, error)
         # Remove the faction role when the member leaves the faction.
-        role_id = None
-        for faction_record in guild_data(interaction.guild_id).get("factions", {}).values():
-            if str(member.id) in faction_record.get("members", []):
-                role_id = faction_record.get("role_id")
-                break
-        if role_id:
-            role = interaction.guild.get_role(int(role_id))
+        if prior_role_id:
+            role = interaction.guild.get_role(int(prior_role_id))
             if role:
                 try: await member.remove_roles(role, reason="Removed from DayZ faction")
                 except discord.HTTPException: pass
