@@ -4,6 +4,11 @@
   <h2>🗺 Approximate player heat map</h2>
   <p class="integration-help">Administrator dashboard view. Locations come from periodic Nitrado admin-log snapshots, not live GPS. Player dots show snapshots; yellow dots mark kills and red dots mark deaths when a recent position is available. Players cannot access this dashboard page; faction members use the private /dz faction map command, which filters locations to their own faction.</p>
   <div class="dayz-map">
+    {% for h in heatmap|default([]) %}
+      {% if h.x is defined and h.z is defined %}
+        <div class="dayz-map-dot" style="left:{{ (h.x/dayz.map_size*100)|round(2) }}%;top:{{ (100-h.z/dayz.map_size*100)|round(2) }}%;background:rgba(255,75,45,.32);width:18px;height:18px;border-radius:50%;box-shadow:0 0 12px rgba(255,75,45,.7)" title="Kill: {{ h.killer }} → {{ h.victim }} ({{ h.weapon }})"></div>
+      {% endif %}
+    {% endfor %}
     {% for p in positions %}
       <div class="dayz-map-dot" style="left:{{ (p.x/dayz.map_size*100)|round(2) }}%;top:{{ (100-p.z/dayz.map_size*100)|round(2) }}%" title="{{ p.name }} X {{ p.x|round }}, Z {{ p.z|round }}"></div>
     {% endfor %}
