@@ -689,7 +689,7 @@ def register_dayz_commands(bot):
                 try:
                     hour, minute = map(int, item.split(":"))
                     target = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-                    if target < now - timedelta(seconds=20):
+                    if target < now - timedelta(seconds=60):
                         target += timedelta(days=1)
                     delta = int((target - now).total_seconds())
                     key = target.strftime("%Y-%m-%dT%H:%M")
@@ -697,7 +697,7 @@ def register_dayz_commands(bot):
                     if 570 <= delta <= 610 and f"{key}:warning" not in sent:
                         await channel.send(f"⚠️ **DayZ server restart in 10 minutes!**")
                         sent.append(f"{key}:warning")
-                    if 0 <= delta <= 20 and f"{key}:reset" not in sent:
+                    if -60 <= delta <= 20 and f"{key}:reset" not in sent:
                         await channel.send("🔄 **DayZ server restart is due now.**")
                         sent.append(f"{key}:reset")
                     cfg["sent"] = sent[-100:]
