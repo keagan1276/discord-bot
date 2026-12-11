@@ -615,6 +615,47 @@ def register_dayz_commands(bot):
         times = _mutate(interaction.guild_id, lambda g: g.update(reset={"enabled": True, "times": [f"{hour:02d}:{minute:02d}"], "channel_id": str(channel.id), "timezone": "UTC"}))
         await reply(interaction, f"Daily reset announcements set for **{hour:02d}:{minute:02d} UTC** in {channel.mention}. The bot sends a 10-minute warning and a due-time notice.")
 
+    @reset.command(name="add", description="Admin: add another daily reset time (UTC)")
+    async def reset_add(interaction: discord.Interaction, time_utc: str):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can configure reset announcements.")
+        try:
+            hour, minute = [int(v) for v in time_utc.split(":")]
+            if not (0 <= hour <= 23 and 0 <= minute <= 59): raise ValueError
+        except (ValueError, TypeError):
+            return await reply(interaction, "Enter a time in HH:MM format, UTC.")
+        value = f"{hour:02d}:{minute:02d}"
+        def apply(g):
+            cfg = g.setdefault("reset", {})
+            if not cfg.get("channel_id"):
+                return False
+            times = cfg.setdefault("times", [])
+            if value not in times: times.append(value)
+            times.sort()
+            cfg["enabled"] = True
+            return True
+        if not _mutate(interaction.guild_id, apply):
+            return await reply(interaction, "Set the reset channel first with /reset set.")
+        await reply(interaction, f"Added daily reset time **{value} UTC**.")
+
+    @reset.command(name="remove", description="Admin: remove a daily reset time")
+    async def reset_remove(interaction: discord.Interaction, time_utc: str):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can configure reset announcements.")
+        def apply(g):
+            cfg = g.setdefault("reset", {})
+            cfg["times"] = [v for v in cfg.get("times", []) if v != time_utc]
+            if not cfg["times"]: cfg["enabled"] = False
+        _mutate(interaction.guild_id, apply)
+        await reply(interaction, f"Removed reset time **{time_utc}**.")
+
+    @reset.command(name="status", description="View the configured reset announcement schedule")
+    async def reset_status(interaction: discord.Interaction):
+        cfg = guild_data(interaction.guild_id).get("reset", {})
+        times = ", ".join(cfg.get("times", [])) or "None"
+        channel = f"<#{cfg['channel_id']}>" if cfg.get("channel_id") else "Not set"
+        await reply(interaction, f"Reset announcements: **{'Enabled' if cfg.get('enabled') else 'Disabled'}**\nTimes (UTC): {times}\nChannel: {channel}")
+
     @reset.command(name="disable", description="Admin: disable reset announcements")
     async def reset_disable(interaction: discord.Interaction):
         if not _admin(interaction):
