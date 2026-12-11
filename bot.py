@@ -26,7 +26,7 @@ import posixpath
 
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
-from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions
+from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, guild_data as dayz_guild_data
 
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
@@ -789,6 +789,34 @@ async def server_restart(interaction: discord.Interaction):
 
 tree.add_command(server_group)
 
+@tree.command(name="whereami", description="Show your linked DayZ character's exact XYZ position")
+async def whereami(interaction: discord.Interaction, member: discord.Member = None):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your Discord server.", ephemeral=True)
+    target = member or interaction.user
+    if target.id != interaction.user.id and not interaction.user.guild_permissions.administrator:
+        return await interaction.response.send_message("You can only look up your own character location.", ephemeral=True)
+    linked_names = {str(name).casefold() for name, discord_id in dayz_guild_data(interaction.guild_id).get("player_links", {}).items() if str(discord_id) == str(target.id)}
+    server = _dz_stats().get("servers", {}).get(str(interaction.guild_id), {})
+    matches = []
+    for name, record in server.get("players", {}).items():
+        if str(name).casefold() in linked_names:
+            position = server.get("positions", {}).get(str(record.get("guid", "")))
+            if position:
+                matches.append((float(position.get("updated_at", 0)), name, position))
+    if not matches:
+        return await interaction.response.send_message("I don't have a live location for that linked DayZ character yet. Ask your faction leader to link the gamertag with /faction link-player, then wait for the next position update.", ephemeral=True)
+    _, gamertag, position = max(matches, key=lambda item: item[0])
+    x, y, z = float(position.get("x", 0)), float(position.get("y", 0)), float(position.get("z", 0))
+    embed = discord.Embed(title=f"📍 {gamertag} — current DayZ location", colour=discord.Colour.blurple())
+    url = _dz_map_url(_dz_config(interaction.guild_id).get("map_name", "Livonia"), position)
+    coords = f"X: **{x:.1f}**\nY (height): **{y:.1f}**\nZ: **{z:.1f}**"
+    embed.description = f"[{coords}]({url})" if url else coords
+    embed.set_footer(text="Location is based on the latest position recorded in the admin log.")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
+
 
 # Admin-log parsing lives in dayz_parser.py so it can be tested independently.
 
@@ -857,8 +885,8 @@ def _dz_update_online(online_players, event, historical=False):
             "guid": guid,
             "position": event.get("position") or existing.get("position"),
             "last_seen": time.time(),
-            "announced": True if historical else bool(existing.get("announced") or event.get("position")),
-            "pending_join": False if historical else bool(existing.get("pending_join") or not has_position),
+            "announced": True,
+            "pending_join": False,
         }
     elif event.get("type") == "leave":
         online_players.pop(guid, None)
@@ -888,8 +916,8 @@ def _dz_update_stats(root,gid,event):
     def rec(name,guid): return players.setdefault(name,{"guid":guid,"kills":0,"deaths":0,"streak":0,"best_streak":0,"longest_kill":0,"weapons":{}})
     if event["type"]=="kill":
         k=rec(event["killer"],event.get("killer_guid","")); v=rec(event["victim"],event.get("victim_guid","")); k["kills"]+=1; k["streak"]+=1; k["best_streak"]=max(k["best_streak"],k["streak"]); k["longest_kill"]=max(float(k.get("longest_kill",0)),float(event.get("distance",0))); w=k.setdefault("weapons",{}); w[event.get("weapon","Unknown")]=int(w.get(event.get("weapon","Unknown"),0))+1; v["deaths"]+=1; v["streak"]=0
-    else:
-        v=rec(event["victim"],event.get("victim_guid","")); v["deaths"]+=1; v["streak"]=0
+    elif event["type"]=="pve_death":
+        v=rec(event["victim"],event.get("victim_guid","")); v["pve_deaths"]=int(v.get("pve_deaths",0))+1
 
 async def _dz_post(config, event, stats=None, guild_id=None):
     event_type = event.get("type", "death")
@@ -899,6 +927,8 @@ async def _dz_post(config, event, stats=None, guild_id=None):
         channel_id = config.get("killfeed_channel")
     elif event_type == "hit":
         channel_id = config.get("hitfeed_channel") or config.get("killfeed_channel")
+    elif event_type == "pve_death":
+        channel_id = config.get("pvefeed_channel") or config.get("deathfeed_channel")
     else:
         channel_id = config.get("deathfeed_channel")
     ch = _find_text_channel(channel_id)
@@ -918,10 +948,8 @@ async def _dz_post(config, event, stats=None, guild_id=None):
         if not isinstance(position, dict):
             return
         url = _dz_map_url(map_name, position)
-        if url:
-            value = f"[X {float(position['x']):.1f} • Z {float(position['z']):.1f}]({url})"
-        else:
-            value = f"X {float(position.get('x', 0)):.1f} • Z {float(position.get('z', 0)):.1f}"
+        coords = f"X {float(position.get('x', 0)):.1f} • Y {float(position.get('y', 0)):.1f} • Z {float(position.get('z', 0)):.1f}"
+        value = f"[{coords}]({url})" if url else coords
         embed.add_field(name=label, value=value, inline=False)
 
     if event_type in {"join", "leave"}:
@@ -959,15 +987,23 @@ async def _dz_post(config, event, stats=None, guild_id=None):
                 value=f"Kills: {int(victim_stats.get('kills', 0))} • Deaths: {int(victim_stats.get('deaths', 0)) + 1} • K/D: {int(victim_stats.get('kills', 0)) / max(int(victim_stats.get('deaths', 0)) + 1, 1):.2f}",
                 inline=False,
             )
-    elif event_type == "death":
+    elif event_type in {"death", "pve_death"}:
         victim = discord.utils.escape_markdown(str(event.get("victim", "Unknown")))
-        embed.title = str(config.get("deathfeed_title", "💀 DayZ Deathfeed"))[:256]
-        embed.description = f"**{victim}** {event.get('reason', 'died')}"
+        embed.title = ("💚 DayZ PvE Death" if event_type == "pve_death" else str(config.get("deathfeed_title", "💀 DayZ Deathfeed")))[:256]
+        embed.description = f"**{victim}** — {event.get('reason', 'died')}"
         add_location("Location — open iZurvive", event.get("victim_pos"))
     elif event_type == "hit":
-        embed.title = "🎯 Hit Notification"
-        embed.description = str(event.get("description", "A hit was recorded."))[:4000]
-        add_location("Location — open iZurvive", event.get("position"))
+        victim = discord.utils.escape_markdown(str(event.get("victim", "Unknown")))
+        attacker = discord.utils.escape_markdown(str(event.get("attacker", "Unknown")))
+        embed.title = "🎯 DayZ Hit Feed"
+        details = [f"**{attacker}** hit **{victim}**"]
+        if event.get("hitzone") and event["hitzone"] != "Unknown": details.append(f"Body part: {event['hitzone']}")
+        if event.get("damage") is not None: details.append(f"Damage: {float(event['damage']):.1f}")
+        if event.get("weapon"): details.append(f"Weapon: {event['weapon']}")
+        elif event.get("ammo"): details.append(f"Damage source: {event['ammo']}")
+        if event.get("distance") is not None: details.append(f"Distance: {float(event['distance']):.1f}m")
+        embed.description = " • ".join(details)[:4000]
+        add_location("Victim location — open iZurvive", event.get("position"))
     embed.set_footer(text=str(config.get("server_name", "DayZ Server"))[:2048])
     await ch.send(embed=embed)
 
@@ -1104,13 +1140,7 @@ async def dayz_log_loop():
                                 }
                         # Avoid duplicate join announcements on respawn records.
                         existing_player = online_players.get(player_guid, {})
-                        should_post = (
-                            event["type"] == "leave"
-                            or (
-                                event.get("position") is not None
-                                and not existing_player.get("announced", False)
-                            )
-                        )
+                        should_post = event["type"] == "leave" or not existing_player.get("announced", False)
                         if should_post:
                             await _dz_post(config, event, stats, gid)
                         _dz_update_online(online_players, event)
@@ -1119,9 +1149,11 @@ async def dayz_log_loop():
                             stats["servers"].setdefault(str(gid), {"players": {}, "positions": {}}).setdefault("positions", {}).pop(player_guid, None)
                     else:
                         await _dz_post(config, event, stats, gid)
-                        _dz_update_stats(stats, gid, event)
-                        dayz_record_kill(gid, event)
-                        await _dz_economy(gid, config, event)
+                        if event["type"] in {"kill", "death", "pve_death"}:
+                            _dz_update_stats(stats, gid, event)
+                        if event["type"] == "kill":
+                            dayz_record_kill(gid, event)
+                            await _dz_economy(gid, config, event)
                     delivered_set.add(event["id"])
                     delivered_ids.append(event["id"])
                     seen_by_file[filename] = delivered_ids[-1000:]
