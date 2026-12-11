@@ -315,17 +315,65 @@ def fetch_logs_ftps(config):
             except Exception:
                 pass
 
+def _extract_admin_log_text(value):
+    """Extract plain-text admin log content from Nitrado's admin_logs response."""
+    candidates = []
+
+    def visit(item, key=""):
+        if isinstance(item, str):
+            if key.casefold() in {"content", "text", "log", "logs", "admin_log", "admin_logs", "message"}:
+                candidates.append(item)
+            elif "AdminLog started" in item or ("Player \"" in item and "\\n" in item):
+                candidates.append(item)
+        elif isinstance(item, list):
+            for child in item:
+                visit(child, key)
+        elif isinstance(item, dict):
+            for child_key, child in item.items():
+                visit(child, str(child_key))
+
+    visit(value)
+    for candidate in candidates:
+        text_value = candidate.strip()
+        if "AdminLog started" in text_value or (
+            "Player \"" in text_value and any(token in text_value for token in (" is connected", " died", " killed by", " is connecting"))
+        ):
+            return text_value
+    return None
+
+
+def fetch_logs_admin_api(config):
+    """Try Nitrado's dedicated gameserver admin-logs endpoint."""
+    payload = _api_json(config, "admin_logs")
+    raw = _extract_admin_log_text(payload)
+    if not raw:
+        # Keep the response opaque in logs: never print player identifiers or log contents.
+        data = payload.get("admin_logs") or payload.get("logs")
+        shape = type(data).__name__ if data is not None else ", ".join(sorted(payload.keys()))
+        raise RuntimeError(
+            f"Nitrado admin_logs endpoint returned no readable plain-text log (response shape: {shape})."
+        )
+    print(
+        "DayZ admin log source: Nitrado admin_logs API; "
+        f"downloaded_bytes={len(raw.encode('utf-8'))}"
+    )
+    return [("nitrado-admin-logs.ADM", raw)]
+
+
 def fetch_dayz_logs(config):
-    """Prefer Nitrado API; transparently use FTPS when API reading fails."""
-    try:
-        return fetch_logs_api(config)
-    except Exception as api_error:
-        print(f"DayZ Nitrado API log read failed; trying FTPS backup: {api_error}")
+    """Try the dedicated admin-logs API, file API, then FTPS backup."""
+    errors = []
+    for source_name, reader in (
+        ("Nitrado admin_logs API", fetch_logs_admin_api),
+        ("Nitrado file API", fetch_logs_api),
+        ("FTPS backup", fetch_logs_ftps),
+    ):
         try:
-            logs = fetch_logs_ftps(config)
-        except Exception as ftps_error:
-            raise RuntimeError(
-                f"Nitrado API unavailable ({api_error}); FTPS backup unavailable ({ftps_error})"
-            ) from ftps_error
-        print("DayZ log source selected: FTPS backup.")
-        return logs
+            logs = reader(config)
+            print(f"DayZ log source selected: {source_name}.")
+            return logs
+        except Exception as exc:
+            errors.append(f"{source_name}: {exc}")
+            if source_name != "FTPS backup":
+                print(f"DayZ {source_name} read failed; trying next source: {exc}")
+    raise RuntimeError("All Nitrado log sources failed (" + "; ".join(errors) + ").")
