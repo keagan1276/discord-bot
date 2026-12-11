@@ -357,8 +357,14 @@ def register_dayz_commands(bot):
     async def radar_set_channel(interaction: discord.Interaction, channel: discord.TextChannel):
         if not _admin(interaction):
             return await reply(interaction, "Only Discord admins can configure radar.")
+        try:
+            await channel.set_permissions(interaction.guild.default_role, view_channel=False, send_messages=False)
+            if interaction.guild.me:
+                await channel.set_permissions(interaction.guild.me, view_channel=True, send_messages=True, read_message_history=True)
+        except discord.Forbidden:
+            return await reply(interaction, "I need Manage Channels permission to set up the private radar channel.")
         _mutate(interaction.guild_id, lambda g: g.update(radar_channel_id=str(channel.id)))
-        await reply(interaction, f"Radar alerts will be posted in {channel.mention}. Configure allowed roles next.")
+        await reply(interaction, f"Radar alerts will be posted in {channel.mention}. The channel is private; add viewing roles with /radar allow-role.")
 
     @radar.command(name="allow-role", description="Allow a Discord role to view radar alerts")
     async def radar_allow_role(interaction: discord.Interaction, role: discord.Role):
@@ -396,7 +402,7 @@ def register_dayz_commands(bot):
     @radar.command(name="roles", description="List roles allowed to view radar")
     async def radar_roles(interaction: discord.Interaction):
         roles = guild_data(interaction.guild_id).get("radar_roles", [])
-        await reply(interaction, "Allowed radar roles: " + (", ".join(f"<@&{v}>" for v in roles) if roles else "Everyone (no role restriction configured)."))
+        await reply(interaction, "Allowed radar roles: " + (", ".join(f"<@&{v}>" for v in roles) if roles else "None yet (only admins and the bot can view the private channel)."))
 
     # Factions.
     @faction.command(name="create", description="Create a faction")
