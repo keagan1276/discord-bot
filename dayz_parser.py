@@ -96,7 +96,7 @@ def parse_admin_log(raw):
             group = hit.groupdict()
             attacker_raw = (group.get("attacker") or "").strip()
             attacker_match = re.match(
-                rf'Player\s+"(?P<name>[^"]+)"(?:\s*\(id=(?P<guid>[^,)\s]+).*?pos=<(?P<x>{_NUMBER}),\s*(?P<z>{_NUMBER}),\s*(?P<y>{_NUMBER})>\))?',
+                rf'(?:Player\s+)?"(?P<name>[^"]+)"(?:\s*\(id=(?P<guid>[^,)\s]+).*?pos=<(?P<x>{_NUMBER}),\s*(?P<z>{_NUMBER}),\s*(?P<y>{_NUMBER})>\))?',
                 attacker_raw,
                 re.IGNORECASE,
             )
