@@ -101,6 +101,15 @@ def record_kill(guild_id, event):
         points = g.setdefault("heatmap", [])
         points.append(item)
         del points[:-5000]
+        stats = g.setdefault("player_stats", {})
+        links = g.setdefault("player_links", {})
+        for side in ("killer", "victim"):
+            name = str(event.get(side, "")).strip()
+            if not name:
+                continue
+            record = stats.setdefault(name.casefold(), {"name": name[:64], "kills": 0, "deaths": 0})
+            record["discord_id"] = links.get(name.casefold(), record.get("discord_id"))
+            record["kills" if side == "killer" else "deaths"] += 1
     _mutate(guild_id, apply)
 
 
@@ -113,6 +122,7 @@ def record_playtime(guild_id, event):
         players = g.setdefault("playtime", {})
         record = players.setdefault(guid, {"name": str(event.get("player", "Player"))[:64], "seconds": 0, "joined_at": None})
         record["name"] = str(event.get("player", record.get("name", "Player")))[:64]
+        record["discord_id"] = g.setdefault("player_links", {}).get(record["name"].casefold(), record.get("discord_id"))
         if event.get("type") == "join":
             if record.get("joined_at") is None:
                 record["joined_at"] = now
@@ -342,6 +352,56 @@ def register_dayz_commands(bot):
             return None
         error = _mutate(interaction.guild_id, apply)
         await reply(interaction, error or f"Promoted {member.mention} to co-leader.")
+
+    @faction.command(name="link-player", description="Link a DayZ gamertag to a Discord faction member for stats")
+    async def faction_link_player(interaction: discord.Interaction, member: discord.Member, gamertag: str):
+        def apply(g):
+            _, f = _faction_for(g, interaction.user.id)
+            if not f or not leader_or_permission(g, interaction.user.id, f, "manage_members"):
+                return "Only the faction leader or an authorized manager can link player identities."
+            if str(member.id) not in f.get("members", []) and str(member.id) not in {str(f.get("leader_id")), str(f.get("co_leader_id"))}:
+                return "That Discord member is not in your faction."
+            g.setdefault("player_links", {})[gamertag.strip().casefold()] = str(member.id)
+            return None
+        error = _mutate(interaction.guild_id, apply)
+        await reply(interaction, error or f"Linked **{gamertag}** to {member.mention}. New kill and playtime records will count toward faction stats.")
+
+    @faction.command(name="zone-ignore-add", description="Add a member to a zone ignore list")
+    async def faction_zone_ignore_add(interaction: discord.Interaction, zone_name: str, member: discord.Member):
+        def apply(g):
+            _, f = _faction_for(g, interaction.user.id)
+            if not f or not leader_or_permission(g, interaction.user.id, f, "zone_ignore_add"):
+                return "You do not have permission to add zone exemptions."
+            z = _zone(g, zone_name)
+            if not z: return "Zone not found."
+            if str(member.id) not in z.setdefault("ignore", []): z["ignore"].append(str(member.id))
+            return None
+        error = _mutate(interaction.guild_id, apply)
+        await reply(interaction, error or f"Added {member.mention} to **{zone_name}**'s ignore list.")
+
+    @faction.command(name="zone-ignore-remove", description="Remove a member from a zone ignore list")
+    async def faction_zone_ignore_remove(interaction: discord.Interaction, zone_name: str, member: discord.Member):
+        def apply(g):
+            _, f = _faction_for(g, interaction.user.id)
+            if not f or not leader_or_permission(g, interaction.user.id, f, "zone_ignore_remove"):
+                return "You do not have permission to remove zone exemptions."
+            z = _zone(g, zone_name)
+            if not z: return "Zone not found."
+            z["ignore"] = [v for v in z.get("ignore", []) if v != str(member.id)]
+            return None
+        error = _mutate(interaction.guild_id, apply)
+        await reply(interaction, error or f"Removed {member.mention} from **{zone_name}**'s ignore list.")
+
+    @faction.command(name="zone-ignore-list", description="View a zone ignore list")
+    async def faction_zone_ignore_list(interaction: discord.Interaction, zone_name: str):
+        g = guild_data(interaction.guild_id)
+        _, f = _faction_for(g, interaction.user.id)
+        if not f or not leader_or_permission(g, interaction.user.id, f, "zone_ignore_view"):
+            return await reply(interaction, "You do not have permission to view zone exemptions.")
+        z = _zone(g, zone_name)
+        if not z: return await reply(interaction, "Zone not found.")
+        members = ", ".join(f"<@{uid}>" for uid in z.get("ignore", [])) or "No ignored members."
+        await reply(interaction, f"**{zone_name} ignore list**\n{members}")
 
     @faction.command(name="permission", description="Leader: grant or revoke a faction permission")
     @app_commands.choices(permission=[app_commands.Choice(name=v.replace("_", " ").title(), value=v) for v in (*PERMISSIONS, "manage_members")])
