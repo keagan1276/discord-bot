@@ -25,6 +25,7 @@ import io
 import posixpath
 
 from dayz_parser import parse_admin_log
+from dayz_sources import fetch_dayz_logs
 
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
@@ -652,77 +653,8 @@ def _dz_test_nitrado(config):
 
 
 def _dz_fetch_logs(config):
-    """Fetch every .ADM file so live updates are not tied to one stale file."""
-    host = str(config.get("ftp_host", "")).strip()
-    username = str(config.get("ftp_username", "")).strip()
-    password = str(config.get("ftp_password", ""))
-    configured_path = str(config.get("admin_log_path", "")).strip()
-    if not all((host, username, password, configured_path)):
-        raise RuntimeError(
-            "Nitrado FTPS host, username, password and admin log path are required."
-        )
-
-    clean_path = configured_path.rstrip("/")
-    directory = (
-        posixpath.dirname(clean_path) or "."
-        if clean_path.lower().endswith(".adm")
-        else clean_path
-    )
-    ftp = ftplib.FTP_TLS(timeout=25)
-    try:
-        ftp.connect(host, int(config.get("ftp_port", 21) or 21))
-        ftp.login(username, password)
-        ftp.prot_p()
-        try:
-            entries = ftp.nlst(directory)
-        except ftplib.all_errors as exc:
-            raise RuntimeError(
-                f"Could not list the Nitrado admin log folder over FTPS: {exc}"
-            ) from exc
-
-        candidates = sorted({
-            posixpath.join(directory, posixpath.basename(str(entry).rstrip("/")))
-            for entry in entries
-            if posixpath.basename(str(entry).rstrip("/")).lower().endswith(".adm")
-        }, key=lambda path: posixpath.basename(path).casefold())
-        if not candidates:
-            raise RuntimeError(
-                f"No .ADM files were found in the configured Nitrado folder: {directory}"
-            )
-
-        logs = []
-        for path in candidates:
-            buffer = io.BytesIO()
-            try:
-                modified = ftp.sendcmd(f"MDTM {path}").split()[-1]
-            except ftplib.all_errors:
-                modified = "unavailable"
-            try:
-                size = ftp.size(path)
-            except ftplib.all_errors:
-                size = None
-            ftp.retrbinary(f"RETR {path}", buffer.write)
-            raw = buffer.getvalue().decode("utf-8", errors="replace")
-            logs.append((posixpath.basename(path), raw))
-            print(
-                "DayZ admin log source: "
-                f"{posixpath.basename(path)}; "
-                f"remote_size={size if size is not None else 'unavailable'}; "
-                f"downloaded_bytes={len(buffer.getvalue())}; "
-                f"modified_utc={modified}"
-            )
-        return logs
-    except ftplib.all_errors as exc:
-        raise RuntimeError(f"Could not fetch DayZ admin logs over FTPS: {exc}") from exc
-    finally:
-        try:
-            ftp.quit()
-        except Exception:
-            try:
-                ftp.close()
-            except Exception:
-                pass
-
+    """Read logs from the Nitrado API first, then fall back to FTPS."""
+    return fetch_dayz_logs(config)
 
 def _dz_read(path, default):
     data = _read_config(path, default)
