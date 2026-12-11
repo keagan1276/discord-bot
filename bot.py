@@ -697,6 +697,99 @@ def _dz_queue():
 def _dz_config(guild_id): return _dz_servers().get(str(guild_id),{}) or {}
 
 
+def _dz_restart_server(config):
+    """Request a real gameserver restart through Nitrado's documented API."""
+    token = str(config.get("nitrado_api_token", "")).strip()
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not token:
+        raise RuntimeError("The Nitrado API token is not configured in the DayZ dashboard settings.")
+    if not service_id.isdigit():
+        raise RuntimeError("The Nitrado service ID is missing or invalid in the DayZ dashboard settings.")
+    base = str(config.get("nitrado_api_base", "https://api.nitrado.net")).rstrip("/")
+    body = urllib.parse.urlencode({
+        "message": "Server restart requested from Discord by an administrator.",
+        "restart_message": "The server is restarting. Please reconnect in a few minutes.",
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        f"{base}/services/{service_id}/gameservers/restart",
+        data=body,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "PiratesBot-DayZ/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:300]
+        raise RuntimeError(f"Nitrado rejected the restart request (HTTP {exc.code}): {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Could not reach Nitrado to request the restart: {exc}") from exc
+    if not isinstance(payload, dict) or str(payload.get("status", "")).casefold() not in {"success", "ok"}:
+        message = payload.get("message", "Nitrado returned an unexpected response.") if isinstance(payload, dict) else "Nitrado returned an unexpected response."
+        raise RuntimeError(str(message)[:300])
+    return str(payload.get("message") or "Nitrado accepted the restart request.")
+
+
+class _DayZRestartConfirmView(discord.ui.View):
+    def __init__(self, requester_id, guild_id):
+        super().__init__(timeout=30)
+        self.requester_id = int(requester_id)
+        self.guild_id = int(guild_id)
+        self.running = False
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.requester_id or not interaction.user.guild_permissions.administrator:
+            await interaction.response.send_message("Only the administrator who opened this confirmation can use it.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Confirm restart", style=discord.ButtonStyle.danger)
+    async def confirm_restart(self, interaction, button):
+        if self.running:
+            return await interaction.response.send_message("A restart request is already being processed.", ephemeral=True)
+        self.running = True
+        button.disabled = True
+        self.cancel_restart.disabled = True
+        await interaction.response.edit_message(content="Sending the restart request to Nitrado…", view=self)
+        try:
+            result = await asyncio.to_thread(_dz_restart_server, _dz_config(self.guild_id))
+        except Exception as exc:
+            await interaction.edit_original_response(content=f"❌ Restart request failed: {str(exc)[:500]}", view=None)
+            return
+        await interaction.edit_original_response(content=f"✅ {result} Nitrado has accepted the request; the server may take a few minutes to come back online.", view=None)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel_restart(self, interaction, button):
+        await interaction.response.edit_message(content="Restart cancelled. No request was sent to Nitrado.", view=None)
+
+
+server_group = app_commands.Group(name="server", description="Nitrado DayZ server controls")
+
+
+@server_group.command(name="restart", description="Restart the DayZ server through Nitrado")
+@app_commands.checks.has_permissions(administrator=True)
+async def server_restart(interaction: discord.Interaction):
+    if interaction.guild is None:
+        return await interaction.response.send_message("This command can only be used in the server Discord.", ephemeral=True)
+    config = _dz_config(interaction.guild_id)
+    if not str(config.get("nitrado_api_token", "")).strip() or not str(config.get("nitrado_service_id", "")).strip().isdigit():
+        return await interaction.response.send_message("Nitrado is not fully configured for this Discord server. Check the existing DayZ dashboard settings.", ephemeral=True)
+    view = _DayZRestartConfirmView(interaction.user.id, interaction.guild_id)
+    await interaction.response.send_message(
+        "⚠️ **Restart the DayZ server now?** This will disconnect everyone currently playing. Confirm only if you are ready.",
+        view=view,
+        ephemeral=True,
+    )
+
+
+tree.add_command(server_group)
+
+
 # Admin-log parsing lives in dayz_parser.py so it can be tested independently.
 
 # Approximate settlement centres for the Livonia map, in DayZ world metres.
