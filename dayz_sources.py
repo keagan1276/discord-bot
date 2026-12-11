@@ -86,45 +86,78 @@ def _api_download_file(config, remote_path):
         raise RuntimeError(f"Nitrado API file download failed: {exc}") from exc
 
 
+def _modified_sort_value(entry):
+    """Parse Nitrado's modified_at/mtime metadata into a UTC timestamp."""
+    import datetime
+    if not isinstance(entry, dict):
+        return None
+    for key in ("modified_at", "modified", "last_modified", "mtime", "timestamp"):
+        value = entry.get(key)
+        if value in (None, ""):
+            continue
+        try:
+            if isinstance(value, (int, float)):
+                return float(value)
+            value = str(value).strip()
+            try:
+                return float(value)
+            except ValueError:
+                parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+                return parsed.timestamp()
+        except (TypeError, ValueError, OverflowError):
+            continue
+    return None
+
+
+def _filename_timestamp(filename):
+    """Fallback to the timestamp embedded in a DayZ session filename."""
+    import datetime
+    import re
+    match = re.search(r"(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})", filename)
+    if not match:
+        return None
+    try:
+        return datetime.datetime.strptime(match.group(1), "%Y-%m-%d_%H-%M-%S").replace(
+            tzinfo=datetime.timezone.utc
+        ).timestamp()
+    except ValueError:
+        return None
+
+
+def _latest_adm_path(entries, directory):
+    candidates = []
+    for entry in entries:
+        path = _entry_remote_path(entry, directory)
+        if not path or not posixpath.basename(path).casefold().endswith(".adm"):
+            continue
+        modified = _modified_sort_value(entry)
+        fallback = _filename_timestamp(posixpath.basename(path))
+        candidates.append((modified if modified is not None else (fallback if fallback is not None else float("-inf")), path))
+    if not candidates:
+        return None
+    return max(candidates, key=lambda item: (item[0], posixpath.basename(item[1]).casefold()))[1]
+
+
 def fetch_logs_api(config):
-    """List and download all .ADM files through Nitrado's file-server API."""
+    """Download the newest .ADM file on every poll, even when its name is unchanged."""
     configured = str(config.get("admin_log_path", "")).strip().rstrip("/")
     if not configured:
         raise RuntimeError("Admin log path is not configured.")
-    if configured.lower().endswith(".adm"):
-        directory = posixpath.dirname(configured) or "/"
-        wanted = posixpath.basename(configured).casefold()
-    else:
-        directory = configured
-        wanted = None
-
+    directory = posixpath.dirname(configured) or "/" if configured.lower().endswith(".adm") else configured
     query = urllib.parse.urlencode({"dir": directory})
     listing = _api_json(config, f"file_server/list?{query}")
     entries = listing.get("entries")
     if not isinstance(entries, list):
         raise RuntimeError("Nitrado API file listing did not contain an entries list.")
-
-    paths = []
-    for entry in entries:
-        remote_path = _entry_remote_path(entry, directory)
-        filename = posixpath.basename(remote_path).casefold()
-        if filename.endswith(".adm") and (wanted is None or filename == wanted):
-            paths.append(remote_path)
-    paths = sorted(set(paths), key=str.casefold)
-    if not paths:
+    latest_path = _latest_adm_path(entries, directory)
+    if latest_path is None:
         raise RuntimeError(f"Nitrado API found no .ADM files in {directory}.")
-
-    logs = []
-    for remote_path in paths:
-        raw = _api_download_file(config, remote_path)
-        logs.append((posixpath.basename(remote_path), raw))
-        print(
-            "DayZ admin log source: Nitrado API; "
-            f"file={posixpath.basename(remote_path)}; "
-            f"downloaded_bytes={len(raw.encode('utf-8'))}"
-        )
-    return logs
-
+    raw = _api_download_file(config, latest_path)
+    filename = posixpath.basename(latest_path)
+    print(f"DayZ admin log source: Nitrado API; file={filename}; downloaded_bytes={len(raw.encode('utf-8'))}")
+    return [(filename, raw)]
 
 def fetch_logs_ftps(config):
     """Download .ADM files over FTPS as a secondary source."""
@@ -148,35 +181,43 @@ def fetch_logs_ftps(config):
         ftp.login(username, password)
         ftp.prot_p()
         entries = ftp.nlst(directory)
-        candidates = sorted({
+        candidates = {
             posixpath.join(directory, posixpath.basename(str(entry).rstrip("/")))
             for entry in entries
             if posixpath.basename(str(entry).rstrip("/")).lower().endswith(".adm")
             and (wanted is None or posixpath.basename(str(entry).rstrip("/")).casefold() == wanted)
-        }, key=lambda path: posixpath.basename(path).casefold())
+        }
         if not candidates:
             raise RuntimeError(f"FTPS found no .ADM files in {directory}.")
-        logs = []
+        timestamped = []
         for path in candidates:
-            buffer = io.BytesIO()
             try:
                 modified = ftp.sendcmd(f"MDTM {path}").split()[-1]
             except ftplib.all_errors:
                 modified = "unavailable"
             try:
-                size = ftp.size(path)
-            except ftplib.all_errors:
-                size = None
-            ftp.retrbinary(f"RETR {path}", buffer.write)
-            raw = buffer.getvalue().decode("utf-8", errors="replace")
-            logs.append((posixpath.basename(path), raw))
-            print(
-                "DayZ admin log source: FTPS backup; "
-                f"file={posixpath.basename(path)}; "
-                f"remote_size={size if size is not None else 'unavailable'}; "
-                f"downloaded_bytes={len(buffer.getvalue())}; modified_utc={modified}"
-            )
-        return logs
+                import datetime
+                stamp = datetime.datetime.strptime(modified, "%Y%m%d%H%M%S").replace(
+                    tzinfo=datetime.timezone.utc
+                ).timestamp()
+            except (ValueError, TypeError, UnboundLocalError):
+                stamp = _filename_timestamp(posixpath.basename(path))
+            timestamped.append((stamp if stamp is not None else float("-inf"), path, modified))
+        _, path, modified = max(timestamped, key=lambda item: (item[0], posixpath.basename(item[1]).casefold()))
+        buffer = io.BytesIO()
+        try:
+            size = ftp.size(path)
+        except ftplib.all_errors:
+            size = None
+        ftp.retrbinary(f"RETR {path}", buffer.write)
+        raw = buffer.getvalue().decode("utf-8", errors="replace")
+        filename = posixpath.basename(path)
+        print(
+            "DayZ admin log source: FTPS backup; "
+            f"file={filename}; remote_size={size if size is not None else 'unavailable'}; "
+            f"downloaded_bytes={len(buffer.getvalue())}; modified_utc={modified}"
+        )
+        return [(filename, raw)]
     except ftplib.all_errors as exc:
         raise RuntimeError(f"FTPS backup failed: {exc}") from exc
     finally:
