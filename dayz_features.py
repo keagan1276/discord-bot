@@ -404,7 +404,7 @@ def register_dayz_commands(bot):
         faction_record = current.get("factions", {}).get(faction_name.casefold(), {})
         leader = interaction.guild.get_member(int(faction_record.get("leader_id", 0)))
         channel = interaction.guild.get_channel(int(current.get("radar_channel_id", 0))) if current.get("radar_channel_id") else None
-        if leader and isinstance(channel, discord.TextChannel):
+        if leader and isinstance(channel, discord.TextChannel) and "view" in radar_record.get("radar_permissions", []):
             try:
                 await channel.set_permissions(leader, view_channel=True, read_message_history=True, send_messages=False)
             except discord.Forbidden:
@@ -441,6 +441,18 @@ def register_dayz_commands(bot):
             return True
         if not _mutate(interaction.guild_id, apply):
             return await reply(interaction, "Radar not found.")
+        current = guild_data(interaction.guild_id)
+        radar_record = _zone(current, name)
+        leader = interaction.guild.get_member(int(radar_record.get("leader_id", 0))) if radar_record and radar_record.get("leader_id") else None
+        channel = interaction.guild.get_channel(int(current.get("radar_channel_id", 0))) if current.get("radar_channel_id") else None
+        if permission.value == "view" and leader and isinstance(channel, discord.TextChannel):
+            try:
+                if enabled:
+                    await channel.set_permissions(leader, view_channel=True, read_message_history=True, send_messages=False)
+                else:
+                    await channel.set_permissions(leader, overwrite=None)
+            except discord.Forbidden:
+                return await reply(interaction, "Permission saved, but I couldn't update the leader's radar channel access. Check Manage Channels.")
         await reply(interaction, f"Radar **{name}** leader permission **{permission.value}** {'enabled' if enabled else 'removed'}.")
 
     def _radar_allowed(guild_data_value, user_id, radar_zone, permission):
@@ -471,7 +483,7 @@ def register_dayz_commands(bot):
         channel = interaction.guild.get_channel(int(current.get("radar_channel_id", 0))) if current.get("radar_channel_id") else None
         if role and isinstance(channel, discord.TextChannel):
             try:
-                if enabled:
+                if enabled and "view" in radar_record.get("radar_permissions", []):
                     await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
                 else:
                     await channel.set_permissions(role, overwrite=None)
