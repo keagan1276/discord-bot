@@ -3515,7 +3515,7 @@ def rules():
 
 
 # =================== DAYZ DASHBOARD ===================
-DAYZ_DEFAULTS={"enabled":False,"guild_id":"","server_name":"My DayZ Server","platform":"xbox","map_name":"Livonia","map_size":12800,"nitrado_api_base":"https://api.nitrado.net","nitrado_service_id":"","nitrado_api_token":"","ftp_host":"","ftp_port":21,"ftp_username":"","ftp_password":"","admin_log_path":"","poll_interval":60,"killfeed_channel":"","deathfeed_channel":"","player_activity_channel":"","bounty_channel":"","killfeed_title":"☠️ DayZ Killfeed","deathfeed_title":"💀 DayZ Deathfeed","embed_color":"991111","show_weapon":True,"show_distance":True,"show_location":True,"pay_per_kill_enabled":False,"pay_per_kill":25,"minimum_bounty":100,"maximum_bounty":10000,"radar_enabled":False,"radar_channel":"","radar_ping_role":"","radar_center_x":7500,"radar_center_z":7500,"radar_radius":1000,"radar_interval_seconds":600,"factions":[]}
+DAYZ_DEFAULTS={"enabled":False,"guild_id":"","server_name":"My DayZ Server","platform":"xbox","map_name":"Livonia","map_size":12800,"nitrado_api_base":"https://api.nitrado.net","nitrado_service_id":"","nitrado_api_token":"","ftp_host":"","ftp_port":21,"ftp_username":"","ftp_password":"","admin_log_path":"","poll_interval":60,"killfeed_channel":"","deathfeed_channel":"","player_activity_channel":"","bounty_channel":"","killfeed_title":"☠️ DayZ Killfeed","deathfeed_title":"💀 DayZ Deathfeed","embed_color":"991111","show_weapon":True,"show_distance":True,"show_location":True,"pay_per_kill_enabled":False,"pay_per_kill":25,"minimum_bounty":100,"maximum_bounty":10000,"factions":[]}
 
 def load_dayz_settings():
     gid=str(session.get("selected_guild_id",""))
@@ -3564,21 +3564,10 @@ def dayz_connection():
 def dayz_feeds():
     gid,s=require_dayz_guild();channels=bot_api_get(f"/api/guild/{gid}/channels") or []; channels=[c for c in channels if c.get("type") in {"text","news","forum"}]
     if request.method=="POST":
-        for k in ("killfeed_channel","deathfeed_channel","hitfeed_channel","pve_channel","player_activity_channel","radar_channel","bounty_channel"):s[k]=request.form.get(k,"").strip()
+        for k in ("killfeed_channel","deathfeed_channel","hitfeed_channel","player_activity_channel","bounty_channel"):s[k]=request.form.get(k,"").strip()
         for k in ("show_weapon","show_distance","show_location"):s[k]=k in request.form
         s["killfeed_title"]=request.form.get("killfeed_title","☠️ DayZ Killfeed").strip();s["deathfeed_title"]=request.form.get("deathfeed_title","💀 DayZ Deathfeed").strip();s["embed_color"]=request.form.get("embed_color","991111").replace("#","").strip();save_dayz_settings(s);return redirect(url_for("dayz_feeds"))
     return render_template("dayz/feeds.html",dayz=s,channels=channels,dayz_tab="feeds")
-
-@app.route("/integrations/dayz/radar",methods=["GET","POST"])
-def dayz_radar():
-    gid,s=require_dayz_guild();channels=bot_api_get(f"/api/guild/{gid}/channels") or [];roles=bot_api_get(f"/api/guild/{gid}/roles") or [];channels=[c for c in channels if c.get("type") in {"text","news","forum"}]
-    if request.method=="POST":
-        s["radar_enabled"]="radar_enabled" in request.form;s["radar_channel"]=request.form.get("radar_channel","").strip();s["radar_ping_role"]=request.form.get("radar_ping_role","").strip()
-        for k,d,lo,hi in (("radar_center_x",7500,0,100000),("radar_center_z",7500,0,100000),("radar_radius",1000,1,50000),("radar_interval_seconds",600,60,3600)):
-            try:s[k]=max(lo,min(int(request.form.get(k,d) or d),hi))
-            except ValueError:s[k]=d
-        save_dayz_settings(s);return redirect(url_for("dayz_radar"))
-    return render_template("dayz/radar.html",dayz=s,channels=channels,roles=roles,dayz_tab="radar")
 
 @app.route("/integrations/dayz/economy",methods=["GET","POST"])
 def dayz_economy():
