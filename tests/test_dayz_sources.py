@@ -81,6 +81,48 @@ class NitradoSourceTests(unittest.TestCase):
             dayz_sources._latest_adm_path(entries, "dayzxb/config").endswith("20-00-00.ADM")
         )
 
+    def test_ftps_reader_downloads_all_adm_files_not_only_newest_filename(self):
+        class FakeFTP:
+            def __init__(self, timeout=25):
+                self.downloaded = []
+            def connect(self, host, port): pass
+            def login(self, username, password): pass
+            def prot_p(self): pass
+            def nlst(self, directory):
+                return [
+                    "DayZServer_X1_x64_2026-12-10_22-20-58.ADM",
+                    "DayZServer_X1_x64_2026-12-11_00-20-26.ADM",
+                ]
+            def sendcmd(self, command):
+                if "22-20-58" in command:
+                    return "213 20261211050725"
+                return "213 20261211052026"
+            def size(self, path): return 100
+            def retrbinary(self, command, callback):
+                self.downloaded.append(command)
+                callback(("contents of " + command.split()[-1]).encode())
+            def quit(self): pass
+            def close(self): pass
+
+        config = {
+            "ftp_host": "ftp.example",
+            "ftp_username": "user",
+            "ftp_password": "pass",
+            "ftp_port": 21,
+            "admin_log_path": "dayzxb/config",
+        }
+        with patch.object(dayz_sources.ftplib, "FTP_TLS", FakeFTP):
+            logs = dayz_sources.fetch_logs_ftps(config)
+        self.assertEqual(len(logs), 2)
+        self.assertEqual(
+            {name for name, _ in logs},
+            {
+                "DayZServer_X1_x64_2026-12-10_22-20-58.ADM",
+                "DayZServer_X1_x64_2026-12-11_00-20-26.ADM",
+            },
+        )
+        self.assertTrue(all(raw.startswith("contents of ") for _, raw in logs))
+
     def test_api_failure_falls_back_to_ftps(self):
         expected = [("server.ADM", "new line")]
         with patch.object(dayz_sources, "fetch_logs_api", side_effect=RuntimeError("API down")), \
