@@ -64,6 +64,36 @@ class NitradoSourceTests(unittest.TestCase):
         self.assertEqual(api_json.call_count, 3)
         self.assertIn("search=%2A.ADM", api_json.call_args_list[1].args[1])
 
+    def test_api_reader_tries_web_interface_noftp_directory(self):
+        config = {
+            "nitrado_api_token": "test-token",
+            "nitrado_service_id": "20220220",
+            "admin_log_path": "dayzxb/config",
+        }
+        with patch.object(dayz_sources, "_api_json", side_effect=[
+            {"entries": []},
+            {"entries": []},
+            {"entries": []},
+            {"entries": [
+                {"name": "DayZServer_X1_x64_2026-12-11_00-20-26.ADM"}
+            ]},
+            {"token": {"url": "https://download.example/file", "token": "temporary"}},
+        ]) as api_json, patch.object(dayz_sources.urllib.request, "urlopen") as open_url:
+            class Response:
+                def __enter__(self): return self
+                def __exit__(self, *args): return False
+                def read(self): return b"fresh web-interface log"
+            open_url.return_value = Response()
+            logs = dayz_sources.fetch_logs_api(config)
+        self.assertEqual(
+            logs,
+            [("DayZServer_X1_x64_2026-12-11_00-20-26.ADM", "fresh web-interface log")],
+        )
+        self.assertIn(
+            "dir=%2Fgames%2Fni9706689_1%2Fnoftp%2Fdayzxb%2Fconfig",
+            api_json.call_args_list[3].args[1],
+        )
+
     def test_latest_adm_prefers_modified_at_metadata(self):
         entries = [
             {"name": "DayZServer_X1_x64_2026-12-10_20-00-00.ADM", "modified_at": "2026-12-10T20:10:00Z"},
