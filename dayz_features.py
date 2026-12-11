@@ -551,7 +551,11 @@ def register_dayz_commands(bot):
     @faction.command(name="list", description="List all factions")
     async def faction_list(interaction: discord.Interaction):
         factions = guild_data(interaction.guild_id).get("factions", {}).values()
-        lines = [f"{f['flag']} **{f['name']}** {f'<@&{f[\"role_id\"]}>' if f.get('role_id') else ''} · Leader <@{f['leader_id']}> · {len(f.get('members', [])) + 1 + bool(f.get('co_leader_id'))} members · {len(f.get('wins', []))} event wins" for f in factions]
+        lines = []
+        for f in factions:
+            role_text = f"<@&{f['role_id']}>" if f.get("role_id") else ""
+            member_count = len(f.get("members", [])) + 1 + bool(f.get("co_leader_id"))
+            lines.append(f"{f['flag']} **{f['name']}** {role_text} · Leader <@{f['leader_id']}> · {member_count} members · {len(f.get('wins', []))} event wins")
         await reply(interaction, "\n".join(lines) if lines else "No factions have been created.")
 
     @faction.command(name="stats", description="Show faction kills, bank and combined playtime")
