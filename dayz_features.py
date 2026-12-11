@@ -405,6 +405,10 @@ def register_dayz_commands(bot):
         await reply(interaction, "Allowed radar roles: " + (", ".join(f"<@&{v}>" for v in roles) if roles else "None yet (only admins and the bot can view the private channel)."))
 
     # Factions.
+    @faction.command(name="flags", description="Show available faction flags")
+    async def faction_flags(interaction: discord.Interaction):
+        await reply(interaction, "\n".join(f"{emoji} — {label}" for emoji, label in FLAGS))
+
     @faction.command(name="create", description="Create a faction")
     @app_commands.choices(flag=[app_commands.Choice(name=f"{emoji} {label}", value=emoji) for emoji, label in FLAGS])
     async def faction_create(interaction: discord.Interaction, name: str, flag: app_commands.Choice[str], role: discord.Role = None, motto: str = ""):
