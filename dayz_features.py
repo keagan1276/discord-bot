@@ -231,6 +231,44 @@ def register_dayz_commands(bot):
         suffix = " This is saved as a policy switch; automatic enforcement requires a verified placement event in the Nitrado log." if enabled else ""
         await reply(interaction, f"Automatic bans for **{name}** are {'ON' if enabled else 'OFF'}.{suffix}")
 
+    zone_ignore = app_commands.Group(name="ignore", description="Manage a zone's independent ignore list")
+
+    @zone_ignore.command(name="add", description="Add a member to this zone's ignore list")
+    async def zone_ignore_add_nested(interaction: discord.Interaction, name: str, member: discord.Member):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can manage zone exemptions.")
+        def apply(g):
+            z = _zone(g, name)
+            if not z: return False
+            if str(member.id) not in z.setdefault("ignore", []): z["ignore"].append(str(member.id))
+            return True
+        if not _mutate(interaction.guild_id, apply):
+            return await reply(interaction, "Zone not found.")
+        await reply(interaction, f"Added {member.mention} to **{name}**'s ignore list.")
+
+    @zone_ignore.command(name="remove", description="Remove a member from this zone's ignore list")
+    async def zone_ignore_remove_nested(interaction: discord.Interaction, name: str, member: discord.Member):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can manage zone exemptions.")
+        def apply(g):
+            z = _zone(g, name)
+            if not z: return False
+            z["ignore"] = [v for v in z.get("ignore", []) if v != str(member.id)]
+            return True
+        if not _mutate(interaction.guild_id, apply):
+            return await reply(interaction, "Zone not found.")
+        await reply(interaction, f"Removed {member.mention} from **{name}**'s ignore list.")
+
+    @zone_ignore.command(name="list", description="View this zone's ignore list")
+    async def zone_ignore_list_nested(interaction: discord.Interaction, name: str):
+        z = _zone(guild_data(interaction.guild_id), name)
+        if not z:
+            return await reply(interaction, "Zone not found.")
+        members = [f"<@{uid}>" for uid in z.get("ignore", [])]
+        await reply(interaction, f"**{z['name']} ignore list**\n" + ("\n".join(members) if members else "No ignored members."))
+
+    zone.add_command(zone_ignore)
+
     @zone.command(name="ignore-add", description="Exempt a member from one zone")
     async def zone_ignore_add(interaction: discord.Interaction, name: str, member: discord.Member):
         if not _admin(interaction):
@@ -361,7 +399,14 @@ def register_dayz_commands(bot):
                 return "Only the faction leader or an authorized manager can link player identities."
             if str(member.id) not in f.get("members", []) and str(member.id) not in {str(f.get("leader_id")), str(f.get("co_leader_id"))}:
                 return "That Discord member is not in your faction."
-            g.setdefault("player_links", {})[gamertag.strip().casefold()] = str(member.id)
+            normalized = gamertag.strip().casefold()
+            g.setdefault("player_links", {})[normalized] = str(member.id)
+            for player in g.get("player_stats", {}).values():
+                if str(player.get("name", "")).casefold() == normalized:
+                    player["discord_id"] = str(member.id)
+            for player in g.get("playtime", {}).values():
+                if str(player.get("name", "")).casefold() == normalized:
+                    player["discord_id"] = str(member.id)
             return None
         error = _mutate(interaction.guild_id, apply)
         await reply(interaction, error or f"Linked **{gamertag}** to {member.mention}. New kill and playtime records will count toward faction stats.")
@@ -429,7 +474,7 @@ def register_dayz_commands(bot):
         leader = f"<@{f['leader_id']}>"
         co = f"<@{f['co_leader_id']}>" if f.get("co_leader_id") else "None"
         members = ", ".join(f"<@{v}>" for v in f.get("members", [])) or "None"
-        await reply(interaction, f"{f['flag']} **{f['name']}**\nLeader: {leader}\nCo-leader: {co}\nMembers ({len(f.get('members', []))}): {members}\nMotto: {f.get('motto') or '—'}\nBank: {int(f.get('balance', 0))}\nEvent wins: {len(f.get('wins', []))}")
+        await reply(interaction, f"{f['flag']} **{f['name']}**\nLeader: {leader}\nCo-leader: {co}\nMembers ({len(f.get('members', [])) + 1 + bool(f.get('co_leader_id'))}): {members}\nMotto: {f.get('motto') or '—'}\nBank: {int(f.get('balance', 0))}\nEvent wins: {len(f.get('wins', []))}")
 
     @faction.command(name="list", description="List all factions")
     async def faction_list(interaction: discord.Interaction):
