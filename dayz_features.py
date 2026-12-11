@@ -182,6 +182,17 @@ def record_playtime(guild_id, event):
     _mutate(guild_id, apply)
 
 
+
+def wipe_pvp_data(guild_id):
+    """Clear PvP counters and heatmap points while preserving PvE/playtime data."""
+    def apply(g):
+        for record in g.get("player_stats", {}).values():
+            record["kills"] = 0
+            record["deaths"] = 0
+        g["heatmap"] = []
+    _mutate(guild_id, apply)
+
+
 def heatmap_data(guild_id, limit=2000):
     g = guild_data(guild_id)
     return list(g.get("heatmap", []))[-max(1, min(int(limit), 5000)):]
