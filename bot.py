@@ -26,7 +26,7 @@ import posixpath
 
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
-from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data
+from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions
 
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
@@ -944,6 +944,8 @@ async def dayz_log_loop():
                 ).setdefault("positions", {}).update(positions)
                 if positions:
                     stat_changed = True
+                    if filename == latest_filename:
+                        await dayz_process_zone_positions(bot, gid, positions, config.get("map_name", "Livonia"))
 
                 # Rebuild the roster once from the latest session file when
                 # the bot first starts, without replaying historical feeds.
