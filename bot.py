@@ -768,6 +768,29 @@ _DZ_LIVONIA_PLACES = (
 )
 
 
+def _dz_map_url(map_name, position, zoom=5):
+    """Build a documented iZurvive location link for supported official maps."""
+    if not isinstance(position, dict) or "x" not in position or "z" not in position:
+        return None
+    name = str(map_name or "Livonia").casefold()
+    if "livonia" in name or "enoch" in name:
+        terrain = "livonia"
+    elif "chernarus" in name:
+        terrain = ""  # iZurvive's default terrain is Chernarus+
+    elif "sakhal" in name:
+        terrain = "sakhal"
+    else:
+        return None
+    try:
+        x, z = float(position["x"]), float(position["z"])
+    except (TypeError, ValueError):
+        return None
+    if not (0 <= x <= 20000 and 0 <= z <= 20000):
+        return None
+    base = f"https://www.izurvive.com/{terrain}/" if terrain else "https://www.izurvive.com/"
+    return f"{base}#location={x:.1f};{z:.1f};{int(zoom)}"
+
+
 def _dz_location_name(map_name, position):
     if not isinstance(position, dict) or "x" not in position or "z" not in position:
         return "Location unavailable"
@@ -828,35 +851,87 @@ def _dz_update_stats(root,gid,event):
     else:
         v=rec(event["victim"],event.get("victim_guid","")); v["deaths"]+=1; v["streak"]=0
 
-async def _dz_post(config,event):
-    if event["type"] in {"join", "leave"}:
-        ch=_find_text_channel(config.get("player_activity_channel"))
+async def _dz_post(config, event, stats=None, guild_id=None):
+    event_type = event.get("type", "death")
+    if event_type in {"join", "leave"}:
+        channel_id = config.get("player_activity_channel")
+    elif event_type == "kill":
+        channel_id = config.get("killfeed_channel")
+    elif event_type == "pve":
+        channel_id = config.get("pve_channel") or config.get("deathfeed_channel")
+    elif event_type == "hit":
+        channel_id = config.get("hitfeed_channel") or config.get("killfeed_channel")
     else:
-        ch=_find_text_channel(config.get("killfeed_channel" if event["type"]=="kill" else "deathfeed_channel"))
+        channel_id = config.get("deathfeed_channel")
+    ch = _find_text_channel(channel_id)
     if not ch:
         raise RuntimeError(
-            f"DayZ {event['type']} feed channel is not configured or is unavailable to the bot."
+            f"DayZ {event_type} feed channel is not configured or is unavailable to the bot."
         )
-    colour=parse_colour(config.get("embed_color","991111"))
-    if event["type"] in {"join", "leave"}:
-        joined = event["type"] == "join"
-        player = discord.utils.escape_markdown(str(event.get("player","Unknown player")))
-        location = _dz_location_name(config.get("map_name","Livonia"), event.get("position"))
-        e=discord.Embed(
-            title="🟢 Player Joined" if joined else "🔴 Player Left",
-            description=f"**{player}** {'joined' if joined else 'left'} the server.",
-            colour=discord.Colour.green() if joined else discord.Colour.red(),
-            timestamp=datetime.now(timezone.utc)
-        )
-        e.add_field(name="Last known area",value=location,inline=False)
-    elif event["type"]=="kill":
-        e=discord.Embed(title=str(config.get("killfeed_title","☠️ DayZ Killfeed"))[:256],description=f"**{discord.utils.escape_markdown(event['killer'])}** killed **{discord.utils.escape_markdown(event['victim'])}**",colour=colour,timestamp=datetime.now(timezone.utc))
-        if config.get("show_weapon",True): e.add_field(name="Weapon",value=str(event.get("weapon","Unknown"))[:1024])
-        if config.get("show_distance",True) and event.get("distance"): e.add_field(name="Distance",value=f"{event['distance']:.1f} m")
-        if config.get("show_location",True): p=event.get("victim_pos",{}); e.add_field(name="Location",value=f"X {p.get('x',0):.0f} • Z {p.get('z',0):.0f}",inline=False)
-    else:
-        e=discord.Embed(title=str(config.get("deathfeed_title","💀 DayZ Deathfeed"))[:256],description=f"**{discord.utils.escape_markdown(event['victim'])}** {event.get('reason','died')}",colour=colour,timestamp=datetime.now(timezone.utc)); p=event.get("victim_pos",{}); e.add_field(name="Location",value=f"X {p.get('x',0):.0f} • Z {p.get('z',0):.0f}",inline=False)
-    e.set_footer(text=str(config.get("server_name","DayZ Server"))[:2048]); await ch.send(embed=e)
+
+    colour = parse_colour(config.get("embed_color", "991111"))
+    map_name = config.get("map_name", "Livonia")
+    timestamp = datetime.now(timezone.utc)
+    embed = discord.Embed(
+        colour=colour,
+        timestamp=timestamp,
+    )
+    def add_location(label, position):
+        if not isinstance(position, dict):
+            return
+        url = _dz_map_url(map_name, position)
+        if url:
+            value = f"[X {float(position['x']):.1f} • Z {float(position['z']):.1f}]({url})"
+        else:
+            value = f"X {float(position.get('x', 0)):.1f} • Z {float(position.get('z', 0)):.1f}"
+        embed.add_field(name=label, value=value, inline=False)
+
+    if event_type in {"join", "leave"}:
+        joined = event_type == "join"
+        player = discord.utils.escape_markdown(str(event.get("player", "Unknown player")))
+        embed.title = "🟢 Player Joined" if joined else "🔴 Player Left"
+        embed.description = f"**{player}** {'joined' if joined else 'left'} the server."
+        embed.colour = discord.Colour.green() if joined else discord.Colour.red()
+        add_location("Last known location", event.get("position"))
+    elif event_type == "kill":
+        killer = discord.utils.escape_markdown(str(event.get("killer", "Unknown")))
+        victim = discord.utils.escape_markdown(str(event.get("victim", "Unknown")))
+        embed.title = str(config.get("killfeed_title", "☠️ DayZ Killfeed"))[:256]
+        embed.description = f"**{killer}** eliminated **{victim}**"
+        if config.get("show_weapon", True):
+            embed.add_field(name="Weapon", value=str(event.get("weapon", "Unknown"))[:1024])
+        if config.get("show_distance", True) and event.get("distance"):
+            embed.add_field(name="Distance", value=f"{float(event['distance']):.1f} metres")
+        if config.get("show_location", True):
+            add_location("Location — open iZurvive", event.get("victim_pos"))
+        if stats is not None and guild_id is not None:
+            players = stats.get("servers", {}).get(str(guild_id), {}).get("players", {})
+            killer_stats = players.get(event.get("killer"), {})
+            victim_stats = players.get(event.get("victim"), {})
+            kills = int(killer_stats.get("kills", 0)) + 1
+            deaths = int(killer_stats.get("deaths", 0))
+            streak = int(killer_stats.get("streak", 0)) + 1
+            embed.add_field(
+                name="Killer stats",
+                value=f"Kills: {kills} • Deaths: {deaths} • K/D: {kills / max(deaths, 1):.2f} • Streak: {streak}",
+                inline=False,
+            )
+            embed.add_field(
+                name="Victim stats",
+                value=f"Kills: {int(victim_stats.get('kills', 0))} • Deaths: {int(victim_stats.get('deaths', 0)) + 1} • K/D: {int(victim_stats.get('kills', 0)) / max(int(victim_stats.get('deaths', 0)) + 1, 1):.2f}",
+                inline=False,
+            )
+    elif event_type in {"pve", "death"}:
+        victim = discord.utils.escape_markdown(str(event.get("victim", "Unknown")))
+        embed.title = "🧟 PvE Death" if event_type == "pve" else str(config.get("deathfeed_title", "💀 DayZ Deathfeed"))[:256]
+        embed.description = f"**{victim}** {event.get('reason', 'died')}"
+        add_location("Location — open iZurvive", event.get("victim_pos"))
+    elif event_type == "hit":
+        embed.title = "🎯 Hit Notification"
+        embed.description = str(event.get("description", "A hit was recorded."))[:4000]
+        add_location("Location — open iZurvive", event.get("position"))
+    embed.set_footer(text=str(config.get("server_name", "DayZ Server"))[:2048])
+    await ch.send(embed=embed)
 
 async def _dz_economy(gid,config,event):
     if event.get("type")!="kill": return
@@ -871,25 +946,38 @@ async def _dz_economy(gid,config,event):
 def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
 
 async def _dz_radar(gid, config, stats, state):
-    """Publish a coarse radar count only; never disclose player coordinates."""
+    """Publish last-known player locations with safe iZurvive map links."""
+    if not config.get("radar_enabled", False):
+        return
     now = time.time()
     interval = max(60, int(config.get("radar_interval_seconds", 600) or 600))
     if now - float(state.get("last_radar", 0) or 0) < interval:
         return
-    state["last_radar"] = now
-    if not config.get("radar_enabled", False):
-        return
+    channel = _find_text_channel(config.get("radar_channel"))
+    if not channel:
+        raise RuntimeError("DayZ radar is enabled but its Discord channel is unavailable.")
     positions = stats["servers"].setdefault(
         str(gid), {"players": {}, "positions": {}}
     ).setdefault("positions", {})
-    channel = _find_text_channel(config.get("radar_channel"))
-    if channel:
-        await channel.send(embed=discord.Embed(
-            title="📡 DayZ Radar",
-            description=f"{len(positions)} player(s) detected in the latest admin-log snapshot.",
-            colour=parse_colour(config.get("embed_color", "991111")),
-            timestamp=datetime.now(timezone.utc),
-        ))
+    embed = discord.Embed(
+        title="📡 DayZ Live Radar",
+        description=f"{len(positions)} player position(s) in the latest admin-log snapshot.",
+        colour=parse_colour(config.get("embed_color", "991111")),
+        timestamp=datetime.now(timezone.utc),
+    )
+    map_name = config.get("map_name", "Livonia")
+    for record in list(positions.values())[:20]:
+        name = discord.utils.escape_markdown(str(record.get("name", "Survivor")))
+        url = _dz_map_url(map_name, record)
+        if url:
+            value = f"[Open location on iZurvive](<{url}>)"
+        else:
+            value = "Map link unavailable for this terrain."
+        embed.add_field(name=name[:256], value=value, inline=True)
+    if not positions:
+        embed.add_field(name="No positions yet", value="Waiting for the next player-list snapshot.", inline=False)
+    await channel.send(embed=embed)
+    state["last_radar"] = now
 
 
 @tasks.loop(seconds=30)
@@ -1019,10 +1107,10 @@ async def dayz_log_loop():
                             )
                         )
                         if should_post:
-                            await _dz_post(config, event)
+                            await _dz_post(config, event, stats, gid)
                         _dz_update_online(online_players, event)
                     else:
-                        await _dz_post(config, event)
+                        await _dz_post(config, event, stats, gid)
                         _dz_update_stats(stats, gid, event)
                         await _dz_economy(gid, config, event)
                     delivered_set.add(event["id"])
