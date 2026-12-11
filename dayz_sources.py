@@ -141,39 +141,70 @@ def _latest_adm_path(entries, directory):
 
 
 def fetch_logs_api(config):
-    """Download the newest .ADM file on every poll, even when its name is unchanged."""
+    """Download the newest .ADM file using Nitrado's File Server API.
+
+    The Web Interface download request confirms that DayZ logs live under
+    /games/<instance>/noftp/<configured-path>, rather than the short FTP path.
+    Try that web-interface path as well as the configured relative path.
+    """
     configured = str(config.get("admin_log_path", "")).strip().rstrip("/")
     if not configured:
         raise RuntimeError("Admin log path is not configured.")
-    directory = posixpath.dirname(configured) or "/" if configured.lower().endswith(".adm") else configured
-    query = urllib.parse.urlencode({"dir": directory})
-    listing = _api_json(config, f"file_server/list?{query}")
-    entries = listing.get("entries")
-    if not isinstance(entries, list):
-        raise RuntimeError("Nitrado API file listing did not contain an entries list.")
-    latest_path = _latest_adm_path(entries, directory)
 
-    # Nitrado's directory listing may omit nested files. Its documented
-    # file_server/list endpoint also supports a recursive "search" pattern,
-    # so try that before falling back to FTPS.
-    if latest_path is None:
-        for pattern in ("*.ADM", "*.adm"):
-            search_query = urllib.parse.urlencode({"dir": directory, "search": pattern})
-            search_result = _api_json(config, f"file_server/list?{search_query}")
-            search_entries = search_result.get("entries")
-            if isinstance(search_entries, list):
-                latest_path = _latest_adm_path(search_entries, directory)
+    # Confirmed by the Nitrado Web Interface's successful Download request.
+    # Keep the instance directory in one place so it can be changed if Nitrado
+    # assigns a different instance path in the future.
+    instance_root = str(config.get("nitrado_file_root", "/games/ni9706689_1/noftp")).strip().rstrip("/")
+    configured_is_file = configured.lower().endswith(".adm")
+    relative_directory = posixpath.dirname(configured) if configured_is_file else configured
+    relative_directory = relative_directory or "."
+    directories = list(dict.fromkeys((
+        relative_directory,
+        posixpath.join(instance_root, relative_directory.lstrip("/")),
+    )))
+
+    errors = []
+    latest_path = None
+    selected_directory = None
+    for directory in directories:
+        try:
+            query = urllib.parse.urlencode({"dir": directory})
+            listing = _api_json(config, f"file_server/list?{query}")
+            entries = listing.get("entries")
+            if not isinstance(entries, list):
+                raise RuntimeError("Nitrado API file listing did not contain an entries list.")
+            latest_path = _latest_adm_path(entries, directory)
+
+            # Directory listing may omit files, so try recursive ADM searches.
+            if latest_path is None:
+                for pattern in ("*.ADM", "*.adm"):
+                    search_query = urllib.parse.urlencode({"dir": directory, "search": pattern})
+                    search_result = _api_json(config, f"file_server/list?{search_query}")
+                    search_entries = search_result.get("entries")
+                    if isinstance(search_entries, list):
+                        latest_path = _latest_adm_path(search_entries, directory)
+                    if latest_path is not None:
+                        print(f"DayZ Nitrado API found admin log using recursive search ({pattern}).")
+                        break
             if latest_path is not None:
-                print(f"DayZ Nitrado API found admin log using recursive search ({pattern}).")
+                selected_directory = directory
                 break
+        except Exception as exc:
+            errors.append(f"{directory}: {exc}")
 
     if latest_path is None:
+        detail = "; ".join(errors) if errors else "no .ADM entries returned"
         raise RuntimeError(
-            f"Nitrado API found no .ADM files in {directory} (including recursive search)."
+            "Nitrado API found no .ADM files in the configured or Web Interface directory "
+            f"({detail})."
         )
+
     raw = _api_download_file(config, latest_path)
     filename = posixpath.basename(latest_path)
-    print(f"DayZ admin log source: Nitrado API; file={filename}; downloaded_bytes={len(raw.encode('utf-8'))}")
+    print(
+        f"DayZ admin log source: Nitrado File Server API; directory={selected_directory}; "
+        f"file={filename}; downloaded_bytes={len(raw.encode('utf-8'))}"
+    )
     return [(filename, raw)]
 
 def fetch_logs_ftps(config):
