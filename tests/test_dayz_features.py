@@ -47,6 +47,21 @@ class DayZFeatureStorageTests(unittest.TestCase):
         self.assertTrue(zones["trader"]["ban_enabled"])
         self.assertFalse(zones["faction"]["ban_enabled"])
 
+
+    def test_pvp_wipe_preserves_pve_and_playtime(self):
+        dayz_features._mutate(123, lambda g: g.update({
+            "player_stats": {"survivor": {"kills": 4, "deaths": 2, "pve_deaths": 7}},
+            "heatmap": [{"x": 1, "z": 2}],
+            "playtime": {"guid": {"seconds": 3600}},
+        }))
+        dayz_features.wipe_pvp_data(123)
+        g = dayz_features.guild_data(123)
+        self.assertEqual(g["player_stats"]["survivor"]["kills"], 0)
+        self.assertEqual(g["player_stats"]["survivor"]["deaths"], 0)
+        self.assertEqual(g["player_stats"]["survivor"]["pve_deaths"], 7)
+        self.assertEqual(g["playtime"]["guid"]["seconds"], 3600)
+        self.assertEqual(g["heatmap"], [])
+
     def test_slash_command_groups_register(self):
         bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
         dayz_features.register_dayz_commands(bot)
