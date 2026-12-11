@@ -857,8 +857,6 @@ async def _dz_post(config, event, stats=None, guild_id=None):
         channel_id = config.get("player_activity_channel")
     elif event_type == "kill":
         channel_id = config.get("killfeed_channel")
-    elif event_type == "pve":
-        channel_id = config.get("pve_channel") or config.get("deathfeed_channel")
     elif event_type == "hit":
         channel_id = config.get("hitfeed_channel") or config.get("killfeed_channel")
     else:
@@ -921,9 +919,9 @@ async def _dz_post(config, event, stats=None, guild_id=None):
                 value=f"Kills: {int(victim_stats.get('kills', 0))} • Deaths: {int(victim_stats.get('deaths', 0)) + 1} • K/D: {int(victim_stats.get('kills', 0)) / max(int(victim_stats.get('deaths', 0)) + 1, 1):.2f}",
                 inline=False,
             )
-    elif event_type in {"pve", "death"}:
+    elif event_type == "death":
         victim = discord.utils.escape_markdown(str(event.get("victim", "Unknown")))
-        embed.title = "🧟 PvE Death" if event_type == "pve" else str(config.get("deathfeed_title", "💀 DayZ Deathfeed"))[:256]
+        embed.title = str(config.get("deathfeed_title", "💀 DayZ Deathfeed"))[:256]
         embed.description = f"**{victim}** {event.get('reason', 'died')}"
         add_location("Location — open iZurvive", event.get("victim_pos"))
     elif event_type == "hit":
@@ -945,41 +943,6 @@ async def _dz_economy(gid,config,event):
 
 def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
 
-async def _dz_radar(gid, config, stats, state):
-    """Publish last-known player locations with safe iZurvive map links."""
-    if not config.get("radar_enabled", False):
-        return
-    now = time.time()
-    interval = max(60, int(config.get("radar_interval_seconds", 600) or 600))
-    if now - float(state.get("last_radar", 0) or 0) < interval:
-        return
-    channel = _find_text_channel(config.get("radar_channel"))
-    if not channel:
-        raise RuntimeError("DayZ radar is enabled but its Discord channel is unavailable.")
-    positions = stats["servers"].setdefault(
-        str(gid), {"players": {}, "positions": {}}
-    ).setdefault("positions", {})
-    embed = discord.Embed(
-        title="📡 DayZ Live Radar",
-        description=f"{len(positions)} player position(s) in the latest admin-log snapshot.",
-        colour=parse_colour(config.get("embed_color", "991111")),
-        timestamp=datetime.now(timezone.utc),
-    )
-    map_name = config.get("map_name", "Livonia")
-    for record in list(positions.values())[:20]:
-        name = discord.utils.escape_markdown(str(record.get("name", "Survivor")))
-        url = _dz_map_url(map_name, record)
-        if url:
-            value = f"[Open location on iZurvive](<{url}>)"
-        else:
-            value = "Map link unavailable for this terrain."
-        embed.add_field(name=name[:256], value=value, inline=True)
-    if not positions:
-        embed.add_field(name="No positions yet", value="Waiting for the next player-list snapshot.", inline=False)
-    await channel.send(embed=embed)
-    state["last_radar"] = now
-
-
 @tasks.loop(seconds=30)
 async def dayz_log_loop():
     servers = _dz_servers()
@@ -993,7 +956,7 @@ async def dayz_log_loop():
         if not isinstance(config, dict) or not config.get("enabled"):
             continue
         server_state = state["servers"].setdefault(
-            str(gid), {"seen": [], "seen_by_file": {}, "last_poll": 0, "last_radar": 0}
+            str(gid), {"seen": [], "seen_by_file": {}, "last_poll": 0}
         )
         if now - float(server_state.get("last_poll", 0) or 0) < max(
             30, int(config.get("poll_interval", 60) or 60)
@@ -1186,7 +1149,6 @@ async def dayz_log_loop():
             # Keep compatibility with older state readers while the per-file
             # signatures become the source of truth.
             server_state["seen"] = list(all_event_ids)[-1000:]
-            await _dz_radar(gid, config, stats, server_state)
             server_state.pop("last_error", None)
             print(
                 "DayZ poll successful: fetched "
