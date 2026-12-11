@@ -116,7 +116,7 @@ def parse_admin_log(raw):
             group = death.groupdict()
             events.append({
                 "id": _event_id(line),
-                "type": "death",
+                "type": "pve" if "infected" in group["reason"].casefold() else "death",
                 "victim": group["victim"],
                 "victim_guid": group["victim_id"],
                 "reason": group["reason"],
