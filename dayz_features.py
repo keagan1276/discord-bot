@@ -127,6 +127,16 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
         return
     presence = g.setdefault("zone_presence", {})
     links = g.get("player_links", {})
+    if not g.get("zone_baseline_initialized"):
+        for zone_key, zone in g.get("zones", {}).items():
+            for guid, player in positions.items():
+                try:
+                    inside = math.hypot(float(player["x"]) - float(zone["x"]), float(player["z"]) - float(zone["z"])) <= float(zone["radius"])
+                    presence[f"{zone_key}:{guid}"] = inside
+                except (KeyError, TypeError, ValueError):
+                    continue
+        _mutate(guild_id, lambda current: current.update(zone_presence=presence, zone_baseline_initialized=True))
+        return
     dirty = False
     for zone_key, zone in g.get("zones", {}).items():
         for guid, player in positions.items():
@@ -360,7 +370,7 @@ def register_dayz_commands(bot):
             return await reply(interaction, "Set a radar channel first with /radar set-channel.")
         try:
             await channel.set_permissions(interaction.guild.default_role, view_channel=False, send_messages=False)
-            await channel.set_permissions(role, view_channel=True, read_message_history=True)
+            await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
         except discord.Forbidden:
             return await reply(interaction, "I need Manage Channels permission to configure radar visibility.")
         def apply(current):
