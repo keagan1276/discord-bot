@@ -29,7 +29,8 @@ FLAGS = [
     ("⚔️", "Crossed Swords"), ("🐻", "Bear"), ("🦊", "Fox"),
     ("🔥", "Flame"), ("🌙", "Moon"), ("⭐", "Star"),
 ]
-PERMISSIONS = ("bank", "zone_ignore_add", "zone_ignore_remove", "zone_ignore_view")
+PERMISSIONS = ("bank", "zone_ignore_add", "zone_ignore_remove", "zone_ignore_view", "manage_members")
+RADAR_PERMISSIONS = ("view", "ignore_add", "ignore_remove", "ignore_view")
 
 
 def _read():
@@ -365,6 +366,110 @@ def register_dayz_commands(bot):
         members = [f"<@{uid}>" for uid in z.get("ignore", [])]
         await reply(interaction, f"**{z['name']} ignore list**\n" + ("\n".join(members) if members else "No ignored members."))
 
+    # Named radars are stored as zones, with a full XYZ centre and leader delegation.
+    @radar.command(name="create", description="Admin: create a named radar with XYZ centre and radius")
+    async def radar_create(interaction: discord.Interaction, name: str, x: float, y: float, z: float, radius: app_commands.Range[int, 25, 10000]):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can create radars.")
+        key = name.strip().casefold()
+        if not key or len(key) > 40 or not (0 <= x <= 20000 and 0 <= z <= 20000):
+            return await reply(interaction, "Use a radar name up to 40 characters and valid DayZ X/Z coordinates.")
+        def apply(g):
+            g.setdefault("zones", {})[key] = {
+                "name": name.strip(), "type": "radar", "x": x, "y": y, "z": z,
+                "radius": int(radius), "ban_enabled": False, "ignore": [],
+                "radar_permissions": [], "share_permissions": False,
+            }
+        _mutate(interaction.guild_id, apply)
+        await reply(interaction, f"Created radar **{name}** at X {x:.1f}, Y {y:.1f}, Z {z:.1f} with a {radius}m radius. Assign its faction leader with /radar assign-leader.")
+
+    @radar.command(name="assign-leader", description="Admin: appoint a faction leader to manage a radar")
+    async def radar_assign_leader(interaction: discord.Interaction, name: str, faction_name: str):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can appoint radar leaders.")
+        def apply(g):
+            z = _zone(g, name)
+            f = g.setdefault("factions", {}).get(faction_name.casefold())
+            if not z or z.get("type") != "radar": return "Radar not found."
+            if not f: return "Faction not found."
+            z["leader_id"] = str(f.get("leader_id"))
+            z["faction_key"] = faction_name.casefold()
+            z.setdefault("radar_permissions", [])
+            return None
+        error = _mutate(interaction.guild_id, apply)
+        await reply(interaction, error or f"Assigned the leader of **{faction_name}** to radar **{name}**. An admin can still change all radar settings.")
+
+    @radar.command(name="leader-permission", description="Admin: grant or remove a radar permission for its faction leader")
+    @app_commands.choices(permission=[app_commands.Choice(name=v.replace("_", " ").title(), value=v) for v in RADAR_PERMISSIONS])
+    async def radar_leader_permission(interaction: discord.Interaction, name: str, permission: app_commands.Choice[str], enabled: bool):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can change delegated radar permissions.")
+        def apply(g):
+            z = _zone(g, name)
+            if not z or z.get("type") != "radar": return False
+            values = z.setdefault("radar_permissions", [])
+            if enabled and permission.value not in values: values.append(permission.value)
+            if not enabled: z["radar_permissions"] = [v for v in values if v != permission.value]
+            return True
+        if not _mutate(interaction.guild_id, apply):
+            return await reply(interaction, "Radar not found.")
+        await reply(interaction, f"Radar **{name}** leader permission **{permission.value}** {'enabled' if enabled else 'removed'}.")
+
+    def _radar_allowed(guild_data_value, user_id, radar_zone, permission):
+        if str(user_id) == str(radar_zone.get("leader_id")) and permission in radar_zone.get("radar_permissions", []):
+            return True
+        faction = guild_data_value.get("factions", {}).get(radar_zone.get("faction_key", ""), {})
+        if radar_zone.get("share_permissions") and str(user_id) in faction.get("members", []) and permission in radar_zone.get("radar_permissions", []):
+            return True
+        return False
+
+    @radar.command(name="share-permissions", description="Faction leader: share this radar's granted permissions with faction members")
+    async def radar_share_permissions(interaction: discord.Interaction, name: str, enabled: bool):
+        def apply(g):
+            z = _zone(g, name)
+            if not z or z.get("type") != "radar": return "Radar not found."
+            faction = g.get("factions", {}).get(z.get("faction_key", ""), {})
+            if not _admin(interaction) and str(interaction.user.id) != str(faction.get("leader_id")):
+                return "Only the assigned faction leader or a Discord admin can change permission sharing."
+            z["share_permissions"] = bool(enabled)
+            return None
+        error = _mutate(interaction.guild_id, apply)
+        await reply(interaction, error or f"Radar **{name}** permissions sharing {'enabled' if enabled else 'disabled'}.")
+
+    @radar.command(name="ignore-add", description="Radar manager: add a member to the radar ignore list")
+    async def radar_ignore_add(interaction: discord.Interaction, name: str, member: discord.Member):
+        def apply(g):
+            z = _zone(g, name)
+            if not z or z.get("type") != "radar": return "Radar not found."
+            if not (_admin(interaction) or _radar_allowed(g, interaction.user.id, z, "ignore_add")): return "You do not have permission to edit this radar ignore list."
+            values = z.setdefault("ignore", [])
+            if str(member.id) not in values: values.append(str(member.id))
+            return None
+        error = _mutate(interaction.guild_id, apply)
+        await reply(interaction, error or f"Added {member.mention} to **{name}**'s ignore list.")
+
+    @radar.command(name="ignore-remove", description="Radar manager: remove a member from the radar ignore list")
+    async def radar_ignore_remove(interaction: discord.Interaction, name: str, member: discord.Member):
+        def apply(g):
+            z = _zone(g, name)
+            if not z or z.get("type") != "radar": return "Radar not found."
+            if not (_admin(interaction) or _radar_allowed(g, interaction.user.id, z, "ignore_remove")): return "You do not have permission to edit this radar ignore list."
+            z["ignore"] = [v for v in z.get("ignore", []) if v != str(member.id)]
+            return None
+        error = _mutate(interaction.guild_id, apply)
+        await reply(interaction, error or f"Removed {member.mention} from **{name}**'s ignore list.")
+
+    @radar.command(name="ignore-list", description="View a radar ignore list")
+    async def radar_ignore_list(interaction: discord.Interaction, name: str):
+        g = guild_data(interaction.guild_id)
+        z = _zone(g, name)
+        if not z or z.get("type") != "radar":
+            return await reply(interaction, "Radar not found.")
+        if not (_admin(interaction) or _radar_allowed(g, interaction.user.id, z, "ignore_view")):
+            return await reply(interaction, "You do not have permission to view this radar ignore list.")
+        entries = [f"<@{uid}>" for uid in z.get("ignore", [])]
+        await reply(interaction, f"**{name} ignore list**\n" + ("\n".join(entries) if entries else "No ignored members."))
+
     # Radar visibility can be restricted to explicitly approved Discord roles.
     @radar.command(name="set-channel", description="Admin: set the private radar alert channel")
     async def radar_set_channel(interaction: discord.Interaction, channel: discord.TextChannel):
@@ -441,8 +546,22 @@ def register_dayz_commands(bot):
                 "permissions": {}, "wins": [],
             }
             return None
+        if role is None:
+            try:
+                role = await interaction.guild.create_role(name=f"Faction · {name[:80]}", reason="Automatic role for a new DayZ faction")
+            except discord.Forbidden:
+                return await reply(interaction, "I need Manage Roles permission to create the faction role. Please grant it or supply an existing role.")
         error = _mutate(interaction.guild_id, apply)
-        await reply(interaction, error or f"Created faction {flag.value} **{name}**{f' ({role.mention})' if role else ''}. You are its leader.")
+        if error:
+            if role and role.name.startswith("Faction · "):
+                try: await role.delete(reason="Faction creation did not complete")
+                except discord.HTTPException: pass
+            return await reply(interaction, error)
+        try:
+            await interaction.user.add_roles(role, reason="Faction creator")
+        except discord.HTTPException:
+            pass
+        await reply(interaction, f"Created faction {flag.value} **{name}** ({role.mention}). You are its leader.")
 
     def leader_or_permission(guild, user_id, faction, permission):
         if str(user_id) in {str(faction.get("leader_id")), str(faction.get("co_leader_id"))}:
@@ -458,7 +577,15 @@ def register_dayz_commands(bot):
             f.setdefault("members", []).append(str(member.id))
             return None
         error = _mutate(interaction.guild_id, apply)
-        await reply(interaction, error or f"Added {member.mention} to your faction.")
+        if error:
+            return await reply(interaction, error)
+        current = guild_data(interaction.guild_id)
+        _, current_faction = _faction_for(current, interaction.user.id)
+        role = interaction.guild.get_role(int(current_faction.get("role_id", 0))) if current_faction and current_faction.get("role_id") else None
+        if role:
+            try: await member.add_roles(role, reason="Added to DayZ faction")
+            except discord.HTTPException: return await reply(interaction, f"Added {member.mention} to the faction, but I couldn't assign {role.mention}. Check my Manage Roles permission and role position.")
+        await reply(interaction, f"Added {member.mention} to your faction" + (f" and assigned {role.mention}." if role else "."))
 
     @faction.command(name="remove-member", description="Leader: remove a member from your faction")
     async def faction_remove_member(interaction: discord.Interaction, member: discord.Member):
@@ -469,7 +596,20 @@ def register_dayz_commands(bot):
             f.get("permissions", {}).pop(str(member.id), None)
             return None
         error = _mutate(interaction.guild_id, apply)
-        await reply(interaction, error or f"Removed {member.mention} from your faction.")
+        if error:
+            return await reply(interaction, error)
+        # Remove the faction role when the member leaves the faction.
+        role_id = None
+        for faction_record in guild_data(interaction.guild_id).get("factions", {}).values():
+            if str(member.id) in faction_record.get("members", []):
+                role_id = faction_record.get("role_id")
+                break
+        if role_id:
+            role = interaction.guild.get_role(int(role_id))
+            if role:
+                try: await member.remove_roles(role, reason="Removed from DayZ faction")
+                except discord.HTTPException: pass
+        await reply(interaction, f"Removed {member.mention} from your faction and updated their faction role.")
 
     @faction.command(name="promote", description="Leader: promote a faction member to co-leader")
     async def faction_promote(interaction: discord.Interaction, member: discord.Member):
