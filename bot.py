@@ -26,6 +26,7 @@ import posixpath
 
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
+from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data
 
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
@@ -428,6 +429,19 @@ def dashboard_apply_feature(feature):
         return jsonify({"error": str(error)}), 500
 
 
+@app.route("/api/dayz/heatmap/<int:guild_id>", methods=["GET"])
+def api_dayz_heatmap(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if bot.get_guild(guild_id) is None:
+        return jsonify({"ok": False, "error": "Guild not found"}), 404
+    return jsonify({
+        "ok": True,
+        "guild_id": str(guild_id),
+        "points": dayz_heatmap_data(guild_id),
+    })
+
+
 @app.route("/api/logs/<int:guild_id>", methods=["GET"])
 def api_logs(guild_id):
     if not dashboard_authorized():
@@ -505,6 +519,7 @@ intents.members = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 tree = bot.tree
+register_dayz_commands(bot)
 
 TICKET_CATEGORY_NAME = "Tickets"
 STAFF_ROLES = ["Admin", "Staff"]
@@ -1004,11 +1019,13 @@ async def dayz_log_loop():
                         if should_post:
                             await _dz_post(config, event, stats, gid)
                         _dz_update_online(online_players, event)
+                        dayz_record_playtime(gid, event)
                         if event["type"] == "leave":
                             stats["servers"].setdefault(str(gid), {"players": {}, "positions": {}}).setdefault("positions", {}).pop(player_guid, None)
                     else:
                         await _dz_post(config, event, stats, gid)
                         _dz_update_stats(stats, gid, event)
+                        dayz_record_kill(gid, event)
                         await _dz_economy(gid, config, event)
                     delivered_set.add(event["id"])
                     delivered_ids.append(event["id"])
@@ -8004,6 +8021,8 @@ async def on_ready():
 
     if not dayz_log_loop.is_running():
         dayz_log_loop.start()
+
+    start_dayz_reset_loop(bot)
 
     print(f"✅ Logged in as {bot.user}")
     print(
