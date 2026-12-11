@@ -4419,7 +4419,7 @@ DAYZ SETUP:
 - Select the correct Discord server first.
 - Open Game Integrations -> DayZ.
 - Configure Nitrado and FTPS/admin-log information required by the integration.
-- Configure feeds, radar, economy, shop, factions and statistics from the DayZ
+- Configure feeds, economy, shop, factions and statistics from the DayZ
   dashboard tabs.
 - Player-location features require location information in the DayZ admin logs.
 - DayZ uses the shared DayZ Discord Bot economy.
