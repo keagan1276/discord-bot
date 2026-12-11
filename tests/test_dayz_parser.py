@@ -54,6 +54,10 @@ class DayZParserTests(unittest.TestCase):
         events, _ = parse_admin_log(line)
         hit = next(event for event in events if event["type"] == "hit")
         self.assertEqual(hit["attacker"], "Shooter")
+        quoted = 'Player "Victim" (id=V123 pos=<100, 200, 3>)[HP: 74] hit by "Shooter"(id=K456 pos=<110, 210, 4>) into Head(0) for 26 damage (Bullet_45ACP)'
+        quoted_events, _ = parse_admin_log(quoted)
+        quoted_hit = next(event for event in quoted_events if event["type"] == "hit")
+        self.assertEqual(quoted_hit["attacker"], "Shooter")
         self.assertEqual(hit["hitzone"], "Head(0)")
         self.assertEqual(hit["damage"], 26.0)
         self.assertEqual(hit["position"], {"x": 100.0, "z": 200.0, "y": 3.0})
