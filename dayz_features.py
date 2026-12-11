@@ -626,6 +626,30 @@ def register_dayz_commands(bot):
             pass
         await reply(interaction, f"Created faction {flag.value} **{name}** ({role.mention}). You are its leader.")
 
+    @faction.command(name="set-role", description="Admin: set or repair the Discord role for an existing faction")
+    async def faction_set_role(interaction: discord.Interaction, faction_name: str, role: discord.Role):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can set an existing faction's role.")
+        def apply(g):
+            f = g.setdefault("factions", {}).get(faction_name.casefold())
+            if not f: return None
+            f["role_id"] = str(role.id)
+            return [str(f.get("leader_id")), str(f.get("co_leader_id")) if f.get("co_leader_id") else None, *f.get("members", [])]
+        member_ids = _mutate(interaction.guild_id, apply)
+        if member_ids is None:
+            return await reply(interaction, "Faction not found.")
+        assigned = 0
+        for user_id in member_ids:
+            if not user_id: continue
+            member = interaction.guild.get_member(int(user_id))
+            if member:
+                try:
+                    await member.add_roles(role, reason="Faction role configured by an administrator")
+                    assigned += 1
+                except discord.HTTPException:
+                    pass
+        await reply(interaction, f"Set {role.mention} as the role for **{faction_name}** and assigned it to {assigned} current faction member(s).")
+
     def leader_or_permission(guild, user_id, faction, permission):
         if str(user_id) in {str(faction.get("leader_id")), str(faction.get("co_leader_id"))}:
             return True
