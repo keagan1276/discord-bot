@@ -1109,6 +1109,8 @@ async def dayz_log_loop():
                         if should_post:
                             await _dz_post(config, event, stats, gid)
                         _dz_update_online(online_players, event)
+                        if event["type"] == "leave":
+                            stats["servers"].setdefault(str(gid), {"players": {}, "positions": {}}).setdefault("positions", {}).pop(player_guid, None)
                     else:
                         await _dz_post(config, event, stats, gid)
                         _dz_update_stats(stats, gid, event)
