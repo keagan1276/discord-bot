@@ -216,7 +216,7 @@ def fetch_logs_ftps(config):
                 if structured:
                     entries.extend(name for name, _facts in structured)
                     listing_methods.append("MLSD:" + remote_dir)
-            except (AttributeError, NotImplementedError, ftplib.all_errors):
+            except Exception:
                 pass
             try:
                 listed = ftp.nlst(remote_dir)
@@ -235,7 +235,7 @@ def fetch_logs_ftps(config):
                     listing_methods.append("CWD/NLST:" + directory)
             finally:
                 ftp.cwd(original_dir)
-        except (AttributeError, ftplib.all_errors):
+        except Exception:
             pass
 
         candidates = set()
@@ -255,11 +255,17 @@ def fetch_logs_ftps(config):
                 f"FTPS found no .ADM files in {directory}; "
                 f"listing_methods={listing_methods or ['none']}; ftp_pwd={current_dir}."
             )
+        newest_path = max(
+            candidates,
+            key=lambda path: (
+                _filename_timestamp(posixpath.basename(path)) or float("-inf"),
+                path,
+            ),
+        )
         print(
             f"DayZ FTPS directory scan: directory={directory}; "
             f"listing_methods={listing_methods}; adm_files={len(candidates)}; "
-            f"newest_filename={max(candidates, key=lambda path: "
-            f"(_filename_timestamp(posixpath.basename(path)) or float('-inf'), path))}"
+            f"newest_filename={posixpath.basename(newest_path)}"
         )
 
         downloaded = []
