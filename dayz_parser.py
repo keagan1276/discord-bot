@@ -114,18 +114,20 @@ def parse_admin_log(raw):
         death = _DEATH.search(line)
         if death:
             group = death.groupdict()
-            events.append({
-                "id": _event_id(line),
-                "type": "death",
-                "victim": group["victim"],
-                "victim_guid": group["victim_id"],
-                "reason": group["reason"],
-                "victim_pos": {
-                    "x": float(group["vx"]),
-                    "z": float(group["vz"]),
-                    "y": float(group["vy"]),
-                },
-                "raw": line,
-            })
+            # Infected deaths are PvE activity and are intentionally not fed.
+            if "infected" not in group["reason"].casefold():
+                events.append({
+                    "id": _event_id(line),
+                    "type": "death",
+                    "victim": group["victim"],
+                    "victim_guid": group["victim_id"],
+                    "reason": group["reason"],
+                    "victim_pos": {
+                        "x": float(group["vx"]),
+                        "z": float(group["vz"]),
+                        "y": float(group["vy"]),
+                    },
+                    "raw": line,
+                })
 
     return events, positions
