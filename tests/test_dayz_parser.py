@@ -34,7 +34,7 @@ class DayZParserTests(unittest.TestCase):
             'killed by Infected'
         )
         events, _ = parse_admin_log(line)
-        self.assertEqual([event["type"] for event in events], ["death"])
+        self.assertEqual([event["type"] for event in events], ["pve"])
         self.assertEqual(events[0]["reason"], "killed by Infected")
 
     def test_connection_and_position_snapshot(self):
