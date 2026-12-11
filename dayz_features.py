@@ -445,14 +445,22 @@ def register_dayz_commands(bot):
         radar_record = _zone(current, name)
         leader = interaction.guild.get_member(int(radar_record.get("leader_id", 0))) if radar_record and radar_record.get("leader_id") else None
         channel = interaction.guild.get_channel(int(current.get("radar_channel_id", 0))) if current.get("radar_channel_id") else None
-        if permission.value == "view" and leader and isinstance(channel, discord.TextChannel):
+        if permission.value == "view" and isinstance(channel, discord.TextChannel):
             try:
-                if enabled:
-                    await channel.set_permissions(leader, view_channel=True, read_message_history=True, send_messages=False)
-                else:
-                    await channel.set_permissions(leader, overwrite=None)
+                if leader:
+                    if enabled:
+                        await channel.set_permissions(leader, view_channel=True, read_message_history=True, send_messages=False)
+                    else:
+                        await channel.set_permissions(leader, overwrite=None)
+                faction_record = current.get("factions", {}).get(radar_record.get("faction_key", ""), {}) if radar_record else {}
+                role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
+                if role and radar_record and radar_record.get("share_permissions"):
+                    if enabled:
+                        await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
+                    else:
+                        await channel.set_permissions(role, overwrite=None)
             except discord.Forbidden:
-                return await reply(interaction, "Permission saved, but I couldn't update the leader's radar channel access. Check Manage Channels.")
+                return await reply(interaction, "Permission saved, but I couldn't update the radar channel access. Check Manage Channels.")
         await reply(interaction, f"Radar **{name}** leader permission **{permission.value}** {'enabled' if enabled else 'removed'}.")
 
     def _radar_allowed(guild_data_value, user_id, radar_zone, permission):
