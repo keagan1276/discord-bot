@@ -162,6 +162,26 @@ class NitradoSourceTests(unittest.TestCase):
             logs,
         )
 
+    def test_dedicated_admin_logs_endpoint_returns_plain_text_log(self):
+        config = {
+            "nitrado_api_token": "test-token",
+            "nitrado_service_id": "123456",
+        }
+        raw = 'AdminLog started on 2026-12-11 at 00:20:26\\n00:24:58 | Player "Example" is connected'
+        with patch.object(dayz_sources, "_api_json", return_value={"admin_logs": raw}) as api_json:
+            logs = dayz_sources.fetch_logs_admin_api(config)
+        self.assertEqual(logs, [("nitrado-admin-logs.ADM", raw)])
+        api_json.assert_called_once_with(config, "admin_logs")
+
+    def test_dedicated_admin_logs_endpoint_rejects_metadata_only_response(self):
+        config = {
+            "nitrado_api_token": "test-token",
+            "nitrado_service_id": "123456",
+        }
+        with patch.object(dayz_sources, "_api_json", return_value={"admin_logs": [{"filename": "current.ADM"}]}):
+            with self.assertRaisesRegex(RuntimeError, "no readable plain-text log"):
+                dayz_sources.fetch_logs_admin_api(config)
+
     def test_api_failure_falls_back_to_ftps(self):
         expected = [("server.ADM", "new line")]
         with patch.object(dayz_sources, "fetch_logs_api", side_effect=RuntimeError("API down")), \
