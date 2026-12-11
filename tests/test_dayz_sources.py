@@ -42,6 +42,27 @@ class NitradoSourceTests(unittest.TestCase):
         self.assertIn("token=temporary", request.full_url)
         self.assertEqual(api_json.call_count, 2)
 
+    def test_api_reader_uses_recursive_search_when_directory_listing_has_no_adm(self):
+        config = {
+            "nitrado_api_token": "test-token",
+            "nitrado_service_id": "123456",
+            "admin_log_path": "dayzxb/config",
+        }
+        with patch.object(dayz_sources, "_api_json", side_effect=[
+            {"entries": [{"name": "settings.cfg"}]},
+            {"entries": [{"name": "nested/server.ADM", "modified_at": "2026-12-10T19:00:00Z"}]},
+            {"token": {"url": "https://download.example/file", "token": "temporary"}},
+        ]) as api_json, patch.object(dayz_sources.urllib.request, "urlopen") as open_url:
+            class Response:
+                def __enter__(self): return self
+                def __exit__(self, *args): return False
+                def read(self): return b"new admin log"
+            open_url.return_value = Response()
+            logs = dayz_sources.fetch_logs_api(config)
+        self.assertEqual(logs, [("server.ADM", "new admin log")])
+        self.assertEqual(api_json.call_count, 3)
+        self.assertIn("search=%2A.ADM", api_json.call_args_list[1].args[1])
+
     def test_latest_adm_prefers_modified_at_metadata(self):
         entries = [
             {"name": "DayZServer_X1_x64_2026-12-10_20-00-00.ADM", "modified_at": "2026-12-10T20:10:00Z"},
