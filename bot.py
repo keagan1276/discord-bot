@@ -8177,3 +8177,80 @@ print("STARTING DISCORD BOT...")
 
 Thread(target=run_web, daemon=True).start()
 bot.run(TOKEN)
+
+
+# ------------------- DAYZ ADMIN WIPE COMMANDS -------------------
+class _DayZWipeConfirmView(discord.ui.View):
+    def __init__(self, interaction, wipe_type):
+        super().__init__(timeout=30)
+        self.requester_id = interaction.user.id
+        self.guild_id = interaction.guild_id
+        self.wipe_type = wipe_type
+        self.done = False
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.requester_id or not interaction.user.guild_permissions.administrator:
+            await interaction.response.send_message("Only the administrator who started this wipe can confirm it.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Confirm wipe", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction, button):
+        if self.done:
+            return await interaction.response.send_message("This wipe has already been handled.", ephemeral=True)
+        self.done = True
+        button.disabled = True
+        self.cancel.disabled = True
+        await interaction.response.edit_message(content="Applying the confirmed wipe…", view=self)
+        try:
+            if self.wipe_type in {"pvp", "everyone"}:
+                root = _dz_stats()
+                server = root.setdefault("servers", {}).setdefault(str(self.guild_id), {"players": {}, "positions": {}})
+                for record in server.setdefault("players", {}).values():
+                    for key in ("kills", "deaths", "streak", "best_streak", "longest_kill"):
+                        record[key] = 0
+                    record["weapons"] = {}
+                _write_config(DAYZ_STATS_FILE, root)
+                dayz_features.wipe_pvp_data(self.guild_id)
+            if self.wipe_type in {"economy", "everyone"}:
+                users = get_bank(self.guild_id)
+                for record in users.values():
+                    record["wallet"] = 0
+                    record["bank"] = 0
+                save_bank(self.guild_id, users)
+        except Exception as exc:
+            await interaction.edit_original_response(content=f"❌ The wipe could not be completed: {str(exc)[:300]}", view=None)
+            return
+        labels = {"pvp": "PvP kills, deaths, K/D and weapon totals", "economy": "Discord wallet and bank balances", "everyone": "PvP statistics and Discord wallet/bank balances"}
+        await interaction.edit_original_response(content=f"✅ Wipe complete: **{labels[self.wipe_type]}** reset for this Discord server. PvE deaths, playtime and DayZ in-game data were not changed.", view=None)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction, button):
+        self.done = True
+        await interaction.response.edit_message(content="Wipe cancelled. No data was changed.", view=None)
+
+
+wipe_group = app_commands.Group(name="wipe", description="Administrator-only DayZ stats and Discord economy resets")
+
+async def _start_dayz_wipe(interaction, wipe_type, description):
+    if not interaction.guild or not interaction.user.guild_permissions.administrator:
+        return await interaction.response.send_message("Only Discord administrators can use wipe commands.", ephemeral=True)
+    view = _DayZWipeConfirmView(interaction, wipe_type)
+    await interaction.response.send_message(
+        f"⚠️ **Confirm {description}?** This affects everyone in this Discord server. Press Confirm wipe within 30 seconds to continue.",
+        view=view, ephemeral=True
+    )
+
+@wipe_group.command(name="pvp", description="Reset everyone's PvP statistics")
+async def wipe_pvp_command(interaction: discord.Interaction):
+    await _start_dayz_wipe(interaction, "pvp", "the PvP statistics wipe")
+
+@wipe_group.command(name="economy", description="Reset everyone's Discord wallet and bank money")
+async def wipe_economy_command(interaction: discord.Interaction):
+    await _start_dayz_wipe(interaction, "economy", "the Discord economy wipe")
+
+@wipe_group.command(name="everyone", description="Reset everyone's PvP stats and Discord economy")
+async def wipe_everyone_command(interaction: discord.Interaction):
+    await _start_dayz_wipe(interaction, "everyone", "the full PvP and Discord economy wipe")
+
+bot.tree.add_command(wipe_group)
