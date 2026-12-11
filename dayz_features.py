@@ -401,7 +401,7 @@ def register_dayz_commands(bot):
     # Factions.
     @faction.command(name="create", description="Create a faction")
     @app_commands.choices(flag=[app_commands.Choice(name=f"{emoji} {label}", value=emoji) for emoji, label in FLAGS])
-    async def faction_create(interaction: discord.Interaction, name: str, flag: app_commands.Choice[str], motto: str = ""):
+    async def faction_create(interaction: discord.Interaction, name: str, flag: app_commands.Choice[str], role: discord.Role = None, motto: str = ""):
         if not interaction.guild:
             return await reply(interaction, "Use this command in a server.")
         key = name.strip().casefold()
@@ -414,12 +414,12 @@ def register_dayz_commands(bot):
                 return "That faction name already exists."
             g["factions"][key] = {
                 "name": name.strip(), "leader_id": str(interaction.user.id), "co_leader_id": None,
-                "members": [], "flag": flag.value, "motto": motto[:120], "balance": 0,
+                "members": [], "flag": flag.value, "role_id": str(role.id) if role else None, "motto": motto[:120], "balance": 0,
                 "permissions": {}, "wins": [],
             }
             return None
         error = _mutate(interaction.guild_id, apply)
-        await reply(interaction, error or f"Created faction {flag.value} **{name}**. You are its leader.")
+        await reply(interaction, error or f"Created faction {flag.value} **{name}**{f' ({role.mention})' if role else ''}. You are its leader.")
 
     def leader_or_permission(guild, user_id, faction, permission):
         if str(user_id) in {str(faction.get("leader_id")), str(faction.get("co_leader_id"))}:
@@ -545,12 +545,13 @@ def register_dayz_commands(bot):
         leader = f"<@{f['leader_id']}>"
         co = f"<@{f['co_leader_id']}>" if f.get("co_leader_id") else "None"
         members = ", ".join(f"<@{v}>" for v in f.get("members", [])) or "None"
-        await reply(interaction, f"{f['flag']} **{f['name']}**\nLeader: {leader}\nCo-leader: {co}\nMembers ({len(f.get('members', [])) + 1 + bool(f.get('co_leader_id'))}): {members}\nMotto: {f.get('motto') or '—'}\nBank: {int(f.get('balance', 0))}\nEvent wins: {len(f.get('wins', []))}")
+        role_text = f"\nDiscord role: <@&{f['role_id']}>" if f.get("role_id") else ""
+        await reply(interaction, f"{f['flag']} **{f['name']}**{role_text}\nLeader: {leader}\nCo-leader: {co}\nMembers ({len(f.get('members', [])) + 1 + bool(f.get('co_leader_id'))}): {members}\nMotto: {f.get('motto') or '—'}\nBank: {int(f.get('balance', 0))}\nEvent wins: {len(f.get('wins', []))}")
 
     @faction.command(name="list", description="List all factions")
     async def faction_list(interaction: discord.Interaction):
         factions = guild_data(interaction.guild_id).get("factions", {}).values()
-        lines = [f"{f['flag']} **{f['name']}** · Leader <@{f['leader_id']}> · {len(f.get('members', [])) + 1 + bool(f.get('co_leader_id'))} members · {len(f.get('wins', []))} event wins" for f in factions]
+        lines = [f"{f['flag']} **{f['name']}** {f'<@&{f[\"role_id\"]}>' if f.get('role_id') else ''} · Leader <@{f['leader_id']}> · {len(f.get('members', [])) + 1 + bool(f.get('co_leader_id'))} members · {len(f.get('wins', []))} event wins" for f in factions]
         await reply(interaction, "\n".join(lines) if lines else "No factions have been created.")
 
     @faction.command(name="stats", description="Show faction kills, bank and combined playtime")
