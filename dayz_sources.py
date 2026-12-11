@@ -177,7 +177,13 @@ def fetch_logs_api(config):
     return [(filename, raw)]
 
 def fetch_logs_ftps(config):
-    """Download .ADM files over FTPS as a secondary source."""
+    """Download every .ADM file in the configured folder over FTPS.
+
+    Nitrado may return stale MDTM metadata or keep an active session log whose
+    filename is not the newest by timestamp. Returning every ADM file lets the
+    bot's per-file line checkpoints find appended events without guessing which
+    file is active. Existing checkpoints prevent old events being replayed.
+    """
     host = str(config.get("ftp_host", "")).strip()
     username = str(config.get("ftp_username", "")).strip()
     password = str(config.get("ftp_password", ""))
@@ -201,40 +207,48 @@ def fetch_logs_ftps(config):
         candidates = {
             posixpath.join(directory, posixpath.basename(str(entry).rstrip("/")))
             for entry in entries
-            if posixpath.basename(str(entry).rstrip("/")).lower().endswith(".adm")
+            if posixpath.basename(str(entry).rstrip("/")).casefold().endswith(".adm")
             and (wanted is None or posixpath.basename(str(entry).rstrip("/")).casefold() == wanted)
         }
         if not candidates:
             raise RuntimeError(f"FTPS found no .ADM files in {directory}.")
-        timestamped = []
+
+        downloaded = []
         for path in candidates:
+            modified = "unavailable"
             try:
                 modified = ftp.sendcmd(f"MDTM {path}").split()[-1]
             except ftplib.all_errors:
-                modified = "unavailable"
+                pass
+            try:
+                size = ftp.size(path)
+            except ftplib.all_errors:
+                size = None
+            buffer = io.BytesIO()
+            ftp.retrbinary(f"RETR {path}", buffer.write)
+            raw_bytes = buffer.getvalue()
+            raw = raw_bytes.decode("utf-8", errors="replace")
+            filename = posixpath.basename(path)
+            stamp = _filename_timestamp(filename)
             try:
                 import datetime
                 stamp = datetime.datetime.strptime(modified, "%Y%m%d%H%M%S").replace(
                     tzinfo=datetime.timezone.utc
                 ).timestamp()
-            except (ValueError, TypeError, UnboundLocalError):
-                stamp = _filename_timestamp(posixpath.basename(path))
-            timestamped.append((stamp if stamp is not None else float("-inf"), path, modified))
-        _, path, modified = max(timestamped, key=lambda item: (item[0], posixpath.basename(item[1]).casefold()))
-        buffer = io.BytesIO()
-        try:
-            size = ftp.size(path)
-        except ftplib.all_errors:
-            size = None
-        ftp.retrbinary(f"RETR {path}", buffer.write)
-        raw = buffer.getvalue().decode("utf-8", errors="replace")
-        filename = posixpath.basename(path)
-        print(
-            "DayZ admin log source: FTPS backup; "
-            f"file={filename}; remote_size={size if size is not None else 'unavailable'}; "
-            f"downloaded_bytes={len(buffer.getvalue())}; modified_utc={modified}"
-        )
-        return [(filename, raw)]
+            except (ValueError, TypeError):
+                pass
+            downloaded.append((stamp if stamp is not None else float("-inf"), filename, raw))
+            print(
+                "DayZ admin log source: FTPS backup; "
+                f"file={filename}; remote_size={size if size is not None else 'unavailable'}; "
+                f"downloaded_bytes={len(raw_bytes)}; modified_utc={modified}"
+            )
+
+        # Return all candidate logs, not just the file with the newest filename.
+        # The bot tracks line checkpoints independently for each file.
+        downloaded.sort(key=lambda item: (item[0], item[1].casefold()))
+        print(f"DayZ FTPS backup downloaded {len(downloaded)} .ADM file(s) from {directory}.")
+        return [(filename, raw) for _, filename, raw in downloaded]
     except ftplib.all_errors as exc:
         raise RuntimeError(f"FTPS backup failed: {exc}") from exc
     finally:
@@ -245,7 +259,6 @@ def fetch_logs_ftps(config):
                 ftp.close()
             except Exception:
                 pass
-
 
 def fetch_dayz_logs(config):
     """Prefer Nitrado API; transparently use FTPS when API reading fails."""
