@@ -4,6 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 import dayz_features
+import discord
+from discord.ext import commands
 
 
 class DayZFeatureStorageTests(unittest.TestCase):
@@ -44,6 +46,17 @@ class DayZFeatureStorageTests(unittest.TestCase):
         self.assertEqual(zones["faction"]["ignore"], [])
         self.assertTrue(zones["trader"]["ban_enabled"])
         self.assertFalse(zones["faction"]["ban_enabled"])
+
+    def test_slash_command_groups_register(self):
+        bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
+        dayz_features.register_dayz_commands(bot)
+        groups = {command.name: command for command in bot.tree.get_commands()}
+        self.assertTrue({"zone", "faction", "radar", "reset", "event"}.issubset(groups))
+        zone_commands = {command.name for command in groups["zone"].commands}
+        self.assertIn("ignore", zone_commands)
+        faction_commands = {command.name for command in groups["faction"].commands}
+        self.assertIn("link-player", faction_commands)
+        self.assertIn("stats", faction_commands)
 
     def test_playtime_accumulates_on_disconnect(self):
         with patch.object(dayz_features.time, "time", side_effect=[1000, 1600]):
