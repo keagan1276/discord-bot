@@ -397,7 +397,35 @@ def register_dayz_commands(bot):
             z.setdefault("radar_permissions", [])
             return None
         error = _mutate(interaction.guild_id, apply)
-        await reply(interaction, error or f"Assigned the leader of **{faction_name}** to radar **{name}**. An admin can still change all radar settings.")
+        if error:
+            return await reply(interaction, error)
+        current = guild_data(interaction.guild_id)
+        radar_record = _zone(current, name)
+        faction_record = current.get("factions", {}).get(faction_name.casefold(), {})
+        leader = interaction.guild.get_member(int(faction_record.get("leader_id", 0)))
+        channel = interaction.guild.get_channel(int(current.get("radar_channel_id", 0))) if current.get("radar_channel_id") else None
+        if leader and isinstance(channel, discord.TextChannel):
+            try:
+                await channel.set_permissions(leader, view_channel=True, read_message_history=True, send_messages=False)
+            except discord.Forbidden:
+                return await reply(interaction, f"Leader assigned, but I couldn't grant {leader.mention} access to {channel.mention}. Check Manage Channels.")
+        await reply(interaction, f"Assigned the leader of **{faction_name}** to radar **{name}**. An admin can still change all radar settings.")
+
+    @radar.command(name="update", description="Admin: update a radar's XYZ centre and radius")
+    async def radar_update(interaction: discord.Interaction, name: str, x: float, y: float, z: float, radius: app_commands.Range[int, 25, 10000]):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can update radar settings.")
+        if not (0 <= x <= 20000 and 0 <= z <= 20000):
+            return await reply(interaction, "Use valid DayZ X/Z map coordinates.")
+        def apply(g):
+            record = _zone(g, name)
+            if not record or record.get("type") != "radar": return False
+            record.update(x=x, y=y, z=z, radius=int(radius))
+            record["zone_baseline_initialized"] = False
+            return True
+        if not _mutate(interaction.guild_id, apply):
+            return await reply(interaction, "Radar not found.")
+        await reply(interaction, f"Updated **{name}** to X {x:.1f}, Y {y:.1f}, Z {z:.1f}, radius {radius}m.")
 
     @radar.command(name="leader-permission", description="Admin: grant or remove a radar permission for its faction leader")
     @app_commands.choices(permission=[app_commands.Choice(name=v.replace("_", " ").title(), value=v) for v in RADAR_PERMISSIONS])
@@ -434,7 +462,22 @@ def register_dayz_commands(bot):
             z["share_permissions"] = bool(enabled)
             return None
         error = _mutate(interaction.guild_id, apply)
-        await reply(interaction, error or f"Radar **{name}** permissions sharing {'enabled' if enabled else 'disabled'}.")
+        if error:
+            return await reply(interaction, error)
+        current = guild_data(interaction.guild_id)
+        radar_record = _zone(current, name)
+        faction_record = current.get("factions", {}).get(radar_record.get("faction_key", ""), {}) if radar_record else {}
+        role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
+        channel = interaction.guild.get_channel(int(current.get("radar_channel_id", 0))) if current.get("radar_channel_id") else None
+        if role and isinstance(channel, discord.TextChannel):
+            try:
+                if enabled:
+                    await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
+                else:
+                    await channel.set_permissions(role, overwrite=None)
+            except discord.Forbidden:
+                return await reply(interaction, "Permission sharing was saved, but I couldn't update the radar channel's role permissions. Check Manage Channels.")
+        await reply(interaction, f"Radar **{name}** permissions sharing {'enabled' if enabled else 'disabled'}.")
 
     @radar.command(name="ignore-add", description="Radar manager: add a member to the radar ignore list")
     async def radar_ignore_add(interaction: discord.Interaction, name: str, member: discord.Member):
