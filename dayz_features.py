@@ -621,6 +621,8 @@ def register_dayz_commands(bot):
     def leader_or_permission(guild, user_id, faction, permission):
         if str(user_id) in {str(faction.get("leader_id")), str(faction.get("co_leader_id"))}:
             return True
+        if faction.get("share_leader_permissions") and str(user_id) in faction.get("members", []):
+            return True
         return permission in faction.get("permissions", {}).get(str(user_id), [])
 
     @faction.command(name="add-member", description="Leader: add a member to your faction")
@@ -735,8 +737,19 @@ def register_dayz_commands(bot):
         members = ", ".join(f"<@{uid}>" for uid in z.get("ignore", [])) or "No ignored members."
         await reply(interaction, f"**{zone_name} ignore list**\n{members}")
 
+    @faction.command(name="share-permissions", description="Leader: let all faction members share the leader's permissions")
+    async def faction_share_permissions(interaction: discord.Interaction, enabled: bool):
+        def apply(g):
+            _, f = _faction_for(g, interaction.user.id)
+            if not f or str(interaction.user.id) != str(f.get("leader_id")):
+                return "Only the faction leader can change shared faction permissions."
+            f["share_leader_permissions"] = bool(enabled)
+            return None
+        error = _mutate(interaction.guild_id, apply)
+        await reply(interaction, error or f"Shared faction permissions {'enabled' if enabled else 'disabled'} for all members.")
+
     @faction.command(name="permission", description="Leader: grant or revoke a faction permission")
-    @app_commands.choices(permission=[app_commands.Choice(name=v.replace("_", " ").title(), value=v) for v in (*PERMISSIONS, "manage_members")])
+    @app_commands.choices(permission=[app_commands.Choice(name=v.replace("_", " ").title(), value=v) for v in PERMISSIONS])
     async def faction_permission(interaction: discord.Interaction, member: discord.Member, permission: app_commands.Choice[str], enabled: bool):
         def apply(g):
             _, f = _faction_for(g, interaction.user.id)
