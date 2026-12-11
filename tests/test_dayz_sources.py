@@ -1,4 +1,5 @@
 import unittest
+import ftplib
 from unittest.mock import patch
 
 import dayz_sources
@@ -135,7 +136,7 @@ class NitradoSourceTests(unittest.TestCase):
                     return iter([
                         ("DayZServer_X1_x64_2026-12-11_00-20-26.ADM", {"type": "file"}),
                     ])
-                raise RuntimeError("not found")
+                raise ftplib.error_perm("not found")
             def nlst(self, directory=None):
                 return ["DayZServer_X1_x64_2026-12-07_15-56-13.ADM"]
             def pwd(self): return self.cwd_path
