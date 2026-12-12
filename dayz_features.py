@@ -633,12 +633,16 @@ def register_dayz_commands(bot):
 
     @faction.command(name="create", description="Create a faction using any DayZ flag name")
     @app_commands.autocomplete(flag=faction_flag_autocomplete)
-    async def faction_create(interaction: discord.Interaction, name: str, flag: str, role: discord.Role = None, motto: str = ""):
+    async def faction_create(interaction: discord.Interaction, name: str, flag: str, colour_code: str = "#5865F2", role: discord.Role = None, motto: str = ""):
         if not interaction.guild:
             return await reply(interaction, "Use this command in a server.")
         key = name.strip().casefold()
         if not key or len(key) > 50:
             return await reply(interaction, "Faction names must be 1–50 characters.")
+        hex_colour = colour_code.strip().removeprefix("#")
+        if len(hex_colour) != 6 or any(char not in "0123456789abcdefABCDEF" for char in hex_colour):
+            return await reply(interaction, "Enter a valid hex colour code, such as #FF5733.")
+        faction_colour = discord.Colour(int(hex_colour, 16))
         def apply(g):
             if _faction_for(g, interaction.user.id)[0]:
                 return "You already belong to a faction."
@@ -652,7 +656,7 @@ def register_dayz_commands(bot):
             return None
         if role is None:
             try:
-                role = await interaction.guild.create_role(name=f"Faction · {name[:80]}", colour=discord.Colour(0x5865F2), reason="Automatic role for a new DayZ faction")
+                role = await interaction.guild.create_role(name=f"Faction · {name[:80]}", colour=faction_colour, reason="Automatic role for a new DayZ faction")
             except discord.Forbidden:
                 return await reply(interaction, "I need Manage Roles permission to create the faction role. Please grant it or supply an existing role.")
         error = _mutate(interaction.guild_id, apply)
