@@ -1295,6 +1295,12 @@ async def dayz_log_loop():
                     new_lines = lines
 
                 new_events, _ = _dz_parse("\n".join(new_lines))
+                print(
+                    "DayZ ADM processing: "
+                    f"file={filename}; total_lines={len(lines)}; "
+                    f"parsed_events_in_file={len(events)}; "
+                    f"new_lines={len(new_lines)}; new_events={len(new_events)}"
+                )
                 event_ids = [event["id"] for event in new_events]
                 all_event_ids.update(event_ids)
                 delivered_ids = list(seen_by_file.get(filename, []))
