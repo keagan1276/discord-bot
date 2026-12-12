@@ -852,7 +852,7 @@ def register_dayz_commands(bot):
         leader = f"<@{f['leader_id']}>"
         co = f"<@{f['co_leader_id']}>" if f.get("co_leader_id") else "None"
         members = ", ".join(f"<@{v}>" for v in f.get("members", [])) or "None"
-        member_count = len(f.get("members", [])) + 1 + bool(f.get("co_leader_id'))
+        member_count = len(f.get("members", [])) + 1 + bool(f.get("co_leader_id"))
         role = interaction.guild.get_role(int(f["role_id"])) if interaction.guild and f.get("role_id") else None
         embed = discord.Embed(
             title=f"{f['flag']} {f['name']}",
