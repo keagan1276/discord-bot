@@ -18,7 +18,7 @@ class NitradoSourceTests(unittest.TestCase):
             "dayzxb/config/server.ADM",
         )
 
-    def test_api_reader_downloads_all_discoverable_adm_files(self):
+    def test_api_reader_downloads_only_newest_adm_file(self):
         config = {
             "nitrado_api_token": "test-token",
             "nitrado_service_id": "123456",
@@ -48,10 +48,10 @@ class NitradoSourceTests(unittest.TestCase):
             logs = dayz_sources.fetch_logs_api(config)
         self.assertEqual(
             [name for name, _ in logs],
-            ["older.ADM", "newest.ADM"],
+            ["newest.ADM"],
         )
         self.assertTrue(all(raw == "Player log line" for _, raw in logs))
-        self.assertEqual(open_url.call_count, 2)
+        self.assertEqual(open_url.call_count, 1)
         self.assertIn("token=temporary", open_url.call_args.args[0].full_url)
         self.assertEqual(api_json.call_count, 8)
 
@@ -122,13 +122,13 @@ class NitradoSourceTests(unittest.TestCase):
             for call in api_json.call_args_list
         ))
 
-    def test_latest_adm_prefers_modified_at_metadata(self):
+    def test_latest_adm_prefers_newest_session_filename_over_stale_metadata(self):
         entries = [
             {"name": "DayZServer_X1_x64_2026-12-10_20-00-00.ADM", "modified_at": "2026-12-10T20:10:00Z"},
             {"name": "DayZServer_X1_x64_2026-12-10_19-00-00.ADM", "modified_at": "2026-12-10T21:10:00Z"},
         ]
         self.assertTrue(
-            dayz_sources._latest_adm_path(entries, "dayzxb/config").endswith("19-00-00.ADM")
+            dayz_sources._latest_adm_path(entries, "dayzxb/config").endswith("20-00-00.ADM")
         )
 
     def test_latest_adm_falls_back_to_filename_timestamp(self):
@@ -140,7 +140,7 @@ class NitradoSourceTests(unittest.TestCase):
             dayz_sources._latest_adm_path(entries, "dayzxb/config").endswith("20-00-00.ADM")
         )
 
-    def test_ftps_reader_downloads_all_adm_files_not_only_newest_filename(self):
+    def test_ftps_reader_downloads_only_newest_filename(self):
         class FakeFTP:
             def __init__(self, timeout=25):
                 self.downloaded = []
@@ -172,15 +172,9 @@ class NitradoSourceTests(unittest.TestCase):
         }
         with patch.object(dayz_sources.ftplib, "FTP_TLS", FakeFTP):
             logs = dayz_sources.fetch_logs_ftps(config)
-        self.assertEqual(len(logs), 2)
-        self.assertEqual(
-            {name for name, _ in logs},
-            {
-                "DayZServer_X1_x64_2026-12-10_22-20-58.ADM",
-                "DayZServer_X1_x64_2026-12-11_00-20-26.ADM",
-            },
-        )
-        self.assertTrue(all(raw.startswith("contents of ") for _, raw in logs))
+        self.assertEqual(len(logs), 1)
+        self.assertEqual(logs[0][0], "DayZServer_X1_x64_2026-12-11_00-20-26.ADM")
+        self.assertTrue(logs[0][1].startswith("contents of "))
 
     def test_ftps_reader_uses_mlsd_and_absolute_path_to_find_current_log(self):
         class FakeFTP:
