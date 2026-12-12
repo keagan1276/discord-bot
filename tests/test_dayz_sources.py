@@ -53,7 +53,7 @@ class NitradoSourceTests(unittest.TestCase):
         self.assertTrue(all(raw == "Player log line" for _, raw in logs))
         self.assertEqual(open_url.call_count, 1)
         self.assertIn("token=temporary", open_url.call_args.args[0].full_url)
-        self.assertEqual(api_json.call_count, 8)
+        self.assertEqual(api_json.call_count, 7)
 
     def test_api_reader_uses_recursive_search_when_directory_listing_has_no_adm(self):
         config = {
