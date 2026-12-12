@@ -18,30 +18,42 @@ class NitradoSourceTests(unittest.TestCase):
             "dayzxb/config/server.ADM",
         )
 
-    def test_api_reader_downloads_latest_modified_adm_only(self):
+    def test_api_reader_downloads_all_discoverable_adm_files(self):
         config = {
             "nitrado_api_token": "test-token",
             "nitrado_service_id": "123456",
             "admin_log_path": "dayzxb/config",
         }
-        with patch.object(dayz_sources, "_api_json", side_effect=[
-            {"entries": [
-                {"name": "older.ADM", "modified_at": "2026-12-10T18:00:00Z"},
-                {"name": "newest.ADM", "modified_at": "2026-12-10T19:00:00Z"},
-                {"name": "settings.cfg", "modified_at": "2026-12-10T20:00:00Z"},
-            ]},
-            {"token": {"url": "https://download.example/file", "token": "temporary"}},
-        ]) as api_json, patch.object(dayz_sources.urllib.request, "urlopen") as open_url:
+
+        def fake_api_json(_config, path):
+            if path.startswith("file_server/list?"):
+                from urllib.parse import parse_qs, urlsplit
+                params = parse_qs(urlsplit(path).query)
+                if params.get("dir") == ["dayzxb/config"] and "search" not in params:
+                    return {"entries": [
+                        {"name": "older.ADM", "modified_at": "2026-12-10T18:00:00Z"},
+                        {"name": "newest.ADM", "modified_at": "2026-12-10T19:00:00Z"},
+                        {"name": "settings.cfg", "modified_at": "2026-12-10T20:00:00Z"},
+                    ]}
+                return {"entries": []}
+            return {"token": {"url": "https://download.example/file", "token": "temporary"}}
+
+        with patch.object(dayz_sources, "_api_json", side_effect=fake_api_json) as api_json, \
+             patch.object(dayz_sources.urllib.request, "urlopen") as open_url:
             class Response:
                 def __enter__(self): return self
                 def __exit__(self, *args): return False
                 def read(self): return b"Player log line"
             open_url.return_value = Response()
             logs = dayz_sources.fetch_logs_api(config)
-        self.assertEqual(logs, [("newest.ADM", "Player log line")])
-        request = open_url.call_args.args[0]
-        self.assertIn("token=temporary", request.full_url)
-        self.assertEqual(api_json.call_count, 2)
+        self.assertEqual(
+            [name for name, _ in logs],
+            ["older.ADM", "newest.ADM"],
+        )
+        self.assertTrue(all(raw == "Player log line" for _, raw in logs))
+        self.assertEqual(open_url.call_count, 2)
+        self.assertIn("token=temporary", open_url.call_args.args[0].full_url)
+        self.assertEqual(api_json.call_count, 8)
 
     def test_api_reader_uses_recursive_search_when_directory_listing_has_no_adm(self):
         config = {
@@ -49,11 +61,18 @@ class NitradoSourceTests(unittest.TestCase):
             "nitrado_service_id": "123456",
             "admin_log_path": "dayzxb/config",
         }
-        with patch.object(dayz_sources, "_api_json", side_effect=[
-            {"entries": [{"name": "settings.cfg"}]},
-            {"entries": [{"name": "nested/server.ADM", "modified_at": "2026-12-10T19:00:00Z"}]},
-            {"token": {"url": "https://download.example/file", "token": "temporary"}},
-        ]) as api_json, patch.object(dayz_sources.urllib.request, "urlopen") as open_url:
+
+        def fake_api_json(_config, path):
+            if path.startswith("file_server/list?"):
+                from urllib.parse import parse_qs, urlsplit
+                params = parse_qs(urlsplit(path).query)
+                if params.get("dir") == ["dayzxb/config"] and params.get("search") == ["*.ADM"]:
+                    return {"entries": [{"name": "nested/server.ADM"}]}
+                return {"entries": []}
+            return {"token": {"url": "https://download.example/file", "token": "temporary"}}
+
+        with patch.object(dayz_sources, "_api_json", side_effect=fake_api_json) as api_json, \
+             patch.object(dayz_sources.urllib.request, "urlopen") as open_url:
             class Response:
                 def __enter__(self): return self
                 def __exit__(self, *args): return False
@@ -61,8 +80,8 @@ class NitradoSourceTests(unittest.TestCase):
             open_url.return_value = Response()
             logs = dayz_sources.fetch_logs_api(config)
         self.assertEqual(logs, [("server.ADM", "new admin log")])
-        self.assertEqual(api_json.call_count, 3)
-        self.assertIn("search=%2A.ADM", api_json.call_args_list[1].args[1])
+        self.assertEqual(open_url.call_count, 1)
+        self.assertGreaterEqual(api_json.call_count, 7)
 
     def test_api_reader_tries_web_interface_noftp_directory(self):
         config = {
@@ -70,15 +89,23 @@ class NitradoSourceTests(unittest.TestCase):
             "nitrado_service_id": "20220220",
             "admin_log_path": "dayzxb/config",
         }
-        with patch.object(dayz_sources, "_api_json", side_effect=[
-            {"entries": []},
-            {"entries": []},
-            {"entries": []},
-            {"entries": [
-                {"name": "DayZServer_X1_x64_2026-12-11_00-20-26.ADM"}
-            ]},
-            {"token": {"url": "https://download.example/file", "token": "temporary"}},
-        ]) as api_json, patch.object(dayz_sources.urllib.request, "urlopen") as open_url:
+
+        def fake_api_json(_config, path):
+            if path.startswith("file_server/list?"):
+                from urllib.parse import parse_qs, urlsplit
+                params = parse_qs(urlsplit(path).query)
+                if (
+                    params.get("dir") == ["/games/ni9706689_1/noftp/dayzxb/config"]
+                    and "search" not in params
+                ):
+                    return {"entries": [
+                        {"name": "DayZServer_X1_x64_2026-12-11_00-20-26.ADM"}
+                    ]}
+                return {"entries": []}
+            return {"token": {"url": "https://download.example/file", "token": "temporary"}}
+
+        with patch.object(dayz_sources, "_api_json", side_effect=fake_api_json) as api_json, \
+             patch.object(dayz_sources.urllib.request, "urlopen") as open_url:
             class Response:
                 def __enter__(self): return self
                 def __exit__(self, *args): return False
@@ -89,10 +116,11 @@ class NitradoSourceTests(unittest.TestCase):
             logs,
             [("DayZServer_X1_x64_2026-12-11_00-20-26.ADM", "fresh web-interface log")],
         )
-        self.assertIn(
-            "dir=%2Fgames%2Fni9706689_1%2Fnoftp%2Fdayzxb%2Fconfig",
-            api_json.call_args_list[3].args[1],
-        )
+        self.assertEqual(open_url.call_count, 1)
+        self.assertTrue(any(
+            "dir=%2Fgames%2Fni9706689_1%2Fnoftp%2Fdayzxb%2Fconfig" in call.args[1]
+            for call in api_json.call_args_list
+        ))
 
     def test_latest_adm_prefers_modified_at_metadata(self):
         entries = [
