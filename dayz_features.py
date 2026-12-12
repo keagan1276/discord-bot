@@ -630,6 +630,39 @@ def register_dayz_commands(bot):
         if len(hex_colour) != 6 or any(char not in "0123456789abcdefABCDEF" for char in hex_colour):
             return await reply(interaction, "Enter a valid hex colour code, such as #FF5733.")
         faction_colour = discord.Colour(int(hex_colour, 16))
+        if _faction_for(guild_data(interaction.guild_id), interaction.user.id)[0]:
+            return await reply(interaction, "You already belong to a faction.")
+        if key in guild_data(interaction.guild_id).get("factions", {}):
+            return await reply(interaction, "That faction name already exists.")
+
+        managed_role = role is None
+        if role is None:
+            try:
+                role = await interaction.guild.create_role(name=f"Faction · {name[:80]}", colour=faction_colour, reason="Automatic role for a new DayZ faction")
+            except discord.Forbidden:
+                return await reply(interaction, "I need Manage Roles permission to create the faction role.")
+        slug = "".join(char.lower() if char.isalnum() else "-" for char in name.strip()).strip("-")
+        while "--" in slug:
+            slug = slug.replace("--", "-")
+        channel_name = f"{slug[:88] or 'faction'}-radar"
+        overwrites = {
+            interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False),
+            role: discord.PermissionOverwrite(view_channel=True, read_message_history=True, send_messages=True),
+        }
+        if interaction.guild.me:
+            overwrites[interaction.guild.me] = discord.PermissionOverwrite(view_channel=True, read_message_history=True, send_messages=True, manage_channels=True)
+        try:
+            radar_channel = await interaction.guild.create_text_channel(
+                channel_name, overwrites=overwrites,
+                topic=f"Private radar channel for {name.strip()}",
+                reason=f"Automatic radar channel for DayZ faction {name.strip()}",
+            )
+        except (discord.Forbidden, discord.HTTPException):
+            if managed_role:
+                try: await role.delete(reason="Faction channel creation failed")
+                except discord.HTTPException: pass
+            return await reply(interaction, "I couldn't create the faction radar channel. Check my Manage Channels permission.")
+
         def apply(g):
             if _faction_for(g, interaction.user.id)[0]:
                 return "You already belong to a faction."
@@ -637,18 +670,16 @@ def register_dayz_commands(bot):
                 return "That faction name already exists."
             g["factions"][key] = {
                 "name": name.strip(), "leader_id": str(interaction.user.id), "co_leader_id": None,
-                "members": [], "flag": flag, "role_id": str(role.id) if role else None, "motto": motto[:120], "balance": 0,
+                "members": [], "flag": flag, "role_id": str(role.id), "role_managed": managed_role,
+                "radar_channel_id": str(radar_channel.id), "motto": motto[:120], "balance": 0,
                 "permissions": {}, "wins": [],
             }
             return None
-        if role is None:
-            try:
-                role = await interaction.guild.create_role(name=f"Faction · {name[:80]}", colour=faction_colour, reason="Automatic role for a new DayZ faction")
-            except discord.Forbidden:
-                return await reply(interaction, "I need Manage Roles permission to create the faction role. Please grant it or supply an existing role.")
         error = _mutate(interaction.guild_id, apply)
         if error:
-            if role and role.name.startswith("Faction · "):
+            try: await radar_channel.delete(reason="Faction creation did not complete")
+            except discord.HTTPException: pass
+            if managed_role:
                 try: await role.delete(reason="Faction creation did not complete")
                 except discord.HTTPException: pass
             return await reply(interaction, error)
@@ -656,7 +687,39 @@ def register_dayz_commands(bot):
             await interaction.user.add_roles(role, reason="Faction creator")
         except discord.HTTPException:
             pass
-        await reply(interaction, f"Created faction {flag} **{name}** ({role.mention}). You are its leader.")
+        await reply(interaction, f"Created faction {flag} **{name}** ({role.mention}) and private radar channel {radar_channel.mention}. You are its leader.")
+
+    @faction.command(name="remove", description="Admin: remove a faction, its radar channel and its managed role")
+    async def faction_remove(interaction: discord.Interaction, name: str):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can remove factions.")
+        faction_record = guild_data(interaction.guild_id).get("factions", {}).get(name.casefold())
+        if not faction_record:
+            return await reply(interaction, "Faction not found.")
+        role_id = faction_record.get("role_id")
+        channel_id = faction_record.get("radar_channel_id")
+        def remove_record(g):
+            return g.setdefault("factions", {}).pop(name.casefold(), None)
+        _mutate(interaction.guild_id, remove_record)
+        role = interaction.guild.get_role(int(role_id)) if role_id else None
+        if role:
+            for member in list(role.members):
+                try:
+                    await member.remove_roles(role, reason=f"DayZ faction {name} removed")
+                except discord.HTTPException:
+                    pass
+            if faction_record.get("role_managed"):
+                try:
+                    await role.delete(reason=f"DayZ faction {name} removed")
+                except discord.HTTPException:
+                    pass
+        channel = interaction.guild.get_channel(int(channel_id)) if channel_id else None
+        if channel:
+            try:
+                await channel.delete(reason=f"DayZ faction {name} removed")
+            except discord.HTTPException:
+                pass
+        await reply(interaction, f"Removed faction **{faction_record.get('name', name)}** and its radar channel. Its saved faction membership and permissions were cleared; player stats and links were kept.")
 
     @faction.command(name="set-role", description="Admin: set or repair the Discord role for an existing faction")
     async def faction_set_role(interaction: discord.Interaction, faction_name: str, role: discord.Role):
