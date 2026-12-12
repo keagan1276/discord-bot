@@ -491,11 +491,17 @@ def register_dayz_commands(bot):
             # This must be a dedicated radar channel: remove old explicit grants
             # so a different faction cannot retain access from an earlier setup.
             for target in list(channel.overwrites):
-                if target == interaction.guild.default_role or target == interaction.guild.me or target == faction_role:
+                if target == interaction.guild.default_role or target == interaction.guild.me:
                     continue
-                await channel.set_permissions(
-                    target, view_channel=False, read_message_history=False, send_messages=False
-                )
+                if audience.value == "public":
+                    # Public radar channels must not retain stale explicit denies.
+                    await channel.set_permissions(target, overwrite=None)
+                elif target != faction_role:
+                    # Faction/admin channels must not retain stale grants from
+                    # previous radar roles or individual members.
+                    await channel.set_permissions(
+                        target, view_channel=False, read_message_history=False, send_messages=False
+                    )
             await channel.set_permissions(
                 interaction.guild.default_role,
                 view_channel=(audience.value == "public"),
