@@ -686,25 +686,6 @@ def register_dayz_commands(bot):
         await reply(interaction, f"Radar **{name}** visibility set to **{visibility.name}**.")
 
 
-    @radar.command(name="allow-role", description="Allow a Discord role to view radar alerts")
-    async def radar_allow_role(interaction: discord.Interaction, role: discord.Role):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can change radar access.")
-        g = guild_data(interaction.guild_id)
-        channel = interaction.guild.get_channel(int(g.get("radar_channel_id", 0))) if g.get("radar_channel_id") else None
-        if not isinstance(channel, discord.TextChannel):
-            return await reply(interaction, "Set a radar channel first with /radar set-channel.")
-        try:
-            await channel.set_permissions(interaction.guild.default_role, view_channel=False, send_messages=False)
-            await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
-        except discord.Forbidden:
-            return await reply(interaction, "I need Manage Channels permission to configure radar visibility.")
-        def apply(current):
-            roles = current.setdefault("radar_roles", [])
-            if str(role.id) not in roles: roles.append(str(role.id))
-        _mutate(interaction.guild_id, apply)
-        await reply(interaction, f"{role.mention} can now view {channel.mention}.")
-
     @radar.command(name="remove-role", description="Remove a role's radar access")
     async def radar_remove_role(interaction: discord.Interaction, role: discord.Role):
         if not _admin(interaction):
