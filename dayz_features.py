@@ -266,6 +266,51 @@ def register_dayz_commands(bot):
         else:
             await interaction.response.send_message(message, ephemeral=ephemeral)
 
+    @bot.tree.command(name="link-player", description="Link your own Xbox DayZ gamertag")
+    @app_commands.describe(gamertag="Your exact Xbox DayZ gamertag")
+    async def link_dayz_player(interaction: discord.Interaction, gamertag: str):
+        if interaction.guild is None:
+            return await reply(interaction, "Use this command in your DayZ Discord server.")
+        clean = gamertag.strip()
+        if not clean or len(clean) > 64:
+            return await reply(interaction, "Enter a gamertag between 1 and 64 characters.")
+        normalized = clean.casefold()
+        def apply(g):
+            links = g.setdefault("player_links", {})
+            owner = links.get(normalized)
+            if owner and str(owner) != str(interaction.user.id):
+                return "That gamertag is already linked to another Discord account. Ask a server admin for help if this is a mistake."
+            for existing_name, existing_owner in links.items():
+                if str(existing_owner) == str(interaction.user.id) and existing_name != normalized:
+                    return f"You already linked **{existing_name}**. Unlink it first with /unlink-player."
+            links[normalized] = str(interaction.user.id)
+            for record in g.get("player_stats", {}).values():
+                if str(record.get("name", "")).casefold() == normalized:
+                    record["discord_id"] = str(interaction.user.id)
+            for record in g.get("playtime", {}).values():
+                if str(record.get("name", "")).casefold() == normalized:
+                    record["discord_id"] = str(interaction.user.id)
+            return None
+        error = _mutate(interaction.guild_id, apply)
+        await reply(interaction, error or f"Linked **{clean}** to your Discord account. You can now use /whereami and /stats without joining a faction.")
+
+    @bot.tree.command(name="unlink-player", description="Unlink your Xbox DayZ gamertag")
+    async def unlink_dayz_player(interaction: discord.Interaction):
+        if interaction.guild is None:
+            return await reply(interaction, "Use this command in your DayZ Discord server.")
+        def apply(g):
+            links = g.setdefault("player_links", {})
+            owned = [name for name, owner in links.items() if str(owner) == str(interaction.user.id)]
+            for name in owned:
+                links.pop(name, None)
+            for records in (g.get("player_stats", {}), g.get("playtime", {})):
+                for record in records.values():
+                    if str(record.get("discord_id", "")) == str(interaction.user.id):
+                        record.pop("discord_id", None)
+            return owned
+        owned = _mutate(interaction.guild_id, apply)
+        await reply(interaction, "Your DayZ gamertag has been unlinked." if owned else "You don't currently have a linked DayZ gamertag.")
+
     # Zones: each zone owns its radius, ban switch and independent ignore list.
     @zone.command(name="create", description="Create a zone at map coordinates")
     @app_commands.describe(name="Zone name", zone_type="trader, faction, event or safe", x="Map X coordinate", z="Map Z coordinate", radius="Radius in metres")
