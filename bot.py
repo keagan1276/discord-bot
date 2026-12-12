@@ -25,7 +25,7 @@ import io
 import posixpath
 
 import dayz_features
-from nitrado_files import target_exists as nitrado_target_exists, upload_file as nitrado_upload_file
+from nitrado_files import target_exists as nitrado_target_exists, upload_file as nitrado_upload_file, list_directories as nitrado_list_directories
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
 from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, guild_data as dayz_guild_data
@@ -8474,6 +8474,51 @@ async def add_file_to_custom_command(
         ),
         view=view,
     )
+
+
+@add_file_to_custom_command.autocomplete("folder")
+async def add_file_to_custom_folder_autocomplete(
+    interaction: discord.Interaction,
+    current: str,
+):
+    """Suggest existing directories from the configured Nitrado file root."""
+    if interaction.guild_id is None:
+        return []
+
+    config = _dz_servers().get(str(interaction.guild_id), {})
+    if not isinstance(config, dict) or not str(config.get("nitrado_api_token", "")).strip():
+        return []
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not service_id.isdigit():
+        return []
+
+    typed = str(current or "").replace("\\", "/").strip().lstrip("/")
+    if typed.endswith("/"):
+        parent = typed.rstrip("/")
+        prefix = ""
+    elif "/" in typed:
+        parent, prefix = typed.rsplit("/", 1)
+    else:
+        parent, prefix = "", typed
+
+    try:
+        folders = await asyncio.to_thread(
+            nitrado_list_directories, config, service_id, parent
+        )
+    except Exception as exc:
+        print(f"Nitrado folder autocomplete unavailable: {type(exc).__name__}")
+        return []
+
+    choices = []
+    for folder_name in folders:
+        if not folder_name.casefold().startswith(prefix.casefold()):
+            continue
+        relative = f"{parent}/{folder_name}" if parent else folder_name
+        if len(relative) <= 100:
+            choices.append(app_commands.Choice(name=relative[:100], value=relative))
+        if len(choices) >= 25:
+            break
+    return choices
 
 
 # ------------------- DAYZ ADMIN WIPE COMMANDS -------------------
