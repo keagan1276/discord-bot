@@ -167,23 +167,39 @@ def ensure_directory(config, service_id, folder):
     return current
 
 def upload_file(config, service_id, folder, filename, content):
-    """Upload raw bytes using Nitrado's short-lived upload token."""
-    directory = ensure_directory(config, service_id, folder)
+    """Upload raw bytes using Nitrado's short-lived upload token.
+
+    Keep failures separated by stage so permission errors identify whether
+    Nitrado rejected folder access, token creation, or the actual byte upload.
+    """
+    try:
+        directory = ensure_directory(config, service_id, folder)
+    except Exception as exc:
+        raise RuntimeError(f"Nitrado folder access/check failed: {exc}") from exc
+
     filename = safe_filename(filename)
     if not isinstance(content, (bytes, bytearray)) or not content:
         raise ValueError("The attached file is empty or could not be read.")
-    token_data = _api_json(
-        config,
-        service_id,
-        "file_server/upload",
-        method="POST",
-        params={"path": directory, "file": filename},
-    )
+
+    try:
+        token_data = _api_json(
+            config,
+            service_id,
+            "file_server/upload",
+            method="POST",
+            params={"path": directory, "file": filename},
+        )
+    except Exception as exc:
+        raise RuntimeError(
+            f"Nitrado rejected the upload-token request (File Server upload permission): {exc}"
+        ) from exc
+
     upload_token = token_data.get("token") or {}
     upload_url = upload_token.get("url")
     upload_secret = upload_token.get("token")
     if not upload_url or not upload_secret:
         raise RuntimeError("Nitrado did not return a valid file upload token.")
+
     request = urllib.request.Request(
         str(upload_url),
         data=bytes(content),
@@ -197,9 +213,15 @@ def upload_file(config, service_id, folder, filename, content):
     try:
         with urllib.request.urlopen(request, timeout=90) as response:
             if response.status < 200 or response.status >= 300:
-                raise RuntimeError(f"Nitrado file upload returned HTTP {response.status}.")
+                raise RuntimeError(
+                    f"Nitrado issued an upload token, but the file transfer returned HTTP {response.status}."
+                )
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"Nitrado file upload returned HTTP {exc.code}.") from exc
+        raise RuntimeError(
+            f"Nitrado issued an upload token, but the file transfer returned HTTP {exc.code}."
+        ) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise RuntimeError(f"Nitrado file upload failed: {exc}") from exc
+        raise RuntimeError(
+            f"Nitrado issued an upload token, but the file transfer failed: {exc}"
+        ) from exc
     return posixpath.join(directory, filename)
