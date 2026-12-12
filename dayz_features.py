@@ -61,7 +61,6 @@ FLAG_OPTIONS = (
     ("Flag_Zenit", "Chernarus"),
 )
 PERMISSIONS = ("bank", "zone_ignore_add", "zone_ignore_remove", "zone_ignore_view", "manage_members")
-RADAR_PERMISSIONS = ("view", "ignore_add", "ignore_remove", "ignore_view")
 
 
 def _read():
@@ -146,7 +145,7 @@ def record_kill(guild_id, event):
 
 
 async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
-    """Track entry/exit transitions independently for every configured radar."""
+    """Send entry/exit alerts independently for each configured radar."""
     if not positions:
         return
     g = guild_data(guild_id)
@@ -154,49 +153,53 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
     if guild is None:
         return
     presence = g.setdefault("zone_presence", {})
-    links = g.get("player_links", {})
     radars = [(key, zone) for key, zone in g.get("zones", {}).items()
               if zone.get("type") == "radar" and zone.get("channel_id")]
     if not radars:
         return
-    if not g.get("zone_baseline_initialized"):
-        for key, zone in radars:
-            for guid, player in positions.items():
-                try:
-                    presence[f"{key}:{guid}"] = math.hypot(float(player["x"])-float(zone["x"]), float(player["z"])-float(zone["z"])) <= float(zone["radius"])
-                except (KeyError, TypeError, ValueError):
-                    continue
-        _mutate(guild_id, lambda current: current.update(zone_presence=presence, zone_baseline_initialized=True))
-        return
+
     changed = False
     for key, zone in radars:
         channel = guild.get_channel(int(zone["channel_id"]))
         if not isinstance(channel, discord.TextChannel):
             continue
+        baseline = not zone.get("baseline_initialized", False)
         for guid, player in positions.items():
             try:
                 x, z = float(player["x"]), float(player["z"])
-                inside = math.hypot(x-float(zone["x"]), z-float(zone["z"])) <= float(zone["radius"])
+                inside = math.hypot(x - float(zone["x"]), z - float(zone["z"])) <= float(zone["radius"])
             except (KeyError, TypeError, ValueError):
                 continue
             state_key = f"{key}:{guid}"
             was_inside = bool(presence.get(state_key, False))
             presence[state_key] = inside
             changed = True
-            discord_id = links.get(str(player.get("name", "")).casefold())
-            ignored = bool(discord_id and str(discord_id) in {str(v) for v in zone.get("ignore", [])})
-            if ignored:
-                continue
-            if inside == was_inside:
+            if baseline or inside == was_inside:
                 continue
             y = float(player.get("y", 0))
             coords = f"X {x:.0f} · Y {y:.1f} · Z {z:.0f}"
             terrain = "livonia/" if "livonia" in str(map_name).casefold() or "enoch" in str(map_name).casefold() else ""
-            link = f"https://www.izurvive.com/{terrain}#location={x:.1f};{z:.1f};5"
-            event = "entered" if inside else "left"
-            await channel.send(f"📡 **{zone.get('name', key)} · Zone {event.upper()}**\n**{str(player.get('name', 'Player'))[:64]}** · [{coords}]({link})")
+            map_link = f"https://www.izurvive.com/{terrain}#location={x:.1f};{z:.1f};5"
+            event = "ENTERED" if inside else "LEFT"
+            try:
+                await channel.send(
+                    f"📡 **{zone.get('name', key)} · PLAYER {event}**\n"
+                    f"**{str(player.get('name', 'Player'))[:64]}** · [{coords}]({map_link})"
+                )
+            except discord.HTTPException:
+                continue
+        if baseline:
+            zone["baseline_initialized"] = True
+            changed = True
+
     if changed:
-        _mutate(guild_id, lambda current: current.update(zone_presence=presence))
+        def save(current):
+            current["zone_presence"] = presence
+            for key, zone in radars:
+                stored = current.get("zones", {}).get(key)
+                if stored is not None and zone.get("baseline_initialized"):
+                    stored["baseline_initialized"] = True
+        _mutate(guild_id, save)
 
 
 def record_playtime(guild_id, event):
@@ -446,276 +449,153 @@ def register_dayz_commands(bot):
         members = [f"<@{uid}>" for uid in z.get("ignore", [])]
         await reply(interaction, f"**{z['name']} ignore list**\n" + ("\n".join(members) if members else "No ignored members."))
 
-    # Named radars are stored as zones, with a full XYZ centre and leader delegation.
-    @radar.command(name="create", description="Admin: create a named radar with XYZ, radius, channel and visibility")
-    @app_commands.choices(visibility=[
-        app_commands.Choice(name="Admins only", value="admin"),
+    # Simple radar setup: one radar, one channel, one audience.
+    @radar.command(name="create", description="Create a private faction, admin, or public radar")
+    @app_commands.choices(audience=[
         app_commands.Choice(name="Faction only", value="faction"),
-        app_commands.Choice(name="Public", value="public"),
+        app_commands.Choice(name="Admins only", value="admin"),
+        app_commands.Choice(name="Everyone", value="public"),
     ])
-    async def radar_create(interaction: discord.Interaction, name: str, x: float, y: float, z: float, radius: app_commands.Range[int, 25, 10000], channel: discord.TextChannel, visibility: app_commands.Choice[str]):
+    @app_commands.describe(
+        name="A unique radar name",
+        x="DayZ map X coordinate",
+        y="DayZ map Y coordinate",
+        z="DayZ map Z coordinate",
+        radius="Detection radius in metres",
+        channel="Dedicated Discord channel for this radar",
+        audience="Who can view this radar channel",
+        faction_role="Required for faction-only radars",
+    )
+    async def radar_create(
+        interaction: discord.Interaction,
+        name: str,
+        x: float,
+        y: float,
+        z: float,
+        radius: app_commands.Range[int, 25, 10000],
+        channel: discord.TextChannel,
+        audience: app_commands.Choice[str],
+        faction_role: discord.Role = None,
+    ):
         if not _admin(interaction):
             return await reply(interaction, "Only Discord admins can create radars.")
         key = name.strip().casefold()
         if not key or len(key) > 40 or not (0 <= x <= 20000 and 0 <= z <= 20000):
-            return await reply(interaction, "Use a radar name up to 40 characters and valid DayZ X/Z coordinates.")
+            return await reply(interaction, "Enter a name up to 40 characters and valid DayZ X/Z coordinates.")
+        if audience.value == "faction" and faction_role is None:
+            return await reply(interaction, "Choose the faction's Discord role for a faction-only radar.")
         if _zone(guild_data(interaction.guild_id), name):
-            return await reply(interaction, "A zone or radar with that name already exists. Choose a unique name.")
+            return await reply(interaction, "That name is already in use. Choose another radar name.")
+
         try:
-            await channel.set_permissions(interaction.guild.default_role, view_channel=(visibility.value == "public"), send_messages=False)
+            # This must be a dedicated radar channel: remove old explicit grants
+            # so a different faction cannot retain access from an earlier setup.
+            for target in list(channel.overwrites):
+                if target == interaction.guild.default_role or target == interaction.guild.me or target == faction_role:
+                    continue
+                await channel.set_permissions(
+                    target, view_channel=False, read_message_history=False, send_messages=False
+                )
+            await channel.set_permissions(
+                interaction.guild.default_role,
+                view_channel=(audience.value == "public"),
+                read_message_history=(audience.value == "public"),
+                send_messages=False,
+            )
+            if faction_role:
+                if audience.value == "faction":
+                    await channel.set_permissions(
+                        faction_role, view_channel=True, read_message_history=True, send_messages=False
+                    )
+                else:
+                    await channel.set_permissions(faction_role, overwrite=None)
             if interaction.guild.me:
-                await channel.set_permissions(interaction.guild.me, view_channel=True, read_message_history=True, send_messages=True)
+                await channel.set_permissions(
+                    interaction.guild.me, view_channel=True, read_message_history=True, send_messages=True
+                )
         except discord.Forbidden:
-            return await reply(interaction, "I need Manage Channels permission to configure radar channel visibility.")
+            return await reply(interaction, "I need Manage Channels permission to secure that radar channel.")
+        except discord.HTTPException:
+            return await reply(interaction, "Discord couldn't update that channel's permissions. No radar was created.")
+
         def apply(g):
             g.setdefault("zones", {})[key] = {
-                "name": name.strip(), "type": "radar", "x": x, "y": y, "z": z,
-                "radius": int(radius), "ban_enabled": False, "ignore": [],
-                "radar_permissions": [], "share_permissions": False,
-                "channel_id": str(channel.id), "visibility": visibility.value,
-                "zone_baseline_initialized": False,
+                "name": name.strip(),
+                "type": "radar",
+                "x": float(x), "y": float(y), "z": float(z),
+                "radius": int(radius),
+                "channel_id": str(channel.id),
+                "visibility": audience.value,
+                "faction_role_id": str(faction_role.id) if audience.value == "faction" else None,
+                "ignore": [],
+                "baseline_initialized": False,
             }
+            g.setdefault("zone_presence", {})
         _mutate(interaction.guild_id, apply)
-        await reply(interaction, f"Created radar **{name}** in {channel.mention} · {visibility.name} · radius {radius}m. Assign its faction with /radar assign-leader.")
+        audience_text = faction_role.mention if audience.value == "faction" else audience.name
+        await reply(
+            interaction,
+            f"Created **{name}** in {channel.mention}. Audience: {audience_text}. "
+            f"Radius: **{radius}m**. It detects all players, regardless of faction."
+        )
 
+    @radar.command(name="list", description="List all configured radars")
+    async def radar_list(interaction: discord.Interaction):
+        records = [
+            zone for zone in guild_data(interaction.guild_id).get("zones", {}).values()
+            if zone.get("type") == "radar"
+        ]
+        if not records:
+            return await reply(interaction, "No radars are configured. Use /radar create to add one.")
+        lines = []
+        for zone in records:
+            audience = (
+                f"Faction role <@&{zone.get('faction_role_id')}>"
+                if zone.get("visibility") == "faction" and zone.get("faction_role_id")
+                else {"admin": "Admins", "public": "Everyone"}.get(zone.get("visibility"), "Admins")
+            )
+            lines.append(
+                f"**{zone.get('name', 'Unnamed')}** · {audience} · {zone.get('radius', 0)}m · "
+                f"<#{zone.get('channel_id')}> · X {zone.get('x', 0):.0f}, Z {zone.get('z', 0):.0f}"
+            )
+        await reply(interaction, "\n".join(lines))
 
-    @radar.command(name="assign-leader", description="Admin: appoint a faction leader to manage a radar")
-    async def radar_assign_leader(interaction: discord.Interaction, name: str, faction_name: str):
+    @radar.command(name="delete", description="Delete one radar")
+    async def radar_delete(interaction: discord.Interaction, name: str):
         if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can appoint radar leaders.")
+            return await reply(interaction, "Only Discord admins can delete radars.")
+        key = name.strip().casefold()
         def apply(g):
-            z = _zone(g, name)
-            f = g.setdefault("factions", {}).get(faction_name.casefold())
-            if not z or z.get("type") != "radar": return "Radar not found."
-            if not f: return "Faction not found."
-            z["leader_id"] = str(f.get("leader_id"))
-            z["faction_key"] = faction_name.casefold()
-            z.setdefault("radar_permissions", [])
-            return None
-        error = _mutate(interaction.guild_id, apply)
-        if error:
-            return await reply(interaction, error)
-        current = guild_data(interaction.guild_id)
-        radar_record = _zone(current, name)
-        faction_record = current.get("factions", {}).get(faction_name.casefold(), {})
-        channel = interaction.guild.get_channel(int(radar_record.get("channel_id", 0))) if radar_record and radar_record.get("channel_id") else None
-        role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
-        if isinstance(channel, discord.TextChannel):
-            try:
-                if role and radar_record.get("visibility", "admin") == "faction":
-                    await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
-                elif role:
-                    await channel.set_permissions(role, overwrite=None)
-            except discord.Forbidden:
-                return await reply(interaction, f"Faction assigned, but I couldn't configure {channel.mention}. Check Manage Channels.")
-        await reply(interaction, f"Assigned **{faction_name}** to radar **{name}**. Its faction role can view this radar channel; other factions cannot. The radar still detects all players.")
-
-    @radar.command(name="update", description="Admin: update a radar's XYZ centre and radius")
-    async def radar_update(interaction: discord.Interaction, name: str, x: float, y: float, z: float, radius: app_commands.Range[int, 25, 10000]):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can update radar settings.")
-        if not (0 <= x <= 20000 and 0 <= z <= 20000):
-            return await reply(interaction, "Use valid DayZ X/Z map coordinates.")
-        def apply(g):
-            record = _zone(g, name)
-            if not record or record.get("type") != "radar": return False
-            record.update(x=x, y=y, z=z, radius=int(radius))
-            record["zone_baseline_initialized"] = False
+            record = g.get("zones", {}).get(key)
+            if not record or record.get("type") != "radar":
+                return False
+            del g["zones"][key]
+            prefix = key + ":"
+            g["zone_presence"] = {
+                state: value for state, value in g.get("zone_presence", {}).items()
+                if not state.startswith(prefix)
+            }
             return True
         if not _mutate(interaction.guild_id, apply):
             return await reply(interaction, "Radar not found.")
-        await reply(interaction, f"Updated **{name}** to X {x:.1f}, Y {y:.1f}, Z {z:.1f}, radius {radius}m.")
+        await reply(interaction, f"Deleted radar **{name}**.")
 
-    @radar.command(name="leader-permission", description="Admin: grant or remove a radar permission for its faction leader")
-    @app_commands.choices(permission=[app_commands.Choice(name=v.replace("_", " ").title(), value=v) for v in RADAR_PERMISSIONS])
-    async def radar_leader_permission(interaction: discord.Interaction, name: str, permission: app_commands.Choice[str], enabled: bool):
+    @radar.command(name="clear", description="Remove every radar and reset radar tracking")
+    async def radar_clear(interaction: discord.Interaction):
         if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can change delegated radar permissions.")
+            return await reply(interaction, "Only Discord admins can clear radars.")
         def apply(g):
-            z = _zone(g, name)
-            if not z or z.get("type") != "radar": return False
-            values = z.setdefault("radar_permissions", [])
-            if enabled and permission.value not in values: values.append(permission.value)
-            if not enabled: z["radar_permissions"] = [v for v in values if v != permission.value]
+            g["zones"] = {
+                key: value for key, value in g.get("zones", {}).items()
+                if value.get("type") != "radar"
+            }
+            g["zone_presence"] = {}
+            g.pop("zone_baseline_initialized", None)
+            g["radar_roles"] = []
+            g.pop("radar_channel_id", None)
             return True
-        if not _mutate(interaction.guild_id, apply):
-            return await reply(interaction, "Radar not found.")
-        current = guild_data(interaction.guild_id)
-        radar_record = _zone(current, name)
-        leader = interaction.guild.get_member(int(radar_record.get("leader_id", 0))) if radar_record and radar_record.get("leader_id") else None
-        channel = interaction.guild.get_channel(int(radar_record.get("channel_id", 0))) if radar_record and radar_record.get("channel_id") else None
-        if permission.value == "view" and isinstance(channel, discord.TextChannel):
-            try:
-                if leader:
-                    if enabled:
-                        await channel.set_permissions(leader, view_channel=True, read_message_history=True, send_messages=False)
-                    else:
-                        await channel.set_permissions(leader, overwrite=None)
-                faction_record = current.get("factions", {}).get(radar_record.get("faction_key", ""), {}) if radar_record else {}
-                role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
-                if role and radar_record and radar_record.get("share_permissions"):
-                    if enabled:
-                        await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
-                    else:
-                        await channel.set_permissions(role, overwrite=None)
-            except discord.Forbidden:
-                return await reply(interaction, "Permission saved, but I couldn't update the radar channel access. Check Manage Channels.")
-        await reply(interaction, f"Radar **{name}** leader permission **{permission.value}** {'enabled' if enabled else 'removed'}.")
-
-    def _radar_allowed(guild_data_value, user_id, radar_zone, permission):
-        if str(user_id) == str(radar_zone.get("leader_id")) and permission in radar_zone.get("radar_permissions", []):
-            return True
-        faction = guild_data_value.get("factions", {}).get(radar_zone.get("faction_key", ""), {})
-        if radar_zone.get("share_permissions") and str(user_id) in faction.get("members", []) and permission in radar_zone.get("radar_permissions", []):
-            return True
-        return False
-
-    @radar.command(name="share-permissions", description="Faction leader: share this radar's granted permissions with faction members")
-    async def radar_share_permissions(interaction: discord.Interaction, name: str, enabled: bool):
-        def apply(g):
-            z = _zone(g, name)
-            if not z or z.get("type") != "radar": return "Radar not found."
-            faction = g.get("factions", {}).get(z.get("faction_key", ""), {})
-            if not _admin(interaction) and str(interaction.user.id) != str(faction.get("leader_id")):
-                return "Only the assigned faction leader or a Discord admin can change permission sharing."
-            z["share_permissions"] = bool(enabled)
-            return None
-        error = _mutate(interaction.guild_id, apply)
-        if error:
-            return await reply(interaction, error)
-        current = guild_data(interaction.guild_id)
-        radar_record = _zone(current, name)
-        faction_record = current.get("factions", {}).get(radar_record.get("faction_key", ""), {}) if radar_record else {}
-        role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
-        channel = interaction.guild.get_channel(int(radar_record.get("channel_id", 0))) if radar_record and radar_record.get("channel_id") else None
-        if role and isinstance(channel, discord.TextChannel):
-            try:
-                if enabled and "view" in radar_record.get("radar_permissions", []):
-                    await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
-                else:
-                    await channel.set_permissions(role, overwrite=None)
-            except discord.Forbidden:
-                return await reply(interaction, "Permission sharing was saved, but I couldn't update the radar channel's role permissions. Check Manage Channels.")
-        await reply(interaction, f"Radar **{name}** permissions sharing {'enabled' if enabled else 'disabled'}.")
-
-    @radar.command(name="ignore-add", description="Radar manager: add a member to the radar ignore list")
-    async def radar_ignore_add(interaction: discord.Interaction, name: str, member: discord.Member):
-        def apply(g):
-            z = _zone(g, name)
-            if not z or z.get("type") != "radar": return "Radar not found."
-            if not (_admin(interaction) or _radar_allowed(g, interaction.user.id, z, "ignore_add")): return "You do not have permission to edit this radar ignore list."
-            values = z.setdefault("ignore", [])
-            if str(member.id) not in values: values.append(str(member.id))
-            return None
-        error = _mutate(interaction.guild_id, apply)
-        await reply(interaction, error or f"Added {member.mention} to **{name}**'s ignore list.")
-
-    @radar.command(name="ignore-remove", description="Radar manager: remove a member from the radar ignore list")
-    async def radar_ignore_remove(interaction: discord.Interaction, name: str, member: discord.Member):
-        def apply(g):
-            z = _zone(g, name)
-            if not z or z.get("type") != "radar": return "Radar not found."
-            if not (_admin(interaction) or _radar_allowed(g, interaction.user.id, z, "ignore_remove")): return "You do not have permission to edit this radar ignore list."
-            z["ignore"] = [v for v in z.get("ignore", []) if v != str(member.id)]
-            return None
-        error = _mutate(interaction.guild_id, apply)
-        await reply(interaction, error or f"Removed {member.mention} from **{name}**'s ignore list.")
-
-    @radar.command(name="ignore-list", description="View a radar ignore list")
-    async def radar_ignore_list(interaction: discord.Interaction, name: str):
-        g = guild_data(interaction.guild_id)
-        z = _zone(g, name)
-        if not z or z.get("type") != "radar":
-            return await reply(interaction, "Radar not found.")
-        if not (_admin(interaction) or _radar_allowed(g, interaction.user.id, z, "ignore_view")):
-            return await reply(interaction, "You do not have permission to view this radar ignore list.")
-        entries = [f"<@{uid}>" for uid in z.get("ignore", [])]
-        await reply(interaction, f"**{name} ignore list**\n" + ("\n".join(entries) if entries else "No ignored members."))
-
-    # Radar visibility can be restricted to explicitly approved Discord roles.
-    @radar.command(name="set-channel", description="Admin: change the output channel for one radar")
-    async def radar_set_channel(interaction: discord.Interaction, name: str, channel: discord.TextChannel):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can configure radar channels.")
-        def apply(g):
-            z = _zone(g, name)
-            if not z or z.get("type") != "radar": return False
-            z["channel_id"] = str(channel.id)
-            return True
-        if not _mutate(interaction.guild_id, apply):
-            return await reply(interaction, "Radar not found.")
-        record = _zone(guild_data(interaction.guild_id), name)
-        visibility = record.get("visibility", "admin")
-        faction_record = guild_data(interaction.guild_id).get("factions", {}).get(record.get("faction_key", ""), {})
-        role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
-        try:
-            await channel.set_permissions(interaction.guild.default_role, view_channel=(visibility == "public"), send_messages=False)
-            if role:
-                if visibility == "faction":
-                    await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
-                else:
-                    await channel.set_permissions(role, overwrite=None)
-            if interaction.guild.me:
-                await channel.set_permissions(interaction.guild.me, view_channel=True, read_message_history=True, send_messages=True)
-        except discord.Forbidden:
-            return await reply(interaction, "Radar channel was saved, but I couldn't apply its visibility. Check Manage Channels.")
-        await reply(interaction, f"Radar **{name}** will now post in {channel.mention} with **{visibility}** visibility.")
-
-    @radar.command(name="set-visibility", description="Admin: set who can receive and view a radar")
-    @app_commands.choices(visibility=[
-        app_commands.Choice(name="Admins only", value="admin"),
-        app_commands.Choice(name="Faction only", value="faction"),
-        app_commands.Choice(name="Public", value="public"),
-    ])
-    async def radar_set_visibility(interaction: discord.Interaction, name: str, visibility: app_commands.Choice[str]):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can change radar visibility.")
-        def apply(g):
-            z = _zone(g, name)
-            if not z or z.get("type") != "radar": return False
-            z["visibility"] = visibility.value
-            z["zone_baseline_initialized"] = False
-            return True
-        if not _mutate(interaction.guild_id, apply):
-            return await reply(interaction, "Radar not found.")
-        current = guild_data(interaction.guild_id)
-        record = _zone(current, name)
-        channel = interaction.guild.get_channel(int(record.get("channel_id", 0))) if record and record.get("channel_id") else None
-        if isinstance(channel, discord.TextChannel):
-            try:
-                await channel.set_permissions(interaction.guild.default_role, view_channel=(visibility.value == "public"), send_messages=False)
-                faction_record = current.get("factions", {}).get(record.get("faction_key", ""), {}) if record else {}
-                role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
-                if role:
-                    if visibility.value == "faction":
-                        await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
-                    else:
-                        await channel.set_permissions(role, overwrite=None)
-                if interaction.guild.me:
-                    await channel.set_permissions(interaction.guild.me, view_channel=True, read_message_history=True, send_messages=True)
-            except discord.Forbidden:
-                return await reply(interaction, "Visibility was saved, but I couldn't update channel access. Check Manage Channels.")
-        await reply(interaction, f"Radar **{name}** visibility set to **{visibility.name}**.")
-
-
-    @radar.command(name="remove-role", description="Remove a role's radar access")
-    async def radar_remove_role(interaction: discord.Interaction, role: discord.Role):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can change radar access.")
-        g = guild_data(interaction.guild_id)
-        channel = interaction.guild.get_channel(int(g.get("radar_channel_id", 0))) if g.get("radar_channel_id") else None
-        if isinstance(channel, discord.TextChannel):
-            try:
-                await channel.set_permissions(role, overwrite=None)
-            except discord.Forbidden:
-                return await reply(interaction, "I need Manage Channels permission to update radar visibility.")
-        _mutate(interaction.guild_id, lambda current: current.update(radar_roles=[v for v in current.get("radar_roles", []) if v != str(role.id)]))
-        await reply(interaction, f"Removed {role.mention} from radar access.")
-
-    @radar.command(name="roles", description="List roles allowed to view radar")
-    async def radar_roles(interaction: discord.Interaction):
-        roles = guild_data(interaction.guild_id).get("radar_roles", [])
-        await reply(interaction, "Allowed radar roles: " + (", ".join(f"<@&{v}>" for v in roles) if roles else "None yet (only admins and the bot can view the private channel)."))
+        _mutate(interaction.guild_id, apply)
+        await reply(interaction, "All radar configurations and radar tracking data have been cleared. Factions and other DayZ settings were kept.")
 
     # Factions.
     @faction.command(name="flags", description="List all available DayZ faction flag names")
@@ -1071,72 +951,6 @@ def register_dayz_commands(bot):
         _mutate(interaction.guild_id, lambda g: g.update(reset={"enabled": False, "times": [], "channel_id": None, "timezone": "UTC"}))
         await reply(interaction, "Reset announcements disabled.")
 
-
-    @radar.command(name="list", description="List all configured radar zones")
-    async def radar_list(interaction: discord.Interaction):
-        records = [(k, v) for k, v in guild_data(interaction.guild_id).get("zones", {}).items() if v.get("type") == "radar"]
-        if not records:
-            return await reply(interaction, "No radar zones configured.")
-        lines = [f"**{v.get('name', k)}** · {v.get('visibility', 'admin')} · {v.get('radius', 0)}m · <#{v.get('channel_id')}>" for k, v in records]
-        await reply(interaction, "\n".join(lines))
-
-    @radar.command(name="delete", description="Admin: delete one radar zone")
-    async def radar_delete(interaction: discord.Interaction, name: str):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can delete radars.")
-        def apply(g):
-            key = name.casefold()
-            z = g.get("zones", {}).get(key)
-            if not z or z.get("type") != "radar": return False
-            del g["zones"][key]
-            prefix = key + ":"
-            g["zone_presence"] = {k: v for k, v in g.get("zone_presence", {}).items() if not k.startswith(prefix)}
-            return True
-        if not _mutate(interaction.guild_id, apply):
-            return await reply(interaction, "Radar not found.")
-        await reply(interaction, f"Deleted radar **{name}**. Other radars are unchanged.")
-
-    @radar.command(name="status", description="Show one radar's configuration")
-    async def radar_status(interaction: discord.Interaction, name: str):
-        g = guild_data(interaction.guild_id)
-        z = _zone(g, name)
-        if not z or z.get("type") != "radar":
-            return await reply(interaction, "Radar not found.")
-        if z.get("visibility") == "admin" and not _admin(interaction):
-            return await reply(interaction, "This radar is admin-only.")
-        await reply(interaction, f"**{z['name']}**\nCentre: X {z['x']}, Y {z.get('y', 0)}, Z {z['z']}\nRadius: {z['radius']}m\nVisibility: {z.get('visibility', 'admin')}\nChannel: <#{z.get('channel_id')}>\nFaction: {z.get('faction_key', 'Not assigned')}\nIgnored players: {len(z.get('ignore', []))}")
-
-    @radar.command(name="allow-role", description="Admin: grant a Discord role access to a radar channel")
-    async def radar_allow_role(interaction: discord.Interaction, name: str, role: discord.Role, enabled: bool = True):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can manage radar channel roles.")
-        z = _zone(guild_data(interaction.guild_id), name)
-        if not z or z.get("type") != "radar" or not z.get("channel_id"):
-            return await reply(interaction, "Radar or its channel was not found.")
-        channel = interaction.guild.get_channel(int(z["channel_id"]))
-        if not isinstance(channel, discord.TextChannel):
-            return await reply(interaction, "Radar channel is unavailable.")
-        try:
-            await channel.set_permissions(role, view_channel=enabled, read_message_history=enabled, send_messages=False if enabled else None)
-        except discord.Forbidden:
-            return await reply(interaction, "I need Manage Channels permission.")
-        await reply(interaction, f"{'Granted' if enabled else 'Removed'} {role.mention} access to **{name}**.")
-
-    @radar.command(name="permissions", description="Admin: grant or revoke a faction radar-management permission")
-    @app_commands.choices(permission=[app_commands.Choice(name=v.replace("_", " ").title(), value=v) for v in RADAR_PERMISSIONS])
-    async def radar_permissions(interaction: discord.Interaction, name: str, permission: app_commands.Choice[str], enabled: bool):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can configure radar permissions.")
-        def apply(g):
-            z = _zone(g, name)
-            if not z or z.get("type") != "radar": return False
-            values = z.setdefault("radar_permissions", [])
-            if enabled and permission.value not in values: values.append(permission.value)
-            if not enabled: z["radar_permissions"] = [v for v in values if v != permission.value]
-            return True
-        if not _mutate(interaction.guild_id, apply):
-            return await reply(interaction, "Radar not found.")
-        await reply(interaction, f"Permission **{permission.value}** {'granted' if enabled else 'revoked'} for **{name}**'s assigned faction leader.")
 
     for group in (zone, faction, radar, reset, event):
         bot.tree.add_command(group)
