@@ -6404,6 +6404,48 @@ async def addmoney(
 
 
 @tree.command(
+    name="addmoneyrole",
+    description="Admin: add money to every member with a selected role"
+)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.guild_only()
+@app_commands.describe(
+    role="Discord role whose members will receive money",
+    amount="Amount to add to each member",
+    account="Choose cash/wallet or bank"
+)
+@app_commands.choices(account=ACCOUNT_CHOICES)
+async def addmoneyrole(
+    interaction: discord.Interaction,
+    role: discord.Role,
+    amount: app_commands.Range[int, 1, 2000000000],
+    account: app_commands.Choice[str]
+):
+    if role.is_default():
+        return await interaction.response.send_message("❌ You cannot distribute money to the @everyone role.", ephemeral=True)
+    await interaction.response.defer(ephemeral=True)
+    try:
+        members = [member async for member in interaction.guild.fetch_members(limit=None)]
+    except (discord.Forbidden, discord.HTTPException):
+        members = list(interaction.guild.members)
+    recipients = [member for member in members if role in member.roles]
+    if not recipients:
+        return await interaction.followup.send(f"No members currently have {role.mention}. No balances were changed.", ephemeral=True)
+    users = get_bank(interaction.guild_id)
+    account_key = account.value
+    for member in recipients:
+        uid = str(member.id)
+        users.setdefault(uid, {"wallet": 0, "bank": 0, "last_daily": None})
+        users[uid][account_key] = int(users[uid].get(account_key, 0) or 0) + int(amount)
+    save_bank(interaction.guild_id, users)
+    account_name = "wallet" if account_key == "wallet" else "bank"
+    await interaction.followup.send(
+        f"✅ Added **\${amount:,}** to the **{account_name}** of **{len(recipients)}** member(s) with {role.mention}.",
+        ephemeral=True,
+    )
+
+
+@tree.command(
     name="removemoney",
     description="Admin: Remove money from a member"
 )
