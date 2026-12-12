@@ -681,6 +681,85 @@ def _dz_stats():
     r=_dz_read(DAYZ_STATS_FILE,{"servers":{}}); r.setdefault("servers",{}); return r
 
 
+
+LEADERBOARD_METRICS = [
+    app_commands.Choice(name="Money", value="money"),
+    app_commands.Choice(name="PvP Kills", value="kills"),
+    app_commands.Choice(name="PvP Deaths", value="deaths"),
+    app_commands.Choice(name="Longest Kill", value="longest_kill"),
+    app_commands.Choice(name="Highest Kill Streak", value="best_streak"),
+    app_commands.Choice(name="Highest Deaths Streak", value="best_death_streak"),
+]
+
+
+@bot.tree.command(name="leaderboard", description="Show the top 20 players for a selected statistic")
+@app_commands.describe(category="Choose what the leaderboard ranks")
+@app_commands.choices(category=LEADERBOARD_METRICS)
+async def dayz_leaderboard_command(
+    interaction: discord.Interaction,
+    category: app_commands.Choice[str],
+):
+    if interaction.guild is None:
+        return await interaction.response.send_message(
+            "Use this command in your DayZ Discord server.", ephemeral=True
+        )
+
+    guild_id = interaction.guild_id
+    feature_guild = dayz_features.guild_data(guild_id)
+    links = feature_guild.get("player_links", {}) or {}
+    names_by_discord = {
+        str(discord_id): name
+        for name, discord_id in links.items()
+    }
+
+    entries = []
+    if category.value == "money":
+        for user_id, record in get_bank(guild_id).items():
+            if not isinstance(record, dict):
+                continue
+            total_money = int(record.get("wallet", 0) or 0) + int(record.get("bank", 0) or 0)
+            member = interaction.guild.get_member(int(user_id)) if str(user_id).isdigit() else None
+            display = member.display_name if member else names_by_discord.get(str(user_id), f"Player {str(user_id)[-4:]}")
+            entries.append((display, total_money, f"Wallet {int(record.get('wallet', 0) or 0):,} · Bank {int(record.get('bank', 0) or 0):,}"))
+        unit = "coins"
+    else:
+        server = _dz_stats().get("servers", {}).get(str(guild_id), {})
+        players = server.get("players", {}) or {}
+        metric_key = category.value
+        for gamertag, record in players.items():
+            if not isinstance(record, dict):
+                continue
+            value = float(record.get(metric_key, 0) or 0)
+            entries.append((str(gamertag), value, None))
+        unit = "m" if category.value == "longest_kill" else ""
+
+    entries.sort(key=lambda item: (-item[1], item[0].casefold()))
+    entries = entries[:20]
+    title = f"🏆 Top 20 — {category.name}"
+    embed = discord.Embed(
+        title=title,
+        colour=discord.Colour.gold(),
+        timestamp=datetime.now(timezone.utc),
+    )
+    if not entries:
+        embed.description = "No leaderboard data has been recorded yet."
+    else:
+        lines = []
+        for position, (name, value, detail) in enumerate(entries, start=1):
+            if category.value == "longest_kill":
+                score = f"{value:,.1f} m"
+            elif category.value == "money":
+                score = f"{int(value):,} coins"
+            else:
+                score = f"{int(value):,}"
+            suffix = f" — {detail}" if detail else ""
+            safe_name = discord.utils.escape_markdown(str(name))[:64]
+            lines.append(f"**{position}.** {safe_name} — **{score}**{suffix}")
+        embed.description = "\\n".join(lines)
+    embed.set_footer(text="DayZ server leaderboard · Top 20")
+    await interaction.response.send_message(embed=embed)
+
+
 @bot.tree.command(name="stats", description="View DayZ player statistics")
 @app_commands.describe(player="Another player (Discord admins only)")
 async def dayz_stats_command(interaction: discord.Interaction, player: discord.Member = None):
