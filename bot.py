@@ -680,6 +680,71 @@ def _dz_read(path, default):
 def _dz_stats():
     r=_dz_read(DAYZ_STATS_FILE,{"servers":{}}); r.setdefault("servers",{}); return r
 
+
+@bot.tree.command(name="stats", description="View DayZ player statistics")
+@app_commands.describe(player="Another player (Discord admins only)")
+async def dayz_stats_command(interaction: discord.Interaction, player: discord.Member = None):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
+    target = player or interaction.user
+    if player is not None and player.id != interaction.user.id and not interaction.user.guild_permissions.administrator:
+        return await interaction.response.send_message("Only Discord admins can view another member's stats.", ephemeral=True)
+
+    feature_guild = dayz_features.guild_data(interaction.guild_id)
+    links = feature_guild.get("player_links", {})
+    linked_names = [
+        name for name, discord_id in links.items()
+        if str(discord_id) == str(target.id)
+    ]
+    if not linked_names:
+        return await interaction.response.send_message(
+            f"{target.mention} has no linked DayZ gamertag yet. Ask a faction leader to use **/faction link-player** first.",
+            ephemeral=True,
+        )
+
+    server = _dz_stats().get("servers", {}).get(str(interaction.guild_id), {})
+    players = server.get("players", {})
+    records = [
+        record for name, record in players.items()
+        if name.casefold() in {value.casefold() for value in linked_names}
+    ]
+    if not records:
+        return await interaction.response.send_message(
+            f"No DayZ statistics have been recorded for {target.mention} yet. Stats begin updating as new admin-log events arrive.",
+            ephemeral=True,
+        )
+
+    total = lambda key: sum(int(record.get(key, 0) or 0) for record in records)
+    kills = total("kills")
+    deaths = total("deaths")
+    pve_deaths = total("pve_deaths")
+    current_streak = max((int(record.get("streak", 0) or 0) for record in records), default=0)
+    best_streak = max((int(record.get("best_streak", 0) or 0) for record in records), default=0)
+    longest_kill = max((float(record.get("longest_kill", 0) or 0) for record in records), default=0.0)
+    weapon_counts = {}
+    for record in records:
+        for weapon, count in (record.get("weapons", {}) or {}).items():
+            weapon_counts[str(weapon)] = weapon_counts.get(str(weapon), 0) + int(count or 0)
+    most_used = min(weapon_counts, key=lambda weapon: (-weapon_counts[weapon], weapon)) if weapon_counts else "No data"
+    least_used = min(weapon_counts, key=lambda weapon: (weapon_counts[weapon], weapon)) if weapon_counts else "No data"
+    embed = discord.Embed(
+        title=f"📊 DayZ Statistics — {target.display_name}",
+        colour=discord.Colour.blurple(),
+        timestamp=datetime.now(timezone.utc),
+    )
+    embed.set_thumbnail(url=target.display_avatar.url)
+    embed.add_field(name="PvP Kills", value=f"**{kills}**", inline=True)
+    embed.add_field(name="PvP Deaths", value=f"**{deaths}**", inline=True)
+    embed.add_field(name="PvE Deaths", value=f"**{pve_deaths}**", inline=True)
+    embed.add_field(name="Current Killstreak", value=f"**{current_streak}**", inline=True)
+    embed.add_field(name="Highest Killstreak", value=f"**{best_streak}**", inline=True)
+    embed.add_field(name="Longest Kill", value=f"**{longest_kill:.1f} m**", inline=True)
+    embed.add_field(name="Most Used Weapon", value=f"{most_used} ({weapon_counts.get(most_used, 0) if weapon_counts else 0})", inline=True)
+    embed.add_field(name="Least Used Weapon", value=f"{least_used} ({weapon_counts.get(least_used, 0) if weapon_counts else 0})", inline=True)
+    embed.add_field(name="Headshots", value="Not currently identifiable from the server log events being tracked.", inline=False)
+    embed.set_footer(text="Stats are based on recorded DayZ admin-log events.")
+    await interaction.response.send_message(embed=embed)
+
 def _dz_state():
     r=_dz_read(DAYZ_STATE_FILE,{"servers":{}}); r.setdefault("servers",{}); return r
 
