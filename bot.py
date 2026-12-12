@@ -25,6 +25,7 @@ import io
 import posixpath
 
 import dayz_features
+from nitrado_files import target_exists as nitrado_target_exists, upload_file as nitrado_upload_file
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
 from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, guild_data as dayz_guild_data
@@ -8318,6 +8319,179 @@ async def on_ready():
         f"✅ Connected to "
         f"{len(bot.guilds)} servers"
     )
+
+
+# ------------------- NITRADO CUSTOM FILE UPLOAD -------------------
+NITRADO_UPLOAD_MAX_BYTES = 25 * 1024 * 1024
+
+
+class _NitradoUploadConfirmView(discord.ui.View):
+    def __init__(self, interaction, config, folder, filename, content, overwriting):
+        super().__init__(timeout=60)
+        self.requester_id = interaction.user.id
+        self.guild_id = interaction.guild_id
+        self.config = dict(config)
+        self.folder = folder
+        self.filename = filename
+        self.content = content
+        self.overwriting = overwriting
+        self.done = False
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.requester_id:
+            await interaction.response.send_message(
+                "Only the administrator who started this upload can confirm it.",
+                ephemeral=True,
+            )
+            return False
+        if not interaction.user.guild_permissions.administrator:
+            await interaction.response.send_message(
+                "Administrator permission is required to upload files.",
+                ephemeral=True,
+            )
+            return False
+        return True
+
+    @discord.ui.button(label="Confirm upload", style=discord.ButtonStyle.primary)
+    async def confirm(self, interaction, button):
+        if self.done:
+            return await interaction.response.send_message(
+                "This upload has already been handled.", ephemeral=True
+            )
+        self.done = True
+        button.disabled = True
+        self.cancel.disabled = True
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            service_id = str(self.config.get("nitrado_service_id", "")).strip()
+            remote_path = await asyncio.to_thread(
+                nitrado_upload_file,
+                self.config,
+                service_id,
+                self.folder,
+                self.filename,
+                self.content,
+            )
+        except Exception as exc:
+            await interaction.edit_original_response(
+                content=f"❌ Nitrado upload failed: {str(exc)[:350]}",
+                view=None,
+            )
+            return
+        action = "replaced" if self.overwriting else "uploaded"
+        await interaction.edit_original_response(
+            content=f"✅ **{self.filename}** {action} successfully.\n**Nitrado path:** `{remote_path}`",
+            view=None,
+        )
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction, button):
+        self.done = True
+        await interaction.response.edit_message(
+            content="Upload cancelled. No Nitrado files were changed.",
+            view=None,
+        )
+
+
+@bot.tree.command(
+    name="add-file-to-custom",
+    description="Upload a file attachment to a chosen Nitrado server folder",
+)
+@app_commands.describe(
+    folder="Folder relative to the Nitrado server files, e.g. dayzxb/custom",
+    attachment="File to upload",
+    filename="Optional name to use on Nitrado (defaults to the attachment name)",
+)
+@app_commands.guild_only()
+async def add_file_to_custom_command(
+    interaction: discord.Interaction,
+    folder: str,
+    attachment: discord.Attachment,
+    filename: str = None,
+):
+    if not interaction.user.guild_permissions.administrator:
+        return await interaction.response.send_message(
+            "Only Discord administrators can upload files to Nitrado.",
+            ephemeral=True,
+        )
+
+    folder = str(folder or "").strip()
+    target_name = str(filename or attachment.filename or "").strip()
+    if not folder:
+        return await interaction.response.send_message(
+            "Enter a Nitrado destination folder, such as `dayzxb/custom`.",
+            ephemeral=True,
+        )
+    if attachment.size <= 0 or attachment.size > NITRADO_UPLOAD_MAX_BYTES:
+        return await interaction.response.send_message(
+            "The attachment must be between 1 byte and 25 MB.",
+            ephemeral=True,
+        )
+    try:
+        # Validate the relative folder and filename before downloading the attachment.
+        from nitrado_files import remote_directory, safe_filename
+        remote_directory({}, folder)
+        safe_filename(target_name)
+    except (ValueError, RuntimeError) as exc:
+        return await interaction.response.send_message(
+            f"❌ {exc}", ephemeral=True
+        )
+
+    config = _dz_servers().get(str(interaction.guild_id), {})
+    if not isinstance(config, dict):
+        config = {}
+    if not str(config.get("nitrado_api_token", "")).strip():
+        return await interaction.response.send_message(
+            "Nitrado API credentials are not configured in this Discord server's DayZ dashboard.",
+            ephemeral=True,
+        )
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not service_id.isdigit():
+        return await interaction.response.send_message(
+            "A valid Nitrado service ID is missing from this server's DayZ dashboard.",
+            ephemeral=True,
+        )
+
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        content = await attachment.read()
+        if not content or len(content) > NITRADO_UPLOAD_MAX_BYTES:
+            raise ValueError("The attachment is empty or exceeds the 25 MB upload limit.")
+        _remote_directory, overwriting = await asyncio.to_thread(
+            nitrado_target_exists,
+            config,
+            service_id,
+            folder,
+            target_name,
+        )
+    except Exception as exc:
+        return await interaction.edit_original_response(
+            content=f"❌ Could not prepare the Nitrado upload: {str(exc)[:350]}"
+        )
+
+    view = _NitradoUploadConfirmView(
+        interaction,
+        config,
+        folder,
+        target_name,
+        content,
+        overwriting,
+    )
+    warning = (
+        "\n⚠️ A file with this name already exists and will be overwritten."
+        if overwriting else ""
+    )
+    await interaction.edit_original_response(
+        content=(
+            f"**Confirm Nitrado upload**\n"
+            f"**File:** `{target_name}` ({len(content):,} bytes)\n"
+            f"**Folder:** `{folder}`"
+            f"{warning}\n\n"
+            "Only confirm if this is the correct destination."
+        ),
+        view=view,
+    )
+
 
 # ------------------- DAYZ ADMIN WIPE COMMANDS -------------------
 class _DayZWipeConfirmView(discord.ui.View):
