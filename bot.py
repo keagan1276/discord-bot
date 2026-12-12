@@ -8501,6 +8501,12 @@ async def add_file_to_custom_folder_autocomplete(
     else:
         parent, prefix = "", typed
 
+    # The custom upload destination is specifically the DayZ custom folder.
+    # Offer it directly even when Nitrado folder listings omit nested directories.
+    preferred = "dayzxb/custom"
+    if not typed or preferred.casefold().startswith(typed.casefold()) or typed.casefold() == "dayzxb":
+        return [app_commands.Choice(name="dayzxb/custom", value="dayzxb/custom")]
+
     try:
         folders = await asyncio.to_thread(nitrado_list_directories, config, service_id, "")
     except Exception as exc:
