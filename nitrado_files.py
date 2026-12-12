@@ -1,0 +1,125 @@
+"""Safe upload helpers for the Nitrado gameserver File Server API."""
+import json
+import posixpath
+import urllib.error
+import urllib.parse
+import urllib.request
+
+
+def remote_directory(config, folder):
+    """Resolve a user-entered folder beneath the configured Nitrado noftp root."""
+    folder = str(folder or "").strip().replace("\\", "/")
+    if not folder or folder.startswith("/") or "\x00" in folder:
+        raise ValueError("Enter a folder path relative to the Nitrado server files.")
+    parts = folder.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        raise ValueError("Folder paths cannot contain empty, '.' or '..' sections.")
+    root = str(config.get("nitrado_file_root", "/games/ni9706689_1/noftp")).strip().rstrip("/")
+    if not root.startswith("/") or ".." in root.split("/"):
+        raise RuntimeError("The configured Nitrado file root is invalid.")
+    return posixpath.normpath(posixpath.join(root, *parts))
+
+
+def safe_filename(filename):
+    filename = str(filename or "").strip()
+    if (
+        not filename
+        or filename in {".", ".."}
+        or "/" in filename
+        or "\\" in filename
+        or "\x00" in filename
+        or len(filename) > 180
+    ):
+        raise ValueError("Use a valid filename without folder paths (maximum 180 characters).")
+    return filename
+
+
+def _api_json(config, service_id, endpoint, method="GET", params=None):
+    token = str(config.get("nitrado_api_token", "")).strip()
+    if not token:
+        raise RuntimeError("Nitrado API token is not configured in the DayZ dashboard.")
+    if not str(service_id).isdigit():
+        raise RuntimeError("Nitrado service ID is missing or invalid in the DayZ dashboard.")
+    base = str(config.get("nitrado_api_base", "https://api.nitrado.net")).rstrip("/")
+    url = f"{base}/services/{service_id}/gameservers/{endpoint.lstrip('/')}"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "User-Agent": "PiratesBot-DayZ/1.0",
+    }
+    data = None
+    if method.upper() == "GET" and params:
+        url += "?" + urllib.parse.urlencode(params)
+    elif params:
+        data = urllib.parse.urlencode(params).encode("utf-8")
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    request = urllib.request.Request(url, data=data, headers=headers, method=method.upper())
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:240]
+        raise RuntimeError(f"Nitrado File Server API returned HTTP {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Could not reach the Nitrado File Server API: {exc}") from exc
+    if not isinstance(payload, dict) or str(payload.get("status", "success")).casefold() not in {"success", "ok"}:
+        message = payload.get("message", "Nitrado returned an unexpected response.") if isinstance(payload, dict) else "Nitrado returned an unexpected response."
+        raise RuntimeError(str(message)[:240])
+    data_payload = payload.get("data", payload)
+    return data_payload if isinstance(data_payload, dict) else {}
+
+
+def target_exists(config, service_id, folder, filename):
+    """Confirm the target folder exists and report whether the file already exists."""
+    directory = remote_directory(config, folder)
+    filename = safe_filename(filename)
+    listing = _api_json(config, service_id, "file_server/list", params={"dir": directory})
+    entries = listing.get("entries")
+    if not isinstance(entries, list):
+        raise RuntimeError("Nitrado did not return a valid folder listing.")
+    exists = any(
+        isinstance(entry, dict)
+        and str(entry.get("name") or posixpath.basename(str(entry.get("path") or ""))).casefold() == filename.casefold()
+        and str(entry.get("type", "file")).casefold() != "dir"
+        for entry in entries
+    )
+    return directory, exists
+
+
+def upload_file(config, service_id, folder, filename, content):
+    """Upload raw bytes using Nitrado's short-lived upload token."""
+    directory = remote_directory(config, folder)
+    filename = safe_filename(filename)
+    if not isinstance(content, (bytes, bytearray)) or not content:
+        raise ValueError("The attached file is empty or could not be read.")
+    token_data = _api_json(
+        config,
+        service_id,
+        "file_server/upload",
+        method="POST",
+        params={"path": directory, "file": filename},
+    )
+    upload_token = token_data.get("token") or {}
+    upload_url = upload_token.get("url")
+    upload_secret = upload_token.get("token")
+    if not upload_url or not upload_secret:
+        raise RuntimeError("Nitrado did not return a valid file upload token.")
+    request = urllib.request.Request(
+        str(upload_url),
+        data=bytes(content),
+        headers={
+            "Content-Type": "application/binary",
+            "token": str(upload_secret),
+            "User-Agent": "PiratesBot-DayZ/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            if response.status < 200 or response.status >= 300:
+                raise RuntimeError(f"Nitrado file upload returned HTTP {response.status}.")
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Nitrado file upload returned HTTP {exc.code}.") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Nitrado file upload failed: {exc}") from exc
+    return posixpath.join(directory, filename)
