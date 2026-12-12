@@ -6440,7 +6440,7 @@ async def addmoneyrole(
     save_bank(interaction.guild_id, users)
     account_name = "wallet" if account_key == "wallet" else "bank"
     await interaction.followup.send(
-        f"✅ Added **\${amount:,}** to the **{account_name}** of **{len(recipients)}** member(s) with {role.mention}.",
+        f"✅ Added **${amount:,}** to the **{account_name}** of **{len(recipients)}** member(s) with {role.mention}.",
         ephemeral=True,
     )
 
