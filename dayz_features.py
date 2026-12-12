@@ -651,7 +651,10 @@ def register_dayz_commands(bot):
         try:
             await channel.set_permissions(interaction.guild.default_role, view_channel=(visibility == "public"), send_messages=False)
             if role:
-                await channel.set_permissions(role, view_channel=(visibility == "faction"), read_message_history=(visibility == "faction"), send_messages=False if visibility == "faction" else None)
+                if visibility == "faction":
+                    await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
+                else:
+                    await channel.set_permissions(role, overwrite=None)
             if interaction.guild.me:
                 await channel.set_permissions(interaction.guild.me, view_channel=True, read_message_history=True, send_messages=True)
         except discord.Forbidden:
@@ -684,12 +687,10 @@ def register_dayz_commands(bot):
                 faction_record = current.get("factions", {}).get(record.get("faction_key", ""), {}) if record else {}
                 role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
                 if role:
-                    await channel.set_permissions(
-                        role,
-                        view_channel=(visibility.value == "faction"),
-                        read_message_history=(visibility.value == "faction"),
-                        send_messages=False if visibility.value == "faction" else None,
-                    )
+                    if visibility.value == "faction":
+                        await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
+                    else:
+                        await channel.set_permissions(role, overwrite=None)
                 if interaction.guild.me:
                     await channel.set_permissions(interaction.guild.me, view_channel=True, read_message_history=True, send_messages=True)
             except discord.Forbidden:
