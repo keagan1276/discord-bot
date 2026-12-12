@@ -6404,7 +6404,7 @@ async def addmoney(
 
 
 @tree.command(
-    name="addmoneyrole",
+    name="add-money-role",
     description="Admin: add money to every member with a selected role"
 )
 @app_commands.checks.has_permissions(administrator=True)
@@ -6427,7 +6427,7 @@ async def addmoneyrole(
     try:
         members = [member async for member in interaction.guild.fetch_members(limit=None)]
     except (discord.Forbidden, discord.HTTPException):
-        members = list(interaction.guild.members)
+        return await interaction.followup.send("I couldn't retrieve the full server member list, so no money was added. Check the bot's Server Members Intent and permissions.", ephemeral=True)
     recipients = [member for member in members if role in member.roles]
     if not recipients:
         return await interaction.followup.send(f"No members currently have {role.mention}. No balances were changed.", ephemeral=True)
