@@ -880,7 +880,7 @@ async def whereami(interaction: discord.Interaction, member: discord.Member = No
             if position:
                 matches.append((float(position.get("updated_at", 0)), name, position))
     if not matches:
-        return await interaction.response.send_message("I don't have a live location for that linked DayZ character yet. Ask your faction leader to link the gamertag with /faction link-player, then wait for the next position update.", ephemeral=True)
+        return await interaction.response.send_message("I don't have a live location for that linked DayZ character yet. Link your gamertag with /link-player, then wait for the next position update.", ephemeral=True)
     _, gamertag, position = max(matches, key=lambda item: item[0])
     x, y, z = float(position.get("x", 0)), float(position.get("y", 0)), float(position.get("z", 0))
     embed = discord.Embed(title=f"📍 {gamertag} — current DayZ location", colour=discord.Colour.blurple())
