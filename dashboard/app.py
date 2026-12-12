@@ -110,9 +110,24 @@ def save_and_apply_feature(feature, settings):
     if not isinstance(apply_result, dict):
         return {
             "ok": False,
-            "error": f"The bot returned an invalid response while applying {feature}",
+            "saved": True,
+            "apply_ok": False,
+            "error": f"{feature} settings were saved, but the bot returned an invalid response while applying them.",
         }
-    return apply_result
+    if not apply_result.get("ok"):
+        # The save endpoint succeeded. Keep that fact separate from a failed
+        # apply request (for example, a transient 502 from the bot API gateway).
+        return {
+            **apply_result,
+            "ok": False,
+            "saved": True,
+            "apply_ok": False,
+            "error": (
+                f"{feature} settings were saved, but applying them failed: "
+                f"{apply_result.get('error', 'Unknown bot API error')}"
+            ),
+        }
+    return {**apply_result, "saved": True, "apply_ok": True}
 
 
 def apply_to_discord(feature):
@@ -3526,8 +3541,17 @@ def load_dayz_settings():
 
 def save_dayz_settings(s):
     result=save_and_apply_feature("dayz",s)
-    if result and result.get("ok"):flash(result.get("message","DayZ settings saved."),"success")
-    else:flash(f"DayZ settings were not applied: {(result or {}).get('error','Unknown error')}","warning")
+    if result and result.get("ok"):
+        flash(result.get("message","DayZ settings saved."),"success")
+    elif result and result.get("saved"):
+        flash(
+            "DayZ settings were saved, but the bot could not confirm applying them. "
+            "They are stored; check the bot service and retry apply. "
+            + result.get("error",""),
+            "warning",
+        )
+    else:
+        flash(f"DayZ settings could not be saved: {(result or {}).get('error','Unknown error')}","warning")
     return result
 
 def require_dayz_guild():
