@@ -8502,20 +8502,15 @@ async def add_file_to_custom_folder_autocomplete(
         parent, prefix = "", typed
 
     try:
-        folders = await asyncio.to_thread(
-            nitrado_list_directories, config, service_id, parent
-        )
+        folders = await asyncio.to_thread(nitrado_list_directories, config, service_id, "")
     except Exception as exc:
         print(f"Nitrado folder autocomplete unavailable: {type(exc).__name__}")
         return []
 
     choices = []
-    for folder_name in folders:
-        if not folder_name.casefold().startswith(prefix.casefold()):
-            continue
-        relative = f"{parent}/{folder_name}" if parent else folder_name
-        if len(relative) <= 100:
-            choices.append(app_commands.Choice(name=relative[:100], value=relative))
+    for relative in folders:
+        if relative.casefold().startswith(typed.casefold()) and len(relative) <= 100:
+            choices.append(app_commands.Choice(name=relative, value=relative))
         if len(choices) >= 25:
             break
     return choices
