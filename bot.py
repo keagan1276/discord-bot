@@ -25,6 +25,7 @@ import io
 import posixpath
 
 import dayz_features
+import dayz_shop
 from nitrado_files import target_exists as nitrado_target_exists, upload_file as nitrado_upload_file, list_directories as nitrado_list_directories
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
@@ -1065,6 +1066,20 @@ def _dz_take_money(guild_id, uid, amount):
     users=get_bank(guild_id); uid=str(uid); users.setdefault(uid,{"wallet":0,"bank":0,"last_daily":None}); amount=max(0,int(amount))
     if int(users[uid].get("wallet",0))<amount: return False
     users[uid]["wallet"]-=amount; save_bank(guild_id,users); return True
+
+def _dz_wallet_balance(guild_id, uid):
+    record = get_bank(guild_id).get(str(uid), {})
+    return int(record.get("wallet", 0) or 0)
+
+
+dayz_shop.register_commands(
+    bot,
+    shop_path=DAYZ_SHOP_FILE,
+    queue_path=DAYZ_SPAWN_QUEUE_FILE,
+    balance_fn=_dz_wallet_balance,
+    debit_fn=_dz_take_money,
+    credit_fn=_dz_add_money,
+)
 
 def _dz_update_stats(root,gid,event):
     server=root["servers"].setdefault(str(gid),{"players":{},"positions":{}}); players=server.setdefault("players",{})
