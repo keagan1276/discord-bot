@@ -6838,24 +6838,7 @@ async def rob(interaction: discord.Interaction, member: discord.Member):
         f"🦹 {interaction.user.mention} robbed {member.mention} for ${robbed}"
     )
 
-# ------------------- LEADERBOARD -------------------
-@tree.command(name="leaderboard", description="Top balances")
-async def leaderboard(interaction: discord.Interaction):
-    users = get_bank(interaction.guild_id)
-    sorted_users = sorted(
-        users.items(),
-        key=lambda x: x[1]["wallet"] + x[1]["bank"],
-        reverse=True
-    )[:10]
-
-    msg = "🏆 **Leaderboard**\n"
-    for i, (uid, data) in enumerate(sorted_users, start=1):
-        user = bot.get_user(int(uid))
-        name = user.name if user else uid
-        total = data["wallet"] + data["bank"]
-        msg += f"**{i}.** {name} — ${total}\n"
-
-    await interaction.response.send_message(msg)
+# Money rankings are included in the DayZ /leaderboard category command.
 
 # ------------------- BLACKJACK -------------------
 class BlackjackView(discord.ui.View):
