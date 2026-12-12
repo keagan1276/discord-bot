@@ -128,8 +128,8 @@ def list_directories(config, service_id, relative_folder=""):
 
 def ensure_directory(config, service_id, folder):
     """Create missing path components beneath the configured Nitrado file root."""
-    folder = str(folder or "").strip().replace("\\\\", "/")
-    if not folder or folder.startswith("/") or "\\x00" in folder:
+    folder = str(folder or "").strip().replace("\\", "/")
+    if not folder or folder.startswith("/") or "\x00" in folder:
         raise ValueError("Enter a folder path relative to the Nitrado server files.")
     parts = folder.split("/")
     if any(part in {"", ".", ".."} for part in parts):
@@ -168,7 +168,7 @@ def ensure_directory(config, service_id, folder):
 
 def upload_file(config, service_id, folder, filename, content):
     """Upload raw bytes using Nitrado's short-lived upload token."""
-    directory = remote_directory(config, folder)
+    directory = ensure_directory(config, service_id, folder)
     filename = safe_filename(filename)
     if not isinstance(content, (bytes, bytearray)) or not content:
         raise ValueError("The attached file is empty or could not be read.")
