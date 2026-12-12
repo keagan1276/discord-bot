@@ -1067,9 +1067,17 @@ def _dz_take_money(guild_id, uid, amount):
 
 def _dz_update_stats(root,gid,event):
     server=root["servers"].setdefault(str(gid),{"players":{},"positions":{}}); players=server.setdefault("players",{})
-    def rec(name,guid): return players.setdefault(name,{"guid":guid,"kills":0,"deaths":0,"streak":0,"best_streak":0,"longest_kill":0,"weapons":{}})
+    def rec(name,guid):
+        record = players.setdefault(name,{"guid":guid,"kills":0,"deaths":0,"streak":0,"best_streak":0,"death_streak":0,"best_death_streak":0,"longest_kill":0,"weapons":{}})
+        record.setdefault("death_streak", 0)
+        record.setdefault("best_death_streak", 0)
+        return record
     if event["type"]=="kill":
-        k=rec(event["killer"],event.get("killer_guid","")); v=rec(event["victim"],event.get("victim_guid","")); k["kills"]+=1; k["streak"]+=1; k["best_streak"]=max(k["best_streak"],k["streak"]); k["longest_kill"]=max(float(k.get("longest_kill",0)),float(event.get("distance",0))); w=k.setdefault("weapons",{}); w[event.get("weapon","Unknown")]=int(w.get(event.get("weapon","Unknown"),0))+1; v["deaths"]+=1; v["streak"]=0
+        k=rec(event["killer"],event.get("killer_guid","")); v=rec(event["victim"],event.get("victim_guid",""))
+        k["kills"]+=1; k["streak"]+=1; k["best_streak"]=max(k["best_streak"],k["streak"]); k["death_streak"]=0
+        k["longest_kill"]=max(float(k.get("longest_kill",0)),float(event.get("distance",0)))
+        w=k.setdefault("weapons",{}); w[event.get("weapon","Unknown")]=int(w.get(event.get("weapon","Unknown"),0))+1
+        v["deaths"]+=1; v["streak"]=0; v["death_streak"]+=1; v["best_death_streak"]=max(v["best_death_streak"],v["death_streak"])
     elif event["type"]=="pve_death":
         v=rec(event["victim"],event.get("victim_guid","")); v["pve_deaths"]=int(v.get("pve_deaths",0))+1
 
@@ -8339,7 +8347,7 @@ class _DayZWipeConfirmView(discord.ui.View):
                 root = _dz_stats()
                 server = root.setdefault("servers", {}).setdefault(str(self.guild_id), {"players": {}, "positions": {}})
                 for record in server.setdefault("players", {}).values():
-                    for key in ("kills", "deaths", "streak", "best_streak", "longest_kill"):
+                    for key in ("kills", "deaths", "streak", "best_streak", "death_streak", "best_death_streak", "longest_kill"):
                         record[key] = 0
                     record["weapons"] = {}
                 _write_config(DAYZ_STATS_FILE, root)
