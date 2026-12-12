@@ -111,7 +111,7 @@ def list_directories(config, service_id, relative_folder=""):
         if entry_type not in {"dir", "directory", "folder"}:
             continue
         name = str(entry.get("name") or posixpath.basename(str(entry.get("path") or ""))).strip()
-        if name and name not in {".", ".."} and "/" not in name and "\\\\" not in name:
+        if name and name not in {".", ".."} and "/" not in name and "\\" not in name:
             folders.append(name)
     return sorted(set(folders), key=str.casefold)
 
