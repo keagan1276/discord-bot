@@ -802,26 +802,6 @@ def register_dayz_commands(bot):
         error = _mutate(interaction.guild_id, apply)
         await reply(interaction, error or f"Promoted {member.mention} to co-leader.")
 
-    @faction.command(name="link-player", description="Link a DayZ gamertag to a Discord faction member for stats")
-    async def faction_link_player(interaction: discord.Interaction, member: discord.Member, gamertag: str):
-        def apply(g):
-            _, f = _faction_for(g, interaction.user.id)
-            if not f or not leader_or_permission(g, interaction.user.id, f, "manage_members"):
-                return "Only the faction leader or an authorized manager can link player identities."
-            if str(member.id) not in f.get("members", []) and str(member.id) not in {str(f.get("leader_id")), str(f.get("co_leader_id"))}:
-                return "That Discord member is not in your faction."
-            normalized = gamertag.strip().casefold()
-            g.setdefault("player_links", {})[normalized] = str(member.id)
-            for player in g.get("player_stats", {}).values():
-                if str(player.get("name", "")).casefold() == normalized:
-                    player["discord_id"] = str(member.id)
-            for player in g.get("playtime", {}).values():
-                if str(player.get("name", "")).casefold() == normalized:
-                    player["discord_id"] = str(member.id)
-            return None
-        error = _mutate(interaction.guild_id, apply)
-        await reply(interaction, error or f"Linked **{gamertag}** to {member.mention}. New kill and playtime records will count toward faction stats.")
-
     @faction.command(name="zone-ignore-add", description="Add a member to a zone ignore list")
     async def faction_zone_ignore_add(interaction: discord.Interaction, zone_name: str, member: discord.Member):
         def apply(g):
