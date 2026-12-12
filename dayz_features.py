@@ -617,21 +617,21 @@ def register_dayz_commands(bot):
         await reply(interaction, "Allowed radar roles: " + (", ".join(f"<@&{v}>" for v in roles) if roles else "None yet (only admins and the bot can view the private channel)."))
 
     # Factions.
-    @faction.command(name="flags", description="Show DayZ flag classnames and map availability")
+    @faction.command(name="flags", description="List all available DayZ faction flag names")
     async def faction_flags(interaction: discord.Interaction):
-        lines = [f"{classname} — {maps}" for classname, maps in FLAG_OPTIONS]
+        lines = [classname for classname, _maps in FLAG_OPTIONS]
         await reply(interaction, "DayZ faction flags (use the exact classname in /faction create):\n" + "\n".join(lines))
 
     async def faction_flag_autocomplete(interaction: discord.Interaction, current: str):
         query = current.casefold().strip()
         matches = [
-            app_commands.Choice(name=f"{classname} · {maps}", value=classname)
+            app_commands.Choice(name=classname, value=classname)
             for classname, maps in FLAG_OPTIONS
             if query in classname.casefold()
         ]
         return matches[:25]
 
-    @faction.command(name="create", description="Create a faction using an in-game DayZ flag")
+    @faction.command(name="create", description="Create a faction using any DayZ flag name")
     @app_commands.autocomplete(flag=faction_flag_autocomplete)
     async def faction_create(interaction: discord.Interaction, name: str, flag: str, role: discord.Role = None, motto: str = ""):
         if not interaction.guild:
