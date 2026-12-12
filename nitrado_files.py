@@ -125,6 +125,47 @@ def list_directories(config, service_id, relative_folder=""):
     walk(root_directory, root_label, 1)
     return sorted(set(found), key=lambda value: (value.count("/"), value.casefold()))
 
+
+def ensure_directory(config, service_id, folder):
+    """Create missing path components beneath the configured Nitrado file root."""
+    folder = str(folder or "").strip().replace("\\\\", "/")
+    if not folder or folder.startswith("/") or "\\x00" in folder:
+        raise ValueError("Enter a folder path relative to the Nitrado server files.")
+    parts = folder.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        raise ValueError("Folder paths cannot contain empty, '.' or '..' sections.")
+
+    root = str(config.get("nitrado_file_root", "/games/ni9706689_1/noftp")).strip().rstrip("/")
+    if not root.startswith("/") or ".." in root.split("/"):
+        raise RuntimeError("The configured Nitrado file root is invalid.")
+
+    current = root
+    for part in parts:
+        listing = _api_json(config, service_id, "file_server/list", params={"dir": current})
+        entries = listing.get("entries")
+        if not isinstance(entries, list):
+            raise RuntimeError("Nitrado did not return a valid parent-folder listing.")
+        exists = any(
+            isinstance(entry, dict)
+            and str(entry.get("type", "")).casefold() in {"dir", "directory", "folder"}
+            and (
+                str(entry.get("name") or "").casefold() == part.casefold()
+                or posixpath.basename(str(entry.get("path") or "")).casefold() == part.casefold()
+            )
+            for entry in entries
+        )
+        if not exists:
+            _api_json(
+                config,
+                service_id,
+                "file_server/mkdir",
+                method="POST",
+                params={"path": current, "name": part},
+            )
+        current = posixpath.join(current, part)
+
+    return current
+
 def upload_file(config, service_id, folder, filename, content):
     """Upload raw bytes using Nitrado's short-lived upload token."""
     directory = remote_directory(config, folder)
