@@ -652,7 +652,7 @@ def register_dayz_commands(bot):
             return None
         if role is None:
             try:
-                role = await interaction.guild.create_role(name=f"Faction · {name[:80]}", reason="Automatic role for a new DayZ faction")
+                role = await interaction.guild.create_role(name=f"Faction · {name[:80]}", colour=discord.Colour(0x5865F2), reason="Automatic role for a new DayZ faction")
             except discord.Forbidden:
                 return await reply(interaction, "I need Manage Roles permission to create the faction role. Please grant it or supply an existing role.")
         error = _mutate(interaction.guild_id, apply)
