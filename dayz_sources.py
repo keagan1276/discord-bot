@@ -134,20 +134,14 @@ def _latest_adm_path(entries, directory):
             continue
         modified = _modified_sort_value(entry)
         fallback = _filename_timestamp(posixpath.basename(path))
-        candidates.append((modified if modified is not None else (fallback if fallback is not None else float("-inf")), path))
+        candidates.append((fallback if fallback is not None else (modified if modified is not None else float("-inf")), path))
     if not candidates:
         return None
     return max(candidates, key=lambda item: (item[0], posixpath.basename(item[1]).casefold()))[1]
 
 
 def fetch_logs_api(config):
-    """Download every discoverable .ADM file through Nitrado's File Server API.
-
-    Do not trust a single 'newest' result: Nitrado's listing metadata can be
-    stale and the active DayZ session log may not have the newest filename.
-    The bot tracks line checkpoints per filename, so returning all files is
-    safe and allows appended events in any session log to be detected.
-    """
+    """Download only the newest discoverable .ADM session file via Nitrado."""
     configured = str(config.get("admin_log_path", "")).strip().rstrip("/")
     if not configured:
         raise RuntimeError("Admin log path is not configured.")
@@ -219,30 +213,25 @@ def fetch_logs_api(config):
             posixpath.basename(path).casefold(),
         ),
     )
-    print(
-        "DayZ Nitrado API directory scan: "
-        f"directories={len(directories)}; adm_files_found={len(ordered_paths)}; "
-        f"files={','.join(posixpath.basename(path) for path in ordered_paths)}"
+    newest_path = max(
+        ordered_paths,
+        key=lambda path: (
+            _filename_timestamp(posixpath.basename(path)) or float("-inf"),
+            posixpath.basename(path).casefold(),
+        ),
     )
-    for remote_path in ordered_paths:
-        raw = _api_download_file(config, remote_path)
-        filename = posixpath.basename(remote_path)
-        logs.append((filename, raw))
-        print(
-            "DayZ admin log source: Nitrado File Server API; "
-            f"file={filename}; downloaded_bytes={len(raw.encode('utf-8'))}"
-        )
-    print(f"DayZ Nitrado File Server API downloaded {len(logs)} .ADM file(s).")
+    raw = _api_download_file(config, newest_path)
+    filename = posixpath.basename(newest_path)
+    logs.append((filename, raw))
+    print(
+        "DayZ admin log source: Nitrado File Server API; "
+        f"file={filename}; downloaded_bytes={len(raw.encode('utf-8'))}"
+    )
+    print("DayZ Nitrado File Server API downloaded 1 newest .ADM file.")
     return logs
 
 def fetch_logs_ftps(config):
-    """Download every .ADM file in the configured folder over FTPS.
-
-    Nitrado may return stale MDTM metadata or keep an active session log whose
-    filename is not the newest by timestamp. Returning every ADM file lets the
-    bot's per-file line checkpoints find appended events without guessing which
-    file is active. Existing checkpoints prevent old events being replayed.
-    """
+    """Download only the newest .ADM session file over FTPS."""
     host = str(config.get("ftp_host", "")).strip()
     username = str(config.get("ftp_username", "")).strip()
     password = str(config.get("ftp_password", ""))
@@ -327,42 +316,27 @@ def fetch_logs_ftps(config):
             f"newest_filename={posixpath.basename(newest_path)}"
         )
 
-        downloaded = []
-        for path in candidates:
-            modified = "unavailable"
-            try:
-                modified = ftp.sendcmd(f"MDTM {path}").split()[-1]
-            except ftplib.all_errors:
-                pass
-            try:
-                size = ftp.size(path)
-            except ftplib.all_errors:
-                size = None
-            buffer = io.BytesIO()
-            ftp.retrbinary(f"RETR {path}", buffer.write)
-            raw_bytes = buffer.getvalue()
-            raw = raw_bytes.decode("utf-8", errors="replace")
-            filename = posixpath.basename(path)
-            stamp = _filename_timestamp(filename)
-            try:
-                import datetime
-                stamp = datetime.datetime.strptime(modified, "%Y%m%d%H%M%S").replace(
-                    tzinfo=datetime.timezone.utc
-                ).timestamp()
-            except (ValueError, TypeError):
-                pass
-            downloaded.append((stamp if stamp is not None else float("-inf"), filename, raw))
-            print(
-                "DayZ admin log source: FTPS backup; "
-                f"file={filename}; remote_size={size if size is not None else 'unavailable'}; "
-                f"downloaded_bytes={len(raw_bytes)}; modified_utc={modified}"
-            )
-
-        # Return all candidate logs, not just the file with the newest filename.
-        # The bot tracks line checkpoints independently for each file.
-        downloaded.sort(key=lambda item: (item[0], item[1].casefold()))
-        print(f"DayZ FTPS backup downloaded {len(downloaded)} .ADM file(s) from {directory}.")
-        return [(filename, raw) for _, filename, raw in downloaded]
+        modified = "unavailable"
+        try:
+            modified = ftp.sendcmd(f"MDTM {newest_path}").split()[-1]
+        except ftplib.all_errors:
+            pass
+        try:
+            size = ftp.size(newest_path)
+        except ftplib.all_errors:
+            size = None
+        buffer = io.BytesIO()
+        ftp.retrbinary(f"RETR {newest_path}", buffer.write)
+        raw_bytes = buffer.getvalue()
+        raw = raw_bytes.decode("utf-8", errors="replace")
+        filename = posixpath.basename(newest_path)
+        print(
+            "DayZ admin log source: FTPS backup; "
+            f"file={filename}; remote_size={size if size is not None else 'unavailable'}; "
+            f"downloaded_bytes={len(raw_bytes)}; modified_utc={modified}"
+        )
+        print(f"DayZ FTPS backup downloaded 1 newest .ADM file from {directory}.")
+        return [(filename, raw)]
     except ftplib.all_errors as exc:
         raise RuntimeError(f"FTPS backup failed: {exc}") from exc
     finally:
