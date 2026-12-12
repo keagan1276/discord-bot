@@ -89,32 +89,41 @@ def target_exists(config, service_id, folder, filename):
 
 
 def list_directories(config, service_id, relative_folder=""):
-    """List immediate child directories beneath the configured Nitrado file root."""
+    """List nested destination folders beneath the configured Nitrado file root."""
     relative_folder = str(relative_folder or "").strip().replace("\\", "/").strip("/")
     if relative_folder:
-        directory = remote_directory(config, relative_folder)
+        root_directory = remote_directory(config, relative_folder)
+        root_label = relative_folder
     else:
-        directory = str(config.get("nitrado_file_root", "/games/ni9706689_1/noftp")).strip().rstrip("/")
-        if not directory.startswith("/") or ".." in directory.split("/"):
+        root_directory = str(config.get("nitrado_file_root", "/games/ni9706689_1/noftp")).strip().rstrip("/")
+        if not root_directory.startswith("/") or ".." in root_directory.split("/"):
             raise RuntimeError("The configured Nitrado file root is invalid.")
+        root_label = ""
 
-    listing = _api_json(config, service_id, "file_server/list", params={"dir": directory})
-    entries = listing.get("entries")
-    if not isinstance(entries, list):
-        raise RuntimeError("Nitrado did not return a valid folder listing.")
+    found = []
 
-    folders = []
-    for entry in entries:
-        if not isinstance(entry, dict):
-            continue
-        entry_type = str(entry.get("type", "")).casefold()
-        if entry_type not in {"dir", "directory", "folder"}:
-            continue
-        name = str(entry.get("name") or posixpath.basename(str(entry.get("path") or ""))).strip()
-        if name and name not in {".", ".."} and "/" not in name and "\\" not in name:
-            folders.append(name)
-    return sorted(set(folders), key=str.casefold)
+    def walk(directory, relative, depth):
+        listing = _api_json(config, service_id, "file_server/list", params={"dir": directory})
+        entries = listing.get("entries")
+        if not isinstance(entries, list):
+            raise RuntimeError("Nitrado did not return a valid folder listing.")
+        children = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            if str(entry.get("type", "")).casefold() not in {"dir", "directory", "folder"}:
+                continue
+            name = str(entry.get("name") or posixpath.basename(str(entry.get("path") or ""))).strip()
+            if name and name not in {".", ".."} and "/" not in name and "\\" not in name:
+                children.append(name)
+        for name in sorted(set(children), key=str.casefold):
+            child_relative = f"{relative}/{name}" if relative else name
+            found.append(child_relative)
+            if depth < 4:
+                walk(posixpath.join(directory, name), child_relative, depth + 1)
 
+    walk(root_directory, root_label, 1)
+    return sorted(set(found), key=lambda value: (value.count("/"), value.casefold()))
 
 def upload_file(config, service_id, folder, filename, content):
     """Upload raw bytes using Nitrado's short-lived upload token."""
