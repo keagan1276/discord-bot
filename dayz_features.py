@@ -23,12 +23,43 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_FILE = BASE_DIR / "dayz_features.json"
 _LOCK = threading.RLock()
 DEFAULT = {"guilds": {}}
-FLAGS = [
-    ("🏴‍☠️", "Pirate"), ("🐺", "Wolf"), ("🦅", "Eagle"),
-    ("🐉", "Dragon"), ("☠️", "Skull"), ("🛡️", "Shield"),
-    ("⚔️", "Crossed Swords"), ("🐻", "Bear"), ("🦊", "Fox"),
-    ("🔥", "Flame"), ("🌙", "Moon"), ("⭐", "Star"),
-]
+# Official DayZ flag classnames and the maps on which each variant is available.
+FLAG_OPTIONS = (
+    ("Flag_Altis", "Livonia, Sakhal"),
+    ("Flag_APA", "Livonia, Sakhal"),
+    ("Flag_BabyDeer", "Chernarus, Livonia, Sakhal"),
+    ("Flag_Bear", "Livonia, Sakhal"),
+    ("Flag_Bohemia", "Chernarus, Livonia, Sakhal"),
+    ("Flag_BrainZ", "Livonia, Sakhal"),
+    ("Flag_Cannibals", "Chernarus, Livonia, Sakhal"),
+    ("Flag_CDF", "Chernarus"),
+    ("Flag_Chedaki", "Chernarus"),
+    ("Flag_CHEL", "Chernarus"),
+    ("Flag_Chernarus", "Chernarus"),
+    ("Flag_CMC", "Chernarus"),
+    ("Flag_Crook", "Livonia, Sakhal"),
+    ("Flag_DayZ", "Chernarus, Livonia, Sakhal"),
+    ("Flag_HunterZ", "Chernarus"),
+    ("Flag_Livonia", "Livonia"),
+    ("Flag_LivoniaArmy", "Livonia"),
+    ("Flag_LivoniaPolice", "Livonia"),
+    ("Flag_NAPA", "Chernarus"),
+    ("Flag_NSahrani", "Livonia, Sakhal"),
+    ("Flag_Pirates", "Chernarus, Livonia, Sakhal"),
+    ("Flag_Refuge", "Chernarus, Livonia, Sakhal"),
+    ("Flag_Rex", "Livonia, Sakhal"),
+    ("Flag_Rooster", "Chernarus"),
+    ("Flag_RSTA", "Chernarus, Livonia, Sakhal"),
+    ("Flag_Sakhal", "Sakhal"),
+    ("Flag_Snake", "Chernarus, Livonia, Sakhal"),
+    ("Flag_SSahrani", "Livonia, Sakhal"),
+    ("Flag_TEC", "Chernarus"),
+    ("Flag_UEC", "Chernarus"),
+    ("Flag_White", "Chernarus, Livonia, Sakhal"),
+    ("Flag_Wolf", "Chernarus"),
+    ("Flag_Zagorky", "Livonia, Sakhal"),
+    ("Flag_Zenit", "Chernarus"),
+)
 PERMISSIONS = ("bank", "zone_ignore_add", "zone_ignore_remove", "zone_ignore_view", "manage_members")
 RADAR_PERMISSIONS = ("view", "ignore_add", "ignore_remove", "ignore_view")
 
@@ -586,13 +617,23 @@ def register_dayz_commands(bot):
         await reply(interaction, "Allowed radar roles: " + (", ".join(f"<@&{v}>" for v in roles) if roles else "None yet (only admins and the bot can view the private channel)."))
 
     # Factions.
-    @faction.command(name="flags", description="Show available faction flags")
+    @faction.command(name="flags", description="Show DayZ flag classnames and map availability")
     async def faction_flags(interaction: discord.Interaction):
-        await reply(interaction, "\n".join(f"{emoji} — {label}" for emoji, label in FLAGS))
+        lines = [f"{classname} — {maps}" for classname, maps in FLAG_OPTIONS]
+        await reply(interaction, "DayZ faction flags (use the exact classname in /faction create):\n" + "\n".join(lines))
 
-    @faction.command(name="create", description="Create a faction")
-    @app_commands.choices(flag=[app_commands.Choice(name=f"{emoji} {label}", value=emoji) for emoji, label in FLAGS])
-    async def faction_create(interaction: discord.Interaction, name: str, flag: app_commands.Choice[str], role: discord.Role = None, motto: str = ""):
+    async def faction_flag_autocomplete(interaction: discord.Interaction, current: str):
+        query = current.casefold().strip()
+        matches = [
+            app_commands.Choice(name=f"{classname} · {maps}", value=classname)
+            for classname, maps in FLAG_OPTIONS
+            if query in classname.casefold()
+        ]
+        return matches[:25]
+
+    @faction.command(name="create", description="Create a faction using an in-game DayZ flag")
+    @app_commands.autocomplete(flag=faction_flag_autocomplete)
+    async def faction_create(interaction: discord.Interaction, name: str, flag: str, role: discord.Role = None, motto: str = ""):
         if not interaction.guild:
             return await reply(interaction, "Use this command in a server.")
         key = name.strip().casefold()
@@ -605,7 +646,7 @@ def register_dayz_commands(bot):
                 return "That faction name already exists."
             g["factions"][key] = {
                 "name": name.strip(), "leader_id": str(interaction.user.id), "co_leader_id": None,
-                "members": [], "flag": flag.value, "role_id": str(role.id) if role else None, "motto": motto[:120], "balance": 0,
+                "members": [], "flag": flag, "role_id": str(role.id) if role else None, "motto": motto[:120], "balance": 0,
                 "permissions": {}, "wins": [],
             }
             return None
@@ -624,7 +665,7 @@ def register_dayz_commands(bot):
             await interaction.user.add_roles(role, reason="Faction creator")
         except discord.HTTPException:
             pass
-        await reply(interaction, f"Created faction {flag.value} **{name}** ({role.mention}). You are its leader.")
+        await reply(interaction, f"Created faction {flag} **{name}** ({role.mention}). You are its leader.")
 
     @faction.command(name="set-role", description="Admin: set or repair the Discord role for an existing faction")
     async def faction_set_role(interaction: discord.Interaction, faction_name: str, role: discord.Role):
