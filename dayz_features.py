@@ -173,9 +173,6 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
         channel = guild.get_channel(int(zone["channel_id"]))
         if not isinstance(channel, discord.TextChannel):
             continue
-        faction = g.get("factions", {}).get(zone.get("faction_key", ""), {})
-        faction_ids = {str(v) for v in faction.get("members", [])}
-        faction_ids.update(str(faction.get(k)) for k in ("leader_id", "co_leader_id") if faction.get(k))
         for guid, player in positions.items():
             try:
                 x, z = float(player["x"]), float(player["z"])
@@ -188,9 +185,6 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
             changed = True
             discord_id = links.get(str(player.get("name", "")).casefold())
             ignored = bool(discord_id and str(discord_id) in {str(v) for v in zone.get("ignore", [])})
-            visibility = zone.get("visibility", "admin")
-            if visibility == "faction" and (not discord_id or str(discord_id) not in faction_ids):
-                continue
             if ignored:
                 continue
             if inside == was_inside:
@@ -504,14 +498,17 @@ def register_dayz_commands(bot):
         current = guild_data(interaction.guild_id)
         radar_record = _zone(current, name)
         faction_record = current.get("factions", {}).get(faction_name.casefold(), {})
-        leader = interaction.guild.get_member(int(faction_record.get("leader_id", 0)))
         channel = interaction.guild.get_channel(int(radar_record.get("channel_id", 0))) if radar_record and radar_record.get("channel_id") else None
-        if leader and isinstance(channel, discord.TextChannel) and "view" in radar_record.get("radar_permissions", []):
+        role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
+        if isinstance(channel, discord.TextChannel):
             try:
-                await channel.set_permissions(leader, view_channel=True, read_message_history=True, send_messages=False)
+                if role and radar_record.get("visibility", "admin") == "faction":
+                    await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
+                elif role:
+                    await channel.set_permissions(role, overwrite=None)
             except discord.Forbidden:
-                return await reply(interaction, f"Leader assigned, but I couldn't grant {leader.mention} access to {channel.mention}. Check Manage Channels.")
-        await reply(interaction, f"Assigned the leader of **{faction_name}** to radar **{name}**. An admin can still change all radar settings.")
+                return await reply(interaction, f"Faction assigned, but I couldn't configure {channel.mention}. Check Manage Channels.")
+        await reply(interaction, f"Assigned **{faction_name}** to radar **{name}**. Its faction role can view this radar channel; other factions cannot. The radar still detects all players.")
 
     @radar.command(name="update", description="Admin: update a radar's XYZ centre and radius")
     async def radar_update(interaction: discord.Interaction, name: str, x: float, y: float, z: float, radius: app_commands.Range[int, 25, 10000]):
@@ -647,7 +644,19 @@ def register_dayz_commands(bot):
             return True
         if not _mutate(interaction.guild_id, apply):
             return await reply(interaction, "Radar not found.")
-        await reply(interaction, f"Radar **{name}** will now post in {channel.mention}. Configure channel visibility with /radar set-visibility.")
+        record = _zone(guild_data(interaction.guild_id), name)
+        visibility = record.get("visibility", "admin")
+        faction_record = guild_data(interaction.guild_id).get("factions", {}).get(record.get("faction_key", ""), {})
+        role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
+        try:
+            await channel.set_permissions(interaction.guild.default_role, view_channel=(visibility == "public"), send_messages=False)
+            if role:
+                await channel.set_permissions(role, view_channel=(visibility == "faction"), read_message_history=(visibility == "faction"), send_messages=False if visibility == "faction" else None)
+            if interaction.guild.me:
+                await channel.set_permissions(interaction.guild.me, view_channel=True, read_message_history=True, send_messages=True)
+        except discord.Forbidden:
+            return await reply(interaction, "Radar channel was saved, but I couldn't apply its visibility. Check Manage Channels.")
+        await reply(interaction, f"Radar **{name}** will now post in {channel.mention} with **{visibility}** visibility.")
 
     @radar.command(name="set-visibility", description="Admin: set who can receive and view a radar")
     @app_commands.choices(visibility=[
@@ -675,10 +684,12 @@ def register_dayz_commands(bot):
                 faction_record = current.get("factions", {}).get(record.get("faction_key", ""), {}) if record else {}
                 role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
                 if role:
-                    if visibility.value == "faction":
-                        await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
-                    else:
-                        await channel.set_permissions(role, overwrite=None)
+                    await channel.set_permissions(
+                        role,
+                        view_channel=(visibility.value == "faction"),
+                        read_message_history=(visibility.value == "faction"),
+                        send_messages=False if visibility.value == "faction" else None,
+                    )
                 if interaction.guild.me:
                     await channel.set_permissions(interaction.guild.me, view_channel=True, read_message_history=True, send_messages=True)
             except discord.Forbidden:
