@@ -848,11 +848,32 @@ def register_dayz_commands(bot):
             _, f = _faction_for(g, interaction.user.id)
         if not f:
             return await reply(interaction, "Faction not found, or you are not in a faction.")
+
         leader = f"<@{f['leader_id']}>"
         co = f"<@{f['co_leader_id']}>" if f.get("co_leader_id") else "None"
         members = ", ".join(f"<@{v}>" for v in f.get("members", [])) or "None"
-        role_text = f"\nDiscord role: <@&{f['role_id']}>" if f.get("role_id") else ""
-        await reply(interaction, f"{f['flag']} **{f['name']}**{role_text}\nLeader: {leader}\nCo-leader: {co}\nMembers ({len(f.get('members', [])) + 1 + bool(f.get('co_leader_id'))}): {members}\nMotto: {f.get('motto') or '—'}\nBank: {int(f.get('balance', 0))}\nEvent wins: {len(f.get('wins', []))}")
+        member_count = len(f.get("members", [])) + 1 + bool(f.get("co_leader_id'))
+        role = interaction.guild.get_role(int(f["role_id"])) if interaction.guild and f.get("role_id") else None
+        embed = discord.Embed(
+            title=f"{f['flag']} {f['name']}",
+            colour=role.colour if role and role.colour.value else discord.Colour.blurple(),
+            description=f.get("motto") or "No faction motto set.",
+        )
+        if role:
+            embed.add_field(name="Discord role", value=role.mention, inline=True)
+        embed.add_field(name="Leader", value=leader, inline=True)
+        embed.add_field(name="Co-leader", value=co, inline=True)
+        embed.add_field(name=f"Members ({member_count})", value=members, inline=False)
+        embed.add_field(name="Faction bank", value=f"{int(f.get('balance', 0)):,}", inline=True)
+        embed.add_field(name="Event wins", value=str(len(f.get("wins", []))), inline=True)
+        flag_name = f.get("flag", "")
+        if flag_name in {classname for classname, _maps in FLAG_OPTIONS}:
+            embed.set_image(url=f"https://uploads.dzbot.de/uploads/item-images/2026-10-full/full/{flag_name}.webp")
+        embed.set_footer(text=f"DayZ faction • {flag_name}")
+        if interaction.response.is_done():
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        else:
+            await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @faction.command(name="list", description="List all factions")
     async def faction_list(interaction: discord.Interaction):
