@@ -70,7 +70,9 @@ class DayZFeatureStorageTests(unittest.TestCase):
         zone_commands = {command.name for command in groups["zone"].commands}
         self.assertIn("ignore", zone_commands)
         faction_commands = {command.name for command in groups["faction"].commands}
-        self.assertIn("link-player", faction_commands)
+        self.assertNotIn("link-player", faction_commands)
+        self.assertIn("link-player", groups)
+        self.assertIn("unlink-player", groups)
         self.assertIn("stats", faction_commands)
         self.assertIn("share-permissions", faction_commands)
         radar_commands = {command.name for command in groups["radar"].commands}
