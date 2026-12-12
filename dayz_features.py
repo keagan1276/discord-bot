@@ -590,7 +590,7 @@ def register_dayz_commands(bot):
         radar_record = _zone(current, name)
         faction_record = current.get("factions", {}).get(radar_record.get("faction_key", ""), {}) if radar_record else {}
         role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
-        channel = interaction.guild.get_channel(int(current.get("radar_channel_id", 0))) if current.get("radar_channel_id") else None
+        channel = interaction.guild.get_channel(int(radar_record.get("channel_id", 0))) if radar_record and radar_record.get("channel_id") else None
         if role and isinstance(channel, discord.TextChannel):
             try:
                 if enabled and "view" in radar_record.get("radar_permissions", []):
