@@ -1129,36 +1129,6 @@ def register_dayz_commands(bot):
             return await reply(interaction, "I need Manage Channels permission.")
         await reply(interaction, f"{'Granted' if enabled else 'Removed'} {role.mention} access to **{name}**.")
 
-    @radar.command(name="assign-leader", description="Admin: appoint a faction leader to manage a radar")
-    async def radar_assign_leader(interaction: discord.Interaction, name: str, faction_name: str):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can appoint radar leaders.")
-        def apply(g):
-            z = _zone(g, name)
-            f = g.get("factions", {}).get(faction_name.casefold())
-            if not z or z.get("type") != "radar": return "Radar not found."
-            if not f: return "Faction not found."
-            z["leader_id"] = str(f.get("leader_id"))
-            z["faction_key"] = faction_name.casefold()
-            return None
-        error = _mutate(interaction.guild_id, apply)
-        if error: return await reply(interaction, error)
-        current = guild_data(interaction.guild_id)
-        z = _zone(current, name)
-        channel = interaction.guild.get_channel(int(z.get("channel_id", 0))) if z.get("channel_id") else None
-        faction_record = current.get("factions", {}).get(faction_name.casefold(), {})
-        role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
-        try:
-            if isinstance(channel, discord.TextChannel):
-                leader = interaction.guild.get_member(int(faction_record.get("leader_id", 0)))
-                if leader and "view" in z.get("radar_permissions", []):
-                    await channel.set_permissions(leader, view_channel=True, read_message_history=True, send_messages=False)
-                if role and z.get("visibility") == "faction":
-                    await channel.set_permissions(role, view_channel=True, read_message_history=True, send_messages=False)
-        except discord.Forbidden:
-            return await reply(interaction, "Faction assigned, but channel access could not be updated. Check Manage Channels.")
-        await reply(interaction, f"Assigned **{faction_name}** to radar **{name}**.")
-
     @radar.command(name="permissions", description="Admin: grant or revoke a faction radar-management permission")
     @app_commands.choices(permission=[app_commands.Choice(name=v.replace("_", " ").title(), value=v) for v in RADAR_PERMISSIONS])
     async def radar_permissions(interaction: discord.Interaction, name: str, permission: app_commands.Choice[str], enabled: bool):
