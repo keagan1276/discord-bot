@@ -88,7 +88,7 @@ class DayZFeatureStorageTests(unittest.TestCase):
         self.assertIn("stats", faction_commands)
         self.assertIn("share-permissions", faction_commands)
         radar_commands = {command.name for command in groups["radar"].commands}
-        self.assertTrue({"create", "update", "assign-leader", "leader-permission", "share-permissions", "ignore-add", "ignore-remove", "ignore-list", "set-channel", "set-visibility", "list", "delete", "status", "allow-role", "permissions"}.issubset(radar_commands))
+        self.assertEqual(radar_commands, {"create", "list", "delete", "clear"})
 
     def test_playtime_accumulates_on_disconnect(self):
         with patch.object(dayz_features.time, "time", side_effect=[1000, 1600]):
