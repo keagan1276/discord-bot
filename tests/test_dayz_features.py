@@ -48,6 +48,18 @@ class DayZFeatureStorageTests(unittest.TestCase):
         self.assertFalse(zones["faction"]["ban_enabled"])
 
 
+    def test_radar_zones_store_independent_channels_and_visibility(self):
+        def save(guild):
+            guild["zones"]["public-hub"] = {"name": "Public Hub", "type": "radar", "channel_id": "101", "visibility": "public", "ignore": []}
+            guild["zones"]["faction-base"] = {"name": "Faction Base", "type": "radar", "channel_id": "202", "visibility": "faction", "ignore": ["333"]}
+        dayz_features._mutate(456, save)
+        zones = dayz_features.guild_data(456)["zones"]
+        self.assertEqual(zones["public-hub"]["channel_id"], "101")
+        self.assertEqual(zones["faction-base"]["channel_id"], "202")
+        self.assertEqual(zones["public-hub"]["visibility"], "public")
+        self.assertEqual(zones["faction-base"]["visibility"], "faction")
+        self.assertEqual(zones["faction-base"]["ignore"], ["333"])
+
     def test_pvp_wipe_preserves_pve_and_playtime(self):
         dayz_features._mutate(123, lambda g: g.update({
             "player_stats": {"survivor": {"kills": 4, "deaths": 2, "pve_deaths": 7}},
@@ -76,7 +88,7 @@ class DayZFeatureStorageTests(unittest.TestCase):
         self.assertIn("stats", faction_commands)
         self.assertIn("share-permissions", faction_commands)
         radar_commands = {command.name for command in groups["radar"].commands}
-        self.assertTrue({"create", "update", "assign-leader", "leader-permission", "share-permissions", "ignore-add", "ignore-remove", "ignore-list"}.issubset(radar_commands))
+        self.assertTrue({"create", "update", "assign-leader", "leader-permission", "share-permissions", "ignore-add", "ignore-remove", "ignore-list", "set-channel", "set-visibility", "list", "delete", "status", "allow-role", "permissions"}.issubset(radar_commands))
 
     def test_playtime_accumulates_on_disconnect(self):
         with patch.object(dayz_features.time, "time", side_effect=[1000, 1600]):
