@@ -1,7 +1,6 @@
 """Nitrado DayZ admin-log readers.
 
-The Nitrado REST API is the preferred source. FTPS is retained as a fallback
-for services where API file access is unavailable or temporarily failing.
+The File Server API is primary. FTPS is retained as a fallback.
 """
 import ftplib
 import io
@@ -394,11 +393,14 @@ def fetch_logs_admin_api(config):
 
 
 def fetch_dayz_logs(config):
-    """Try the dedicated admin-logs API, file API, then FTPS backup."""
+    """Use the working File Server API directly, then FTPS backup.
+
+    The dedicated gameserver/admin_logs endpoint returns HTTP 401 for this
+    service, so it is intentionally excluded from live polling.
+    """
     errors = []
     for source_name, reader in (
-        ("Nitrado admin_logs API", fetch_logs_admin_api),
-        ("Nitrado file API", fetch_logs_api),
+        ("Nitrado File Server API", fetch_logs_api),
         ("FTPS backup", fetch_logs_ftps),
     ):
         try:
