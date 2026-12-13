@@ -182,7 +182,7 @@ def _radar_embed(zone, player_name, event_label, position, map_name, colour):
     safe_player = discord.utils.escape_markdown(str(player_name or "Unknown player"))[:128]
     embed = discord.Embed(
         title=f"📡 {str(zone.get('name', 'Radar'))[:220]}",
-        description=f"**Player:** {safe_player}\\n**Event:** {event_label}",
+        description=f"**Player:** {safe_player}\n**Event:** {event_label}",
         colour=colour,
         timestamp=datetime.now(timezone.utc),
     )
