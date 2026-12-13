@@ -1313,14 +1313,8 @@ async def dayz_log_loop():
                         continue
                     if event["type"] in {"join", "leave"}:
                         player_guid = str(event.get("player_guid", ""))
-                        if not event.get("position"):
-                            known = stats["servers"].setdefault(
-                                str(gid), {"players": {}, "positions": {}}
-                            ).setdefault("positions", {}).get(player_guid)
-                            if known:
-                                event["position"] = {
-                                    "x": known["x"], "z": known["z"], "y": known.get("y", 0)
-                                }
+                        # Radar connect/disconnect alerts require coordinates on this
+                        # event itself. Never reuse a previous session's last-known position.
                         await dayz_process_zone_player_event(
                             bot, gid, event, config.get("map_name", "Livonia")
                         )
