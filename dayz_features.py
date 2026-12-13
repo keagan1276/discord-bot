@@ -144,8 +144,113 @@ def record_kill(guild_id, event):
     _mutate(guild_id, apply)
 
 
+def _radar_player_is_ignored(guild_data, zone, player, guid=""):
+    ignored = {str(value).casefold() for value in zone.get("ignore", [])}
+    name = str(player.get("name", "")).strip()
+    player_guid = str(player.get("guid") or guid or "").strip()
+    linked_id = str(guild_data.get("player_links", {}).get(name.casefold(), "")).strip()
+    return bool(
+        (name and name.casefold() in ignored)
+        or (player_guid and player_guid.casefold() in ignored)
+        or (linked_id and linked_id.casefold() in ignored)
+    )
+
+
+def _radar_location_link(map_name, position):
+    if not isinstance(position, dict) or "x" not in position or "z" not in position:
+        return None
+    name = str(map_name or "").casefold()
+    if "livonia" in name or "enoch" in name:
+        base = "https://www.izurvive.com/livonia/"
+    elif "chernarus" in name:
+        base = "https://www.izurvive.com/"
+    elif "sakhal" in name:
+        base = "https://www.izurvive.com/sakhal/"
+    else:
+        return None
+    try:
+        x, z = float(position["x"]), float(position["z"])
+        y = float(position.get("y", 0))
+    except (TypeError, ValueError):
+        return None
+    if not (0 <= x <= 20000 and 0 <= z <= 20000):
+        return None
+    return f"{base}#location={x:.1f};{z:.1f};5"
+
+
+def _radar_embed(zone, player_name, event_label, position, map_name, colour):
+    safe_player = discord.utils.escape_markdown(str(player_name or "Unknown player"))[:128]
+    embed = discord.Embed(
+        title=f"📡 {str(zone.get('name', 'Radar'))[:220]}",
+        description=f"**Player:** {safe_player}\\n**Event:** {event_label}",
+        colour=colour,
+        timestamp=datetime.now(timezone.utc),
+    )
+    if isinstance(position, dict):
+        try:
+            x, y, z = float(position["x"]), float(position.get("y", 0)), float(position["z"])
+            coords = f"X: {x:.1f} | Y: {y:.1f} | Z: {z:.1f}"
+            url = _radar_location_link(map_name, position)
+            embed.add_field(
+                name="Location",
+                value=f"[{coords}]({url})" if url else coords,
+                inline=False,
+            )
+        except (KeyError, TypeError, ValueError):
+            pass
+    embed.set_footer(text=f"{str(zone.get('name', 'Radar'))[:200]} • All times UTC")
+    return embed
+
+
+async def process_zone_player_event(bot, guild_id, event, map_name="Livonia"):
+    """Send connection/disconnection embeds to radars containing the player's last known position."""
+    if event.get("type") not in {"join", "leave"}:
+        return
+    guild = bot.get_guild(int(guild_id))
+    if guild is None:
+        return
+    g = guild_data(guild_id)
+    position = event.get("position")
+    if not isinstance(position, dict):
+        return
+    try:
+        x, z = float(position["x"]), float(position["z"])
+    except (KeyError, TypeError, ValueError):
+        return
+    for key, zone in g.get("zones", {}).items():
+        if zone.get("type") != "radar" or not zone.get("channel_id"):
+            continue
+        if _radar_player_is_ignored(g, zone, {
+            "name": event.get("player", ""),
+            "guid": event.get("player_guid", ""),
+        }):
+            continue
+        try:
+            inside = math.hypot(x - float(zone["x"]), z - float(zone["z"])) <= float(zone["radius"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not inside:
+            continue
+        channel = guild.get_channel(int(zone["channel_id"]))
+        if not isinstance(channel, discord.TextChannel):
+            continue
+        joined = event["type"] == "join"
+        embed = _radar_embed(
+            zone,
+            event.get("player", "Unknown player"),
+            "Player connected" if joined else "Player disconnected",
+            position,
+            map_name,
+            discord.Colour.green() if joined else discord.Colour.red(),
+        )
+        try:
+            await channel.send(embed=embed)
+        except discord.HTTPException:
+            continue
+
+
 async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
-    """Send entry/exit alerts independently for each configured radar."""
+    """Send embedded entry/exit alerts for each configured radar, honoring its ignore list."""
     if not positions:
         return
     g = guild_data(guild_id)
@@ -165,6 +270,8 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
             continue
         baseline = not zone.get("baseline_initialized", False)
         for guid, player in positions.items():
+            if _radar_player_is_ignored(g, zone, player, guid):
+                continue
             try:
                 x, z = float(player["x"]), float(player["z"])
                 inside = math.hypot(x - float(zone["x"]), z - float(zone["z"])) <= float(zone["radius"])
@@ -177,15 +284,18 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
             if baseline or inside == was_inside:
                 continue
             y = float(player.get("y", 0))
-            coords = f"X {x:.0f} · Y {y:.1f} · Z {z:.0f}"
-            terrain = "livonia/" if "livonia" in str(map_name).casefold() or "enoch" in str(map_name).casefold() else ""
-            map_link = f"https://www.izurvive.com/{terrain}#location={x:.1f};{z:.1f};5"
-            event = "ENTERED" if inside else "LEFT"
+            position = {"x": x, "y": y, "z": z}
+            entered = inside
+            embed = _radar_embed(
+                zone,
+                player.get("name", "Unknown player"),
+                "Player entered radar zone" if entered else "Player left radar zone",
+                position,
+                map_name,
+                discord.Colour.green() if entered else discord.Colour.orange(),
+            )
             try:
-                await channel.send(
-                    f"📡 **{zone.get('name', key)} · PLAYER {event}**\n"
-                    f"**{str(player.get('name', 'Player'))[:64]}** · [{coords}]({map_link})"
-                )
+                await channel.send(embed=embed)
             except discord.HTTPException:
                 continue
         if baseline:
@@ -200,7 +310,6 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
                 if stored is not None and zone.get("baseline_initialized"):
                     stored["baseline_initialized"] = True
         _mutate(guild_id, save)
-
 
 def record_playtime(guild_id, event):
     guid = str(event.get("player_guid") or "")
