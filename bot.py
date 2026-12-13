@@ -670,7 +670,7 @@ def _dz_test_nitrado(config):
 
 
 def _dz_fetch_logs(config):
-    """Read logs from the Nitrado API first, then fall back to FTPS."""
+    """Read logs from the Nitrado File Server API, then FTPS backup."""
     return fetch_dayz_logs(config)
 
 def _dz_read(path, default):
@@ -917,6 +917,54 @@ class _DayZRestartConfirmView(discord.ui.View):
 server_group = app_commands.Group(name="server", description="Nitrado DayZ server controls")
 
 
+@server_group.command(name="status", description="Check whether the DayZ server is online and connected")
+async def server_status(interaction: discord.Interaction):
+    if interaction.guild is None:
+        return await interaction.response.send_message(
+            "This command can only be used in the server Discord.", ephemeral=True
+        )
+    config = _dz_config(interaction.guild_id)
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not str(config.get("nitrado_api_token", "")).strip() or not service_id.isdigit():
+        return await interaction.response.send_message(
+            "Nitrado is not fully configured. Check the DayZ integration settings.", ephemeral=True
+        )
+    await interaction.response.defer(thinking=True)
+    try:
+        payload = await asyncio.to_thread(_dz_api, config, f"/services/{service_id}/gameservers")
+        data = payload.get("data", {}) if isinstance(payload, dict) else {}
+        game_server = data.get("gameserver", {}) if isinstance(data, dict) else {}
+        if not isinstance(game_server, dict):
+            game_server = {}
+        raw_status = str(game_server.get("status", "unknown")).strip().casefold()
+        online = raw_status in {"started", "running", "online"}
+        if raw_status in {"stopped", "stopping", "offline"}:
+            status_label = "Offline"
+        elif online:
+            status_label = "Online"
+        else:
+            status_label = raw_status.replace("_", " ").title() or "Unknown"
+        query_data = game_server.get("query") if isinstance(game_server.get("query"), dict) else {}
+        server_name = query_data.get("server_name") or config.get("server_name", "DayZ Server")
+        embed = discord.Embed(
+            title="🖥️ DayZ Server Status",
+            description=f"**{discord.utils.escape_markdown(str(server_name))}**",
+            colour=discord.Colour.green() if online else discord.Colour.red(),
+            timestamp=datetime.now(timezone.utc),
+        )
+        embed.add_field(name="Server", value=("🟢 " if online else "🔴 ") + status_label, inline=True)
+        embed.add_field(name="Nitrado connection", value="🟢 Connected", inline=True)
+        game_name = game_server.get("game") or query_data.get("game")
+        if game_name:
+            embed.add_field(name="Game", value=str(game_name)[:100], inline=True)
+        embed.set_footer(text="Status supplied by Nitrado")
+        await interaction.followup.send(embed=embed)
+    except Exception as error:
+        await interaction.followup.send(
+            "❌ Could not check server status. Nitrado connection failed: " + str(error)[:700]
+        )
+
+
 @server_group.command(name="restart", description="Restart the DayZ server through Nitrado")
 @app_commands.checks.has_permissions(administrator=True)
 async def server_restart(interaction: discord.Interaction):
@@ -1098,7 +1146,9 @@ def _dz_update_stats(root,gid,event):
 
 async def _dz_post(config, event, stats=None, guild_id=None):
     event_type = event.get("type", "death")
-    if event_type in {"join", "leave"}:
+    if event_type == "server_reset":
+        channel_id = config.get("server_reset_channel")
+    elif event_type in {"join", "leave"}:
         channel_id = config.get("player_activity_channel") or config.get("killfeed_channel")
     elif event_type == "kill":
         channel_id = config.get("killfeed_channel")
@@ -1129,7 +1179,17 @@ async def _dz_post(config, event, stats=None, guild_id=None):
         value = f"[{coords}]({url})" if url else coords
         embed.add_field(name=label, value=value, inline=False)
 
-    if event_type in {"join", "leave"}:
+    if event_type == "server_reset":
+        embed.title = "🔄 DayZ Server Reset Detected"
+        embed.description = (
+            f"**{discord.utils.escape_markdown(str(config.get('server_name', 'DayZ Server')))}** "
+            "has started a new admin-log session. This is the bot's restart detection signal."
+        )
+        embed.colour = discord.Colour.orange()
+        embed.add_field(name="Detection time", value=discord.utils.format_dt(timestamp, style="F"), inline=False)
+        if event.get("log_file"):
+            embed.add_field(name="New log session", value=str(event["log_file"])[:1024], inline=False)
+    elif event_type in {"join", "leave"}:
         joined = event_type == "join"
         player = discord.utils.escape_markdown(str(event.get("player", "Unknown player")))
         embed.title = "🟢 Player Joined" if joined else "🔴 Player Left"
@@ -1196,7 +1256,7 @@ async def _dz_economy(gid,config,event):
 
 def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
 
-@tasks.loop(seconds=30)
+@tasks.loop(seconds=10)
 async def dayz_log_loop():
     servers = _dz_servers()
     state = _dz_state()
@@ -1212,7 +1272,7 @@ async def dayz_log_loop():
             str(gid), {"seen": [], "seen_by_file": {}, "last_poll": 0}
         )
         if now - float(server_state.get("last_poll", 0) or 0) < max(
-            30, int(config.get("poll_interval", 60) or 60)
+            15, int(config.get("poll_interval", 15) or 15)
         ):
             continue
 
@@ -1275,6 +1335,12 @@ async def dayz_log_loop():
                     else:
                         # A genuinely new .ADM file is a live log rotation.
                         new_lines = lines
+                        if filename == latest_filename and server_state.get("last_reset_file") != filename:
+                            await _dz_post(config, {
+                                "type": "server_reset",
+                                "log_file": filename,
+                            }, stats, gid)
+                            server_state["last_reset_file"] = filename
                         if filename == latest_filename:
                             online_players.clear()
                             stats["servers"].setdefault(
