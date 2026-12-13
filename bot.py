@@ -1147,7 +1147,7 @@ def _dz_update_stats(root,gid,event):
 async def _dz_post(config, event, stats=None, guild_id=None):
     event_type = event.get("type", "death")
     if event_type == "server_reset":
-        channel_id = config.get("server_reset_channel")
+        channel_id = config.get("server_reset_channel") or config.get("player_activity_channel") or config.get("killfeed_channel")
     elif event_type in {"join", "leave"}:
         channel_id = config.get("player_activity_channel") or config.get("killfeed_channel")
     elif event_type == "kill":
