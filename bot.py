@@ -1271,9 +1271,7 @@ async def dayz_log_loop():
         server_state = state["servers"].setdefault(
             str(gid), {"seen": [], "seen_by_file": {}, "last_poll": 0}
         )
-        if now - float(server_state.get("last_poll", 0) or 0) < max(
-            15, int(config.get("poll_interval", 15) or 15)
-        ):
+        if now - float(server_state.get("last_poll", 0) or 0) < 15:
             continue
 
         server_state["last_poll"] = now
