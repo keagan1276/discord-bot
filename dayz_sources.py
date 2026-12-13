@@ -160,6 +160,7 @@ def fetch_logs_api(config):
     # Collect both normal listings and recursive searches. Some Nitrado
     # instances return incomplete directory listings but do return search hits.
     paths_by_name = {}
+    modified_by_name = {}
     errors = []
     for directory in directories:
         try:
@@ -194,6 +195,7 @@ def fetch_logs_api(config):
                 existing = paths_by_name.get(filename.casefold())
                 if existing is None or remote_path.startswith(instance_root + "/"):
                     paths_by_name[filename.casefold()] = remote_path
+                    modified_by_name[filename.casefold()] = _modified_sort_value(entry)
         except Exception as exc:
             errors.append(f"{directory}: {exc}")
 
@@ -208,14 +210,14 @@ def fetch_logs_api(config):
     ordered_paths = sorted(
         paths_by_name.values(),
         key=lambda path: (
-            _filename_timestamp(posixpath.basename(path)) or float("-inf"),
+            _filename_timestamp(posixpath.basename(path)) or modified_by_name.get(posixpath.basename(path).casefold()) or float("-inf"),
             posixpath.basename(path).casefold(),
         ),
     )
     newest_path = max(
         ordered_paths,
         key=lambda path: (
-            _filename_timestamp(posixpath.basename(path)) or float("-inf"),
+            _filename_timestamp(posixpath.basename(path)) or modified_by_name.get(posixpath.basename(path).casefold()) or float("-inf"),
             posixpath.basename(path).casefold(),
         ),
     )
@@ -305,7 +307,7 @@ def fetch_logs_ftps(config):
         newest_path = max(
             candidates,
             key=lambda path: (
-                _filename_timestamp(posixpath.basename(path)) or float("-inf"),
+                _filename_timestamp(posixpath.basename(path)) or modified_by_name.get(posixpath.basename(path).casefold()) or float("-inf"),
                 path,
             ),
         )
