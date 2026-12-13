@@ -28,7 +28,7 @@ import dayz_features
 import dayz_shop
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
-from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, guild_data as dayz_guild_data
+from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, process_zone_player_event as dayz_process_zone_player_event, guild_data as dayz_guild_data
 
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
@@ -1321,6 +1321,9 @@ async def dayz_log_loop():
                                 event["position"] = {
                                     "x": known["x"], "z": known["z"], "y": known.get("y", 0)
                                 }
+                        await dayz_process_zone_player_event(
+                            bot, gid, event, config.get("map_name", "Livonia")
+                        )
                         # Avoid duplicate join announcements on respawn records.
                         existing_player = online_players.get(player_guid, {})
                         should_post = event["type"] == "leave" or not existing_player.get("announced", False)
