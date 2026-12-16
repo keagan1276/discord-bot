@@ -3664,6 +3664,23 @@ def dayz_rotator():
             save_dayz_settings(settings)
             return redirect(url_for("dayz_rotator"))
 
+        if action == "update_group":
+            group_id = request.form.get("group_id", "")
+            group = next((item for item in rotator.get("groups", []) if str(item.get("id")) == group_id), None)
+            if group:
+                group["name"] = request.form.get("group_name", group.get("name", "")).strip()[:64] or group.get("name", "Event group")
+                try:
+                    group["active_count"] = max(1, min(int(request.form.get("active_count", group.get("active_count", 2))), 100))
+                except ValueError:
+                    flash("Active file count must be a whole number.", "warning")
+                    return redirect(url_for("dayz_rotator"))
+                group["enabled"] = "group_enabled" in request.form
+                group["selected_files"] = request.form.getlist("selected_files") or group.get("selected_files", [])
+                flash(f"Updated event group: {group['name']}.", "success")
+            settings["json_rotator"] = rotator
+            save_dayz_settings(settings)
+            return redirect(url_for("dayz_rotator"))
+
         if action == "delete_group":
             group_id = request.form.get("group_id", "")
             rotator["groups"] = [item for item in rotator.get("groups", []) if str(item.get("id")) != group_id]
