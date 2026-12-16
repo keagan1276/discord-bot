@@ -1476,8 +1476,9 @@ async def dayz_log_loop():
                         rotator_state["initialized"] = True
                         rotator_state["active"] = True
                         rotator_state["last_error"] = ""
-                        rotator_state["pending_rotation"] = False
-                        rotator_state.pop("pending_rotation_at", None)
+                        if should_rotate:
+                            rotator_state["pending_rotation"] = False
+                            rotator_state.pop("pending_rotation_at", None)
                         rotator_state.pop("retry_after", None)
                         changed = True
                         if rotator_settings.get("admin_logs_enabled"):
@@ -1517,7 +1518,10 @@ async def dayz_log_loop():
                             )
                     except Exception as restore_error:
                         rotator_state["last_error"] = str(restore_error)[:500]
+                        rotator_state["retry_after"] = now + 60
                         print(f"DayZ JSON rotator restore error for guild {gid}: {restore_error}")
+                        changed = True
+                        continue
                 rotator_state["active"] = False
                 rotator_state["pending_rotation"] = False
                 changed = True
