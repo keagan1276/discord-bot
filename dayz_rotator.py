@@ -3,6 +3,7 @@ import json
 import posixpath
 import random
 import re
+import dayz_sources
 
 
 def safe_remote_path(value):
@@ -100,3 +101,122 @@ def remove_managed_files(gameplay, managed_paths):
     managed = {safe_remote_path(path) for path in managed_paths}
     result["objectSpawnersArr"] = [item for item in entries if str(item) not in managed]
     return result
+
+
+def list_json_files(config, directory):
+    """Return JSON files in a configured remote directory, including search results."""
+    directory = safe_remote_path(directory)
+    entries = dayz_sources._api_list_files(config, directory)
+    try:
+        query = dayz_sources.urllib.parse.urlencode({"dir": directory, "search": "*.json"})
+        found = dayz_sources._api_json(config, f"file_server/list?{query}").get("entries", [])
+        if isinstance(found, list):
+            entries.extend(found)
+    except Exception:
+        pass
+    files = {}
+    for entry in entries:
+        path = dayz_sources._entry_remote_path(entry, directory)
+        if path.lower().endswith(".json"):
+            name = posixpath.basename(path)
+            if not name.lower().startswith("dpp_rotator_"):
+                files[name] = path
+    return [{"name": name, "path": path} for name, path in sorted(files.items(), key=lambda item: item[0].casefold())]
+
+
+def _group_key(group, index):
+    value = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(group.get("name") or f"group_{index + 1}")).strip("_")
+    return (value or f"group_{index + 1}")[:36].lower()
+
+
+def execute_rotation(config, state):
+    """Prepare selected event files and safely update cfggameplay.json."""
+    settings = config.get("json_rotator", {})
+    if not isinstance(settings, dict) or not settings.get("enabled"):
+        return {"ok": False, "message": "The JSON rotator is disabled."}
+    directory = safe_remote_path(settings.get("custom_directory", "custom"))
+    config_path = safe_remote_path(settings.get("config_file", "dayzxb/config/cfggameplay.json"))
+    config_directory = posixpath.dirname(config_path)
+    config_name = posixpath.basename(config_path)
+    groups = settings.get("groups", [])
+    if not isinstance(groups, list) or not groups:
+        raise ValueError("Create at least one event group and select its JSON files.")
+    current_gameplay = dayz_sources._api_download_file(config, config_path)
+    gameplay = validate_json_text(current_gameplay, "cfggameplay.json")
+    if not isinstance(gameplay, dict):
+        raise ValueError("cfggameplay.json must contain a JSON object.")
+    if settings.get("backup_enabled"):
+        backup_path = str(state.get("backup_path") or (config_path + ".pirates-original"))
+        if not state.get("backup_created"):
+            dayz_sources._api_write_file(config, backup_path, current_gameplay)
+            state["backup_path"] = backup_path
+            state["backup_created"] = True
+    old_managed = state.get("managed_paths", [])
+    gameplay = remove_managed_files(gameplay, old_managed)
+    available = list_json_files(config, directory)
+    available_paths = {item["name"]: item["path"] for item in available}
+    managed_paths = []
+    selected_by_group = {}
+    announcements = []
+    for index, group in enumerate(groups):
+        if not isinstance(group, dict) or not group.get("enabled", True):
+            continue
+        chosen, group_state = choose_rotation_files(
+            group, available_paths.keys(),
+            state.setdefault("groups", {}).setdefault(str(group.get("id") or group.get("name") or index), {}),
+            rng=random.SystemRandom() if group.get("random_without_repeats", settings.get("random_without_repeats", False)) else _OrderedRandom()
+        )
+        state["groups"][str(group.get("id") or group.get("name") or index)] = group_state
+        key = _group_key(group, index)
+        group_outputs = []
+        for slot, source_name in enumerate(chosen, start=1):
+            source_path = available_paths[source_name]
+            raw = dayz_sources._api_download_file(config, source_path)
+            validate_json_text(raw, source_name)
+            output_name = f"dpp_rotator_{key}_{slot}.json"
+            output_path = posixpath.join(directory, output_name)
+            dayz_sources._api_write_file(config, output_path, raw)
+            managed_paths.append(output_path)
+            group_outputs.append({"source": source_name, "active_file": output_name})
+        selected_by_group[str(group.get("name") or key)] = group_outputs
+        if settings.get("announcements_enabled"):
+            announcements.append(f"{group.get('name') or key}: " + ", ".join(item["source"] for item in group_outputs))
+    updated = gameplay_with_managed_files(gameplay, managed_paths)
+    dayz_sources._api_write_file(
+        config, config_path,
+        json.dumps(updated, indent=4, ensure_ascii=False) + "\\n"
+    )
+    state["managed_paths"] = managed_paths
+    state["last_selected"] = selected_by_group
+    state["last_run_at"] = __import__("time").time()
+    return {
+        "ok": True,
+        "config_file": config_path,
+        "managed_paths": managed_paths,
+        "selected": selected_by_group,
+        "announcements": announcements,
+        "backup_path": state.get("backup_path"),
+    }
+
+
+class _OrderedRandom:
+    """Random-compatible helper that keeps the initial pool in its saved order."""
+    @staticmethod
+    def shuffle(values):
+        return None
+
+
+def restore_original(config, state):
+    """Restore the exact original cfggameplay.json backup when configured."""
+    backup_path = str(state.get("backup_path") or "").strip()
+    config_path = safe_remote_path(config.get("json_rotator", {}).get(
+        "config_file", "dayzxb/config/cfggameplay.json"
+    ))
+    if not backup_path:
+        raise ValueError("No original cfggameplay.json backup is recorded.")
+    original = dayz_sources._api_download_file(config, backup_path)
+    validate_json_text(original, "Original cfggameplay.json backup")
+    dayz_sources._api_write_file(config, config_path, original)
+    state["managed_paths"] = []
+    state["restored_at"] = __import__("time").time()
+    return {"ok": True, "config_file": config_path, "backup_path": backup_path}
