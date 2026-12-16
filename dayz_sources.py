@@ -414,3 +414,71 @@ def fetch_dayz_logs(config):
             if source_name != "FTPS backup":
                 print(f"DayZ {source_name} read failed; trying next source: {exc}")
     raise RuntimeError("All Nitrado log sources failed (" + "; ".join(errors) + ").")
+
+
+def _api_list_files(config, directory):
+    """List one Nitrado File Server API directory."""
+    directory = str(directory or "").strip()
+    if not directory:
+        raise ValueError("A remote directory is required.")
+    query = urllib.parse.urlencode({"dir": directory})
+    response = _api_json(config, f"file_server/list?{query}")
+    entries = response.get("entries")
+    if not isinstance(entries, list):
+        raise RuntimeError("Nitrado API file listing did not contain an entries list.")
+    return entries
+
+
+def _api_write_file(config, remote_path, content):
+    """Upload UTF-8 content through Nitrado's short-lived file-server token."""
+    remote_path = str(remote_path or "").replace("\\", "/").strip()
+    directory, filename = posixpath.split(remote_path)
+    if not directory or not filename or filename in {".", ".."} or ".." in directory.split("/"):
+        raise ValueError("A safe remote file path is required.")
+    token = str(config.get("nitrado_api_token", "")).strip()
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not token or not service_id.isdigit():
+        raise RuntimeError("Nitrado API credentials are not configured.")
+    base = str(config.get("nitrado_api_base", "https://api.nitrado.net")).rstrip("/")
+    body = urllib.parse.urlencode({"path": directory, "file": filename}).encode("utf-8")
+    request = urllib.request.Request(
+        f"{base}/services/{service_id}/gameservers/file_server/upload",
+        data=body,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "PiratesBot-DayZ/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:300]
+        raise RuntimeError(f"Nitrado upload-token request failed (HTTP {exc.code}): {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Nitrado upload-token request failed: {exc}") from exc
+    data = payload.get("data", payload) if isinstance(payload, dict) else {}
+    upload = data.get("token", {}) if isinstance(data, dict) else {}
+    upload_url = upload.get("url")
+    upload_token = upload.get("token")
+    if not upload_url or not upload_token:
+        raise RuntimeError("Nitrado did not return a valid file upload token.")
+    upload_request = urllib.request.Request(
+        upload_url,
+        data=str(content).encode("utf-8"),
+        headers={
+            "Content-Type": "application/binary",
+            "token": str(upload_token),
+            "User-Agent": "PiratesBot-DayZ/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(upload_request, timeout=35) as response:
+            response.read()
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Nitrado file upload failed: {exc}") from exc
+    return remote_path
