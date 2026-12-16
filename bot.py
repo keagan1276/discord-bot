@@ -1594,7 +1594,11 @@ def dashboard_dayz_rotator_files(guild_id):
         return jsonify({"ok": False, "error": "Unauthorized"}), 401
     config = _dz_servers().get(str(guild_id), {})
     rotator = config.get("json_rotator", {}) if isinstance(config, dict) else {}
-    directory = str(rotator.get("custom_directory", "custom") or "custom")
+    directory = str(rotator.get("custom_directory", "dayzxb_missions/dayzOffline.enoch/custom") or "dayzxb_missions/dayzOffline.enoch/custom")
+    # Migrate the old generic default at read time; do not require the user
+    # to find and resave a setting that predates the confirmed Nitrado path.
+    if directory == "custom":
+        directory = "dayzxb_missions/dayzOffline.enoch/custom"
     try:
         files = dayz_rotator.list_json_files(config, directory)
         return jsonify({"ok": True, "files": files, "directory": directory})
