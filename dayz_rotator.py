@@ -146,7 +146,15 @@ def execute_rotation(config, state):
     if settings.get("backup_enabled"):
         backup_path = str(state.get("backup_path") or (config_path + ".pirates-original"))
         if not state.get("backup_created"):
-            dayz_sources._api_write_file(config, backup_path, current_gameplay)
+            backup_directory = posixpath.dirname(backup_path)
+            backup_name = posixpath.basename(backup_path)
+            backup_entries = dayz_sources._api_list_files(config, backup_directory)
+            backup_exists = any(
+                posixpath.basename(dayz_sources._entry_remote_path(entry, backup_directory)) == backup_name
+                for entry in backup_entries
+            )
+            if not backup_exists:
+                dayz_sources._api_write_file(config, backup_path, current_gameplay)
             state["backup_path"] = backup_path
             state["backup_created"] = True
     old_managed = state.get("managed_paths", [])
