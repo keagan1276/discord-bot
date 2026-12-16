@@ -3593,7 +3593,7 @@ def dayz_rotator():
 
     defaults = {
         "enabled": False,
-        "custom_directory": "custom",
+        "custom_directory": "dayzxb/config/custom",
         "config_file": "dayzxb/config/cfggameplay.json",
         "random_without_repeats": False,
         "backup_enabled": False,
