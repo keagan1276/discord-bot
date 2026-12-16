@@ -3607,7 +3607,7 @@ def dayz_rotator():
     rotator = {**defaults, **(settings.get("json_rotator") or {})}
     channels = bot_api_get(f"/api/guild/{gid}/channels") or []
     channels = [channel for channel in channels if channel.get("type") in {"text", "news"}]
-    file_result = bot_api_get(f"/api/dashboard/dayz/{gid}/rotator/files") or {}
+    file_result = _bot_api_request("GET", f"/api/dashboard/dayz/{gid}/rotator/files", timeout=35) or {}
     available_files = file_result.get("files", []) if isinstance(file_result, dict) else []
     file_error = file_result.get("error", "") if isinstance(file_result, dict) else ""
 
