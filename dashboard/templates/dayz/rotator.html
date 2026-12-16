@@ -72,7 +72,7 @@
     </div>
     <form method="post" class="rotator-group-form">
       <input type="hidden" name="action" value="save">
-      <input type="hidden" name="rotator_enabled" value="{{ 'on' if rotator.enabled else '' }}">
+      {% if rotator.enabled %}<input type="hidden" name="rotator_enabled" value="on">{% endif %}
       <input type="hidden" name="custom_directory" value="{{ rotator.custom_directory }}">
       <input type="hidden" name="config_file" value="{{ rotator.config_file }}">
       {% if rotator.random_without_repeats %}<input type="hidden" name="random_without_repeats" value="on">{% endif %}
