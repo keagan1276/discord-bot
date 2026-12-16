@@ -354,6 +354,7 @@ def protect_dashboard():
         "reminders",
         "role_manager",
         "logs",
+        "dayz_rotator",
     }
 
     if endpoint in selected_required_endpoints:
@@ -3606,15 +3607,23 @@ def dayz_rotator():
     rotator = {**defaults, **(settings.get("json_rotator") or {})}
     channels = bot_api_get(f"/api/guild/{gid}/channels") or []
     channels = [channel for channel in channels if channel.get("type") in {"text", "news"}]
+    file_result = bot_api_get(f"/api/dashboard/dayz/{gid}/rotator/files") or {}
+    available_files = file_result.get("files", []) if isinstance(file_result, dict) else []
+    file_error = file_result.get("error", "") if isinstance(file_result, dict) else ""
 
     if request.method == "POST":
         action = request.form.get("action", "save")
         if action == "save":
             group_name = request.form.get("group_name", "").strip()[:64]
             selected_files = [
-                line.strip() for line in request.form.get("selected_files", "").splitlines()
-                if line.strip()
+                name.strip() for name in request.form.getlist("selected_files")
+                if name.strip()
             ]
+            if not selected_files:
+                selected_files = [
+                    line.strip() for line in request.form.get("manual_files", "").splitlines()
+                    if line.strip()
+                ]
             if group_name and selected_files:
                 groups = list(rotator.get("groups", []))
                 group_id = request.form.get("group_id", "").strip()
@@ -3644,7 +3653,7 @@ def dayz_rotator():
                 "custom_directory": request.form.get("custom_directory", "custom").strip() or "custom",
                 "config_file": request.form.get("config_file", "dayzxb/config/cfggameplay.json").strip(),
                 "random_without_repeats": "random_without_repeats" in request.form,
-                "backup_enabled": "backup_enabled" in request.form,
+                "backup_enabled": ("backup_enabled" in request.form or "restore_on_disable" in request.form),
                 "restore_on_disable": "restore_on_disable" in request.form,
                 "admin_logs_enabled": "admin_logs_enabled" in request.form,
                 "admin_log_channel": request.form.get("admin_log_channel", "").strip(),
@@ -3667,6 +3676,8 @@ def dayz_rotator():
         dayz=settings,
         rotator=rotator,
         channels=channels,
+        available_files=available_files,
+        file_error=file_error,
         dayz_tab="rotator",
     )
 
