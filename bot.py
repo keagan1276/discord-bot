@@ -1571,6 +1571,20 @@ async def before_dayz_log_loop(): await bot.wait_until_ready()
 
 
 
+@app.route("/api/dashboard/dayz/<guild_id>/rotator/files", methods=["GET"])
+def dashboard_dayz_rotator_files(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    config = _dz_servers().get(str(guild_id), {})
+    rotator = config.get("json_rotator", {}) if isinstance(config, dict) else {}
+    directory = str(rotator.get("custom_directory", "custom") or "custom")
+    try:
+        files = dayz_rotator.list_json_files(config, directory)
+        return jsonify({"ok": True, "files": files, "directory": directory})
+    except Exception as error:
+        return jsonify({"ok": False, "error": str(error)[:500], "files": []}), 502
+
+
 @app.route("/api/dashboard/settings/dayz/<guild_id>", methods=["GET"])
 def dashboard_get_dayz_settings(guild_id):
     if not dashboard_authorized():
