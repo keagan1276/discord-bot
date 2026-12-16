@@ -42,3 +42,11 @@
 @media(max-width:700px){
   .dayz-shop-card-actions{display:grid;grid-template-columns:1fr 1fr}
 }
+
+
+/* DayZ JSON rotator file picker */
+.rotator-file-picker { margin: 1rem 0; padding: 1rem; border: 1px solid var(--border-color, rgba(255,255,255,.12)); border-radius: 12px; }
+.rotator-file-picker .row-between { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
+.rotator-file-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .35rem .75rem; max-height: 280px; overflow-y: auto; padding: .5rem; }
+.rotator-file-list .toggle-row { display: flex; align-items: center; gap: .55rem; min-width: 0; overflow-wrap: anywhere; }
+.rotator-file-list input { flex: 0 0 auto; }
