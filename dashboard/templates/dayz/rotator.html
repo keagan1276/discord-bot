@@ -1,0 +1,70 @@
+{% extends "dayz/base.html" %}
+{% block dayz_title %}JSON Rotator{% endblock %}
+{% block dayz_content %}
+<div class="content-grid">
+  <section class="integration-panel">
+    <h2>🔁 DayZ JSON Rotator</h2>
+    <p>Choose custom event JSON files and prepare active copies for <code>cfggameplay.json</code>. This feature is separate from your existing DayZ connection and feed settings.</p>
+    <form method="post">
+      <input type="hidden" name="action" value="save">
+      <label class="toggle-row"><input type="checkbox" name="rotator_enabled" {% if rotator.enabled %}checked{% endif %}> Enable JSON rotator</label>
+      <div class="form-grid two">
+        <label>Custom JSON folder
+          <input name="custom_directory" value="{{ rotator.custom_directory }}" placeholder="custom" required>
+        </label>
+        <label>cfggameplay.json path
+          <input name="config_file" value="{{ rotator.config_file }}" required>
+        </label>
+      </div>
+      <h3>Optional behaviour</h3>
+      <label class="toggle-row"><input type="checkbox" name="random_without_repeats" {% if rotator.random_without_repeats %}checked{% endif %}> Random rotation without repeats until the group cycle is complete</label>
+      <label class="toggle-row"><input type="checkbox" name="backup_enabled" {% if rotator.backup_enabled %}checked{% endif %}> Back up the original cfggameplay.json before changing it</label>
+      <label class="toggle-row"><input type="checkbox" name="restore_on_disable" {% if rotator.restore_on_disable %}checked{% endif %}> Restore the original config when the rotator is disabled</label>
+      <label class="toggle-row"><input type="checkbox" name="admin_logs_enabled" {% if rotator.admin_logs_enabled %}checked{% endif %}> Send admin logs when managed files/config entries change</label>
+      <label>Admin log channel
+        <select name="admin_log_channel"><option value="">Select a channel</option>{% for channel in channels %}<option value="{{ channel.id }}" {% if rotator.admin_log_channel|string == channel.id|string %}selected{% endif %}>#{{ channel.name }}</option>{% endfor %}</select>
+      </label>
+      <label class="toggle-row"><input type="checkbox" name="announcements_enabled" {% if rotator.announcements_enabled %}checked{% endif %}> Announce selected events in Discord</label>
+      <label>Event announcement channel
+        <select name="announcement_channel"><option value="">Select a channel</option>{% for channel in channels %}<option value="{{ channel.id }}" {% if rotator.announcement_channel|string == channel.id|string %}selected{% endif %}>#{{ channel.name }}</option>{% endfor %}</select>
+      </label>
+      <hr>
+      <h3>Add an event group</h3>
+      <p class="muted">Enter JSON filenames exactly as they appear in the selected custom folder, one per line. Select all files by listing all of them. The active count is adjustable and can equal the full selection.</p>
+      <div class="form-grid two">
+        <label>Group name
+          <input name="group_name" maxlength="64" placeholder="Dpp_Airdrop">
+        </label>
+        <label>Active files per restart
+          <input type="number" name="active_count" min="1" max="100" value="2">
+        </label>
+      </div>
+      <label>Selected JSON files (one filename per line)
+        <textarea name="selected_files" rows="7" placeholder="Airdrop_East.json&#10;Airdrop_West.json&#10;Airdrop_North.json"></textarea>
+      </label>
+      <label class="toggle-row"><input type="checkbox" name="group_enabled" checked> Enable this group</label>
+      <button class="primary-button" type="submit">Save rotator settings</button>
+    </form>
+  </section>
+  <section class="integration-panel">
+    <h2>Event groups</h2>
+    {% if rotator.groups %}
+      {% for group in rotator.groups %}
+        <div class="setting-card">
+          <h3>{{ group.name }} {% if group.enabled %}<span class="status-pill">Enabled</span>{% else %}<span class="status-pill">Disabled</span>{% endif %}</h3>
+          <p>{{ group.selected_files|length }} selected file(s) · {{ group.active_count|default(2) }} active per restart</p>
+          <ul>{% for filename in group.selected_files %}<li><code>{{ filename }}</code></li>{% endfor %}</ul>
+          <form method="post" onsubmit="return confirm('Remove this event group?');">
+            <input type="hidden" name="action" value="delete_group">
+            <input type="hidden" name="group_id" value="{{ group.id }}">
+            <button class="secondary-button" type="submit">Remove group</button>
+          </form>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p>No event groups have been added yet.</p>
+    {% endif %}
+    <p class="muted">The rotator is off by default. Saving these settings does not upload files or alter your live server configuration.</p>
+  </section>
+</div>
+{% endblock %}
