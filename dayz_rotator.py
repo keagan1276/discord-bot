@@ -184,7 +184,7 @@ def execute_rotation(config, state):
     updated = gameplay_with_managed_files(gameplay, managed_paths)
     dayz_sources._api_write_file(
         config, config_path,
-        json.dumps(updated, indent=4, ensure_ascii=False) + "\\n"
+        json.dumps(updated, indent=4, ensure_ascii=False) + "\n"
     )
     state["managed_paths"] = managed_paths
     state["last_selected"] = selected_by_group
