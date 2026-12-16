@@ -104,29 +104,27 @@ def remove_managed_files(gameplay, managed_paths):
 
 
 def list_json_files(config, directory):
-    """Return JSON files in a configured remote directory, including search results."""
+    """Return JSON files directly inside the configured remote directory."""
     directory = safe_remote_path(directory)
     entries = dayz_sources._api_list_files(config, directory)
-    try:
-        query = dayz_sources.urllib.parse.urlencode({"dir": directory, "search": "*.json"})
-        found = dayz_sources._api_json(config, f"file_server/list?{query}").get("entries", [])
-        if isinstance(found, list):
-            entries.extend(found)
-    except Exception:
-        pass
     files = {}
     for entry in entries:
         path = dayz_sources._entry_remote_path(entry, directory)
-        if path.lower().endswith(".json"):
-            name = posixpath.basename(path)
-            if not name.lower().startswith("dpp_rotator_"):
-                files[name] = path
+        if not path or not path.lower().endswith(".json"):
+            continue
+        # Only expose files directly inside this selected folder. A nested
+        # folder can be selected as custom_directory on its own.
+        if posixpath.basename(posixpath.dirname(path)) != posixpath.basename(directory):
+            continue
+        name = posixpath.basename(path)
+        if not name.lower().startswith("dpp_rotator_"):
+            files[name] = path
     return [{"name": name, "path": path} for name, path in sorted(files.items(), key=lambda item: item[0].casefold())]
 
 
 def _group_key(group, index):
     value = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(group.get("name") or f"group_{index + 1}")).strip("_")
-    return (value or f"group_{index + 1}")[:36].lower()
+    return (value or f"group_{index + 1}")[:30].lower() + f"_{index + 1}"
 
 
 def execute_rotation(config, state):
