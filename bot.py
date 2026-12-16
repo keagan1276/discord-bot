@@ -7,7 +7,14 @@ from datetime import datetime, timedelta, timezone
 import asyncio
 import time
 import os
+import shutil
 from math import floor
+
+# Set before importing DayZ modules so they share the same persistent directory.
+os.environ.setdefault(
+    "DAYZ_DATA_DIR",
+    "/data/dayz" if os.path.isdir("/data") else os.path.join(os.path.dirname(os.path.abspath(__file__)), "dayz_data"),
+)
 from dotenv import load_dotenv
 load_dotenv()
 import re
@@ -530,6 +537,23 @@ DAILY_REWARD = 500
 
 # ------------------- DYNAMIC RULES SYSTEM -------------------
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DAYZ_DATA_DIR = os.environ["DAYZ_DATA_DIR"]
+os.makedirs(DAYZ_DATA_DIR, exist_ok=True)
+
+# Migrate existing DayZ JSON state once; never overwrite files already on the volume.
+_DAYZ_PERSISTENT_FILES = (
+    "dayz.json", "dayz_state.json", "dayz_stats.json", "dayz_players.json",
+    "dayz_bounties.json", "dayz_shop.json", "dayz_spawn_queue.json",
+    "xbox_players.json", "dayz_features.json",
+)
+for _dayz_filename in _DAYZ_PERSISTENT_FILES:
+    _legacy_path = os.path.join(BASE_DIR, _dayz_filename)
+    _persistent_path = os.path.join(DAYZ_DATA_DIR, _dayz_filename)
+    if os.path.isfile(_legacy_path) and not os.path.exists(_persistent_path):
+        _migration_path = _persistent_path + ".migrating"
+        shutil.copy2(_legacy_path, _migration_path)
+        os.replace(_migration_path, _persistent_path)
+
 RULES_FILE = os.path.join(BASE_DIR, "rules.json")
 WELCOME_FILE = os.path.join(BASE_DIR, "welcome.json")
 TICKET_FILE = os.path.join(BASE_DIR, "ticket.json")
@@ -550,14 +574,14 @@ REMINDERS_FILE = os.path.join(BASE_DIR, "reminders.json")
 ROLE_MANAGER_FILE = os.path.join(BASE_DIR, "role_manager.json")
 LOGS_FILE = os.path.join(BASE_DIR, "logs.json")
 PERMISSIONS_FILE = os.path.join(BASE_DIR, "permission_manager.json")
-DAYZ_FILE = os.path.join(BASE_DIR, "dayz.json")
-DAYZ_STATE_FILE = os.path.join(BASE_DIR, "dayz_state.json")
-DAYZ_STATS_FILE = os.path.join(BASE_DIR, "dayz_stats.json")
-DAYZ_PLAYERS_FILE = os.path.join(BASE_DIR, "dayz_players.json")
-DAYZ_BOUNTIES_FILE = os.path.join(BASE_DIR, "dayz_bounties.json")
-DAYZ_SHOP_FILE = os.path.join(BASE_DIR, "dayz_shop.json")
-DAYZ_SPAWN_QUEUE_FILE = os.path.join(BASE_DIR, "dayz_spawn_queue.json")
-XBOX_PLAYERS_FILE = os.path.join(BASE_DIR, "xbox_players.json")
+DAYZ_FILE = os.path.join(DAYZ_DATA_DIR, "dayz.json")
+DAYZ_STATE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_state.json")
+DAYZ_STATS_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_stats.json")
+DAYZ_PLAYERS_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_players.json")
+DAYZ_BOUNTIES_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_bounties.json")
+DAYZ_SHOP_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_shop.json")
+DAYZ_SPAWN_QUEUE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_spawn_queue.json")
+XBOX_PLAYERS_FILE = os.path.join(DAYZ_DATA_DIR, "xbox_players.json")
 OPENXBL_API_KEY = os.getenv("OPENXBL_API_KEY", "").strip()
 OPENXBL_BASE_URL = os.getenv(
     "OPENXBL_BASE_URL",
