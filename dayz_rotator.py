@@ -121,6 +121,12 @@ def list_json_files(config, directory):
     candidates = [directory]
     if "/" not in directory and config_directory:
         candidates.append(posixpath.join(config_directory, directory))
+    # The server's confirmed Nitrado File Browser location. Older saved
+    # dashboard settings used the generic "custom" value, so include the
+    # actual mission custom folder as a compatibility lookup.
+    if directory == "custom":
+        candidates.append("dayzxb_missions/dayzOffline.enoch/custom")
+
     candidates.extend((
         posixpath.join(instance_root, directory),
         posixpath.join(instance_root, config_directory, directory)
