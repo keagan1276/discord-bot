@@ -60,6 +60,20 @@ class DayZRotatorTests(unittest.TestCase):
         )
         self.assertEqual(restored, original)
 
+    def test_remote_json_listing_checks_custom_folder_beside_gameplay_config(self):
+        entries = [{"name": "Airdrop_East.json"}]
+        with patch.object(
+            dayz_rotator.dayz_sources,
+            "_api_list_files",
+            side_effect=[[], entries],
+        ) as listing:
+            files = dayz_rotator.list_json_files(
+                {"json_rotator": {"config_file": "dayzxb/config/cfggameplay.json"}},
+                "custom",
+            )
+        self.assertEqual([item["name"] for item in files], ["Airdrop_East.json"])
+        self.assertEqual(listing.call_args_list[1].args[1], "dayzxb/config/custom")
+
     def test_remote_json_listing_filters_non_json_and_rotator_outputs(self):
         entries = [
             {"name": "Airdrop_A.json"},
