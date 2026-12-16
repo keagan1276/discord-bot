@@ -1,0 +1,75 @@
+import unittest
+from unittest.mock import patch
+
+import dayz_rotator
+
+
+class DayZRotatorTests(unittest.TestCase):
+    def test_rejects_unsafe_remote_paths(self):
+        for value in ("../outside.json", "/absolute/file.json", "custom/../../file.json"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                dayz_rotator.safe_remote_path(value)
+
+    def test_validates_json_objects_and_arrays(self):
+        self.assertEqual(dayz_rotator.validate_json_text('{"ok": true}'), {"ok": True})
+        self.assertEqual(dayz_rotator.validate_json_text('[1, 2]'), [1, 2])
+        with self.assertRaises(ValueError):
+            dayz_rotator.validate_json_text("{broken")
+        with self.assertRaises(ValueError):
+            dayz_rotator.validate_json_text('"scalar"')
+
+    def test_only_explicitly_selected_available_json_files_are_used(self):
+        group = {"selected_files": ["a.json", "missing.json", "../unsafe.json", "notes.txt"]}
+        self.assertEqual(
+            dayz_rotator.selected_group_files(group, ["a.json", "b.json"]),
+            ["a.json"],
+        )
+
+    def test_user_can_select_all_ten_files_for_one_rotation(self):
+        names = [f"event_{index}.json" for index in range(10)]
+        group = {"name": "Dpp_Airdrop", "selected_files": names, "active_count": 10}
+        chosen, state = dayz_rotator.choose_rotation_files(
+            group, names, {}, rng=dayz_rotator._OrderedRandom()
+        )
+        self.assertEqual(set(chosen), set(names))
+        self.assertEqual(state["remaining"], [])
+
+    def test_random_cycle_does_not_repeat_until_all_selected_files_are_used(self):
+        names = [f"event_{index}.json" for index in range(7)]
+        group = {"id": "airdrops", "selected_files": names, "active_count": 2}
+        state = {}
+        seen = []
+        rng = __import__("random").Random(7)
+        for _ in range(4):
+            chosen, state = dayz_rotator.choose_rotation_files(group, names, state, rng=rng)
+            self.assertFalse(set(seen).intersection(chosen))
+            seen.extend(chosen)
+        self.assertEqual(set(seen), set(names))
+
+    def test_gameplay_adds_and_removes_only_rotator_owned_paths(self):
+        original = {"objectSpawnersArr": ["custom/admin.json", "custom/other.json"]}
+        updated = dayz_rotator.gameplay_with_managed_files(
+            original, ["custom/dpp_rotator_airdrop_1.json"]
+        )
+        self.assertEqual(
+            updated["objectSpawnersArr"],
+            ["custom/admin.json", "custom/other.json", "custom/dpp_rotator_airdrop_1.json"],
+        )
+        restored = dayz_rotator.remove_managed_files(
+            updated, ["custom/dpp_rotator_airdrop_1.json"]
+        )
+        self.assertEqual(restored, original)
+
+    def test_remote_json_listing_filters_non_json_and_rotator_outputs(self):
+        entries = [
+            {"name": "Airdrop_A.json"},
+            {"name": "readme.txt"},
+            {"name": "dpp_rotator_old_1.json"},
+        ]
+        with patch.object(dayz_rotator.dayz_sources, "_api_list_files", return_value=entries):
+            files = dayz_rotator.list_json_files({"nitrado_api_token": "x"}, "custom")
+        self.assertEqual([item["name"] for item in files], ["Airdrop_A.json"])
+
+
+if __name__ == "__main__":
+    unittest.main()
