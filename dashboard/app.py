@@ -3584,6 +3584,93 @@ def dayz_connection():
         save_dayz_settings(s);return redirect(url_for("dayz_connection"))
     return render_template("dayz/connection.html",dayz=s,dayz_tab="connection")
 
+@app.route("/integrations/dayz/rotator", methods=["GET", "POST"])
+def dayz_rotator():
+    gid, settings = require_dayz_guild()
+    if not gid:
+        return redirect(url_for("servers"))
+
+    defaults = {
+        "enabled": False,
+        "custom_directory": "custom",
+        "config_file": "dayzxb/config/cfggameplay.json",
+        "random_without_repeats": False,
+        "backup_enabled": False,
+        "restore_on_disable": False,
+        "admin_logs_enabled": False,
+        "admin_log_channel": "",
+        "announcements_enabled": False,
+        "announcement_channel": "",
+        "groups": [],
+    }
+    rotator = {**defaults, **(settings.get("json_rotator") or {})}
+    channels = bot_api_get(f"/api/guild/{gid}/channels") or []
+    channels = [channel for channel in channels if channel.get("type") in {"text", "news"}]
+
+    if request.method == "POST":
+        action = request.form.get("action", "save")
+        if action == "save":
+            group_name = request.form.get("group_name", "").strip()[:64]
+            selected_files = [
+                line.strip() for line in request.form.get("selected_files", "").splitlines()
+                if line.strip()
+            ]
+            if group_name and selected_files:
+                groups = list(rotator.get("groups", []))
+                group_id = request.form.get("group_id", "").strip()
+                existing = next((item for item in groups if str(item.get("id")) == group_id), None)
+                try:
+                    active_count = max(1, min(int(request.form.get("active_count", "2")), 100))
+                except ValueError:
+                    active_count = 2
+                group = {
+                    "id": group_id or secrets.token_urlsafe(8),
+                    "name": group_name,
+                    "enabled": "group_enabled" in request.form,
+                    "selected_files": list(dict.fromkeys(selected_files)),
+                    "active_count": active_count,
+                }
+                if existing:
+                    groups[groups.index(existing)] = group
+                else:
+                    groups.append(group)
+                rotator["groups"] = groups
+            elif group_name or request.form.get("selected_files", "").strip():
+                flash("Enter both a group name and at least one JSON filename.", "warning")
+                return redirect(url_for("dayz_rotator"))
+
+            rotator.update({
+                "enabled": "rotator_enabled" in request.form,
+                "custom_directory": request.form.get("custom_directory", "custom").strip() or "custom",
+                "config_file": request.form.get("config_file", "dayzxb/config/cfggameplay.json").strip(),
+                "random_without_repeats": "random_without_repeats" in request.form,
+                "backup_enabled": "backup_enabled" in request.form,
+                "restore_on_disable": "restore_on_disable" in request.form,
+                "admin_logs_enabled": "admin_logs_enabled" in request.form,
+                "admin_log_channel": request.form.get("admin_log_channel", "").strip(),
+                "announcements_enabled": "announcements_enabled" in request.form,
+                "announcement_channel": request.form.get("announcement_channel", "").strip(),
+            })
+            settings["json_rotator"] = rotator
+            save_dayz_settings(settings)
+            return redirect(url_for("dayz_rotator"))
+
+        if action == "delete_group":
+            group_id = request.form.get("group_id", "")
+            rotator["groups"] = [item for item in rotator.get("groups", []) if str(item.get("id")) != group_id]
+            settings["json_rotator"] = rotator
+            save_dayz_settings(settings)
+            return redirect(url_for("dayz_rotator"))
+
+    return render_template(
+        "dayz/rotator.html",
+        dayz=settings,
+        rotator=rotator,
+        channels=channels,
+        dayz_tab="rotator",
+    )
+
+
 @app.route("/integrations/dayz/feeds",methods=["GET","POST"])
 def dayz_feeds():
     gid,s=require_dayz_guild();channels=bot_api_get(f"/api/guild/{gid}/channels") or []; channels=[c for c in channels if c.get("type") in {"text","news","forum"}]
