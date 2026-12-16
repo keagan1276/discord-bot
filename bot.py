@@ -1513,6 +1513,12 @@ async def dayz_log_loop():
                         changed = True
                         print(f"DayZ JSON rotator error for guild {gid}: {rotator_error}")
             elif rotator_state.get("active"):
+                if (
+                    isinstance(rotator_settings, dict)
+                    and rotator_settings.get("restore_on_disable")
+                    and now < float(rotator_state.get("retry_after", 0) or 0)
+                ):
+                    continue
                 if isinstance(rotator_settings, dict) and rotator_settings.get("restore_on_disable"):
                     try:
                         result = await asyncio.to_thread(
