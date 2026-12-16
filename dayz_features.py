@@ -20,7 +20,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_FILE = BASE_DIR / "dayz_features.json"
+DATA_FILE = Path(os.getenv("DAYZ_DATA_DIR", str(BASE_DIR / "dayz_data"))) / "dayz_features.json"
 _LOCK = threading.RLock()
 DEFAULT = {"guilds": {}}
 # Official DayZ flag classnames and the maps on which each variant is available.
