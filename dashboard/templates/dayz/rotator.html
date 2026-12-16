@@ -71,8 +71,23 @@
       {% for group in rotator.groups %}
         <div class="setting-card">
           <h3>{{ group.name }} {% if group.enabled %}<span class="status-pill">Enabled</span>{% else %}<span class="status-pill">Disabled</span>{% endif %}</h3>
-          <p>{{ group.selected_files|length }} selected file(s) · {{ group.active_count|default(2) }} active per restart</p>
+          <p>{{ group.selected_files|length }} selected file(s) currently in the rotation pool</p>
           <ul>{% for filename in group.selected_files %}<li><code>{{ filename }}</code></li>{% endfor %}</ul>
+          <form method="post">
+            <input type="hidden" name="action" value="update_group">
+            <input type="hidden" name="group_id" value="{{ group.id }}">
+            {% for filename in group.selected_files %}<input type="hidden" name="selected_files" value="{{ filename }}">{% endfor %}
+            <div class="form-grid two">
+              <label>Group name
+                <input name="group_name" value="{{ group.name }}" maxlength="64">
+              </label>
+              <label>Active files each reset
+                <input type="number" name="active_count" min="1" max="100" value="{{ group.active_count|default(2) }}">
+              </label>
+            </div>
+            <label class="toggle-row"><input type="checkbox" name="group_enabled" {% if group.enabled %}checked{% endif %}> Enable this group</label>
+            <button class="secondary-button" type="submit">Update group</button>
+          </form>
           <form method="post" onsubmit="return confirm('Remove this event group?');">
             <input type="hidden" name="action" value="delete_group">
             <input type="hidden" name="group_id" value="{{ group.id }}">
