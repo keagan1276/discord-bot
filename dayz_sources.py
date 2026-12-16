@@ -440,14 +440,12 @@ def _api_write_file(config, remote_path, content):
     if not token or not service_id.isdigit():
         raise RuntimeError("Nitrado API credentials are not configured.")
     base = str(config.get("nitrado_api_base", "https://api.nitrado.net")).rstrip("/")
-    body = urllib.parse.urlencode({"path": directory, "file": filename}).encode("utf-8")
+    query = urllib.parse.urlencode({"path": directory, "file": filename})
     request = urllib.request.Request(
-        f"{base}/services/{service_id}/gameservers/file_server/upload",
-        data=body,
+        f"{base}/services/{service_id}/gameservers/file_server/upload?{query}",
         headers={
             "Authorization": f"Bearer {token}",
             "Accept": "application/json",
-            "Content-Type": "application/x-www-form-urlencoded",
             "User-Agent": "PiratesBot-DayZ/1.0",
         },
         method="POST",
