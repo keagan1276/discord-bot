@@ -104,22 +104,60 @@ def remove_managed_files(gameplay, managed_paths):
 
 
 def list_json_files(config, directory):
-    """Return JSON files directly inside the configured remote directory."""
+    """Find JSON files in the selected folder, including Nitrado's noftp path."""
     directory = safe_remote_path(directory)
-    entries = dayz_sources._api_list_files(config, directory)
+    instance_root = str(
+        config.get("nitrado_file_root", "/games/ni9706689_1/noftp")
+    ).strip().rstrip("/")
+    config_directory = posixpath.dirname(str(
+        config.get("json_rotator", {}).get(
+            "config_file", "dayzxb/config/cfggameplay.json"
+        )
+    ).replace("\\", "/"))
+
+    # Nitrado may expose the same server folder either relative to noftp or
+    # through its absolute Web Interface path. Also make the common "custom"
+    # shortcut resolve beside cfggameplay.json.
+    candidates = [directory]
+    if "/" not in directory and config_directory:
+        candidates.append(posixpath.join(config_directory, directory))
+    candidates.extend((
+        posixpath.join(instance_root, directory),
+        posixpath.join(instance_root, config_directory, directory)
+        if config_directory else "",
+    ))
+    candidates = list(dict.fromkeys(
+        item.strip("/") if item and not item.startswith("/") else item
+        for item in candidates if item
+    ))
+
     files = {}
-    for entry in entries:
-        path = dayz_sources._entry_remote_path(entry, directory)
-        if not path or not path.lower().endswith(".json"):
+    errors = []
+    for candidate in candidates:
+        try:
+            entries = dayz_sources._api_list_files(config, candidate)
+        except Exception as exc:
+            errors.append(f"{candidate}: {exc}")
             continue
-        # Only expose files directly inside this selected folder. A nested
-        # folder can be selected as custom_directory on its own.
-        if posixpath.basename(posixpath.dirname(path)) != posixpath.basename(directory):
-            continue
-        name = posixpath.basename(path)
-        if not name.lower().startswith("dpp_rotator_"):
-            files[name] = path
-    return [{"name": name, "path": path} for name, path in sorted(files.items(), key=lambda item: item[0].casefold())]
+        for entry in entries:
+            path = dayz_sources._entry_remote_path(entry, candidate)
+            if not path or not path.lower().endswith(".json"):
+                continue
+            if posixpath.normpath(posixpath.dirname(path)) != posixpath.normpath(candidate):
+                continue
+            name = posixpath.basename(path)
+            if not name.lower().startswith("dpp_rotator_"):
+                files[name] = path
+
+    if not files and errors and len(errors) == len(candidates):
+        raise RuntimeError(
+            "Could not read the custom JSON folder. Checked: "
+            + "; ".join(errors[:3])
+        )
+    return [
+        {"name": name, "path": path}
+        for name, path in sorted(files.items(), key=lambda item: item[0].casefold())
+    ]
 
 
 def _group_key(group, index):
