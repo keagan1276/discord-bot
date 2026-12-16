@@ -1,5 +1,17 @@
 {% extends "dayz/base.html" %}
-{% block dayz_title %}JSON Rotator{% endblock %}
+{% block dayz_title %}JSON Rotator<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const button = document.getElementById("selectAllRotatorFiles");
+  if (!button) return;
+  button.addEventListener("click", function () {
+    const boxes = Array.from(document.querySelectorAll('input[name="selected_files"]'));
+    const selectAll = boxes.some(box => !box.checked);
+    boxes.forEach(box => { box.checked = selectAll; });
+    button.textContent = selectAll ? "Deselect all" : "Select all";
+  });
+});
+</script>
+{% endblock %}
 {% block dayz_content %}
 <div class="content-grid">
   <section class="integration-panel">
@@ -39,8 +51,27 @@
           <input type="number" name="active_count" min="1" max="100" value="2">
         </label>
       </div>
-      <label>Selected JSON files (one filename per line)
-        <textarea name="selected_files" rows="7" placeholder="Airdrop_East.json&#10;Airdrop_West.json&#10;Airdrop_North.json"></textarea>
+      <div class="rotator-file-picker">
+        <div class="row-between">
+          <strong>Available JSON files in {{ rotator.custom_directory }}</strong>
+          <button class="secondary-button" type="button" id="selectAllRotatorFiles">Select all</button>
+        </div>
+        {% if file_error %}<p class="muted">Could not load the remote file list: {{ file_error }}</p>{% endif %}
+        {% if available_files %}
+          <div class="rotator-file-list">
+            {% for file in available_files %}
+              <label class="toggle-row">
+                <input type="checkbox" name="selected_files" value="{{ file.name }}">
+                <span>{{ file.name }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted">No JSON files were found in this folder yet. Check the folder path and Nitrado connection.</p>
+        {% endif %}
+      </div>
+      <label>Or enter filenames manually (one per line)
+        <textarea name="manual_files" rows="3" placeholder="Airdrop_East.json&#10;Airdrop_West.json"></textarea>
       </label>
       <label class="toggle-row"><input type="checkbox" name="group_enabled" checked> Enable this group</label>
       <button class="primary-button" type="submit">Save rotator settings</button>
