@@ -139,6 +139,20 @@ def list_json_files(config, directory):
         except Exception as exc:
             errors.append(f"{candidate}: {exc}")
             continue
+        sample = [
+            {
+                "keys": sorted(entry.keys()) if isinstance(entry, dict) else [],
+                "name": str((entry or {}).get("name", ""))[:160] if isinstance(entry, dict) else "",
+                "path": str((entry or {}).get("path", ""))[:240] if isinstance(entry, dict) else "",
+                "type": str((entry or {}).get("type", ""))[:40] if isinstance(entry, dict) else "",
+            }
+            for entry in entries[:3]
+        ]
+        print(
+            "DayZ JSON rotator folder probe: "
+            f"directory={directory!r}; candidate={candidate!r}; "
+            f"entry_count={len(entries)}; sample={sample!r}"
+        )
         for entry in entries:
             path = dayz_sources._entry_remote_path(entry, candidate)
             if not path or not path.lower().endswith(".json"):
