@@ -30,7 +30,7 @@
       </label>
       <hr>
       <h3>Add an event group</h3>
-      <p class="muted">Enter JSON filenames exactly as they appear in the selected custom folder, one per line. Select all files by listing all of them. The active count is adjustable and can equal the full selection.</p>
+      <p class="muted">Select the JSON files to include in this group. The active count defaults to 2, but is fully adjustable: if you select 10 files and want all 10 switched in each reset, set the active count to 10.</p>
       <div class="form-grid two">
         <label>Group name
           <input name="group_name" maxlength="64" placeholder="Dpp_Airdrop">
@@ -98,7 +98,7 @@
     {% else %}
       <p>No event groups have been added yet.</p>
     {% endif %}
-    <p class="muted">The rotator is off by default. Saving these settings does not upload files or alter your live server configuration.</p>
+    <p class="muted">The rotator is off by default. While disabled, saving only stores these settings. When enabled, the bot prepares the selected files on its next successful DayZ poll, then rotates them three minutes after each newly detected server restart. Set the active count to 10 if you select 10 files and want all 10 active each reset.</p>
   </section>
 </div>
 <script>
