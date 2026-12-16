@@ -1343,10 +1343,6 @@ async def dayz_log_loop():
                         # A genuinely new .ADM file is a live log rotation.
                         new_lines = lines
                         if filename == latest_filename and server_state.get("last_reset_file") != filename:
-                            await _dz_post(config, {
-                                "type": "server_reset",
-                                "log_file": filename,
-                            }, stats, gid)
                             server_state["last_reset_file"] = filename
                             rotator_settings = config.get("json_rotator", {})
                             if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
@@ -1354,6 +1350,10 @@ async def dayz_log_loop():
                                 rotator_state["pending_reset_file"] = filename
                                 rotator_state["pending_rotation_at"] = time.time() + 180
                                 rotator_state["pending_rotation"] = True
+                            await _dz_post(config, {
+                                "type": "server_reset",
+                                "log_file": filename,
+                            }, stats, gid)
                         if filename == latest_filename:
                             online_players.clear()
                             stats["servers"].setdefault(
@@ -1489,6 +1489,13 @@ async def dayz_log_loop():
                                 detail.append("Added: " + ", ".join(added))
                             if removed:
                                 detail.append("Removed: " + ", ".join(removed))
+                            if result.get("selected"):
+                                for group_name, entries in result["selected"].items():
+                                    summary = ", ".join(
+                                        f"{item.get('source')} -> {item.get('active_file')}"
+                                        for item in entries
+                                    )
+                                    detail.append(f"{group_name}: {summary}")
                             if not detail:
                                 detail.append("Active JSON selection refreshed.")
                             await _dz_rotator_notify(
