@@ -25,6 +25,7 @@ import io
 import posixpath
 
 import dayz_features
+import dayz_rotator
 import dayz_shop
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
@@ -1256,6 +1257,14 @@ async def _dz_economy(gid,config,event):
 
 def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
 
+async def _dz_rotator_notify(guild_id, channel_id, message):
+    channel = _find_guild_text_channel(guild_id, channel_id)
+    if channel is None:
+        print(f"DayZ JSON rotator notification skipped: channel {channel_id!r} is unavailable.")
+        return
+    await channel.send(message[:1900])
+
+
 @tasks.loop(seconds=10)
 async def dayz_log_loop():
     servers = _dz_servers()
@@ -1339,6 +1348,12 @@ async def dayz_log_loop():
                                 "log_file": filename,
                             }, stats, gid)
                             server_state["last_reset_file"] = filename
+                            rotator_settings = config.get("json_rotator", {})
+                            if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
+                                rotator_state = server_state.setdefault("json_rotator", {})
+                                rotator_state["pending_reset_file"] = filename
+                                rotator_state["pending_rotation_at"] = time.time() + 180
+                                rotator_state["pending_rotation"] = True
                         if filename == latest_filename:
                             online_players.clear()
                             stats["servers"].setdefault(
@@ -1439,6 +1454,73 @@ async def dayz_log_loop():
                         f"DayZ live update: {filename}; "
                         f"processed {len(new_events)} new event(s)."
                     )
+
+            # JSON rotator: prepare once when enabled, then rotate three minutes
+            # after each newly detected ADM session file. State is persisted with
+            # the existing per-guild DayZ poll state so bot restarts do not lose it.
+            rotator_settings = config.get("json_rotator", {})
+            rotator_state = server_state.setdefault("json_rotator", {})
+            if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
+                retry_after = float(rotator_state.get("retry_after", 0) or 0)
+                should_prepare = not rotator_state.get("initialized")
+                should_rotate = (
+                    rotator_state.get("pending_rotation")
+                    and now >= float(rotator_state.get("pending_rotation_at", 0) or 0)
+                )
+                if (should_prepare or should_rotate) and now >= retry_after:
+                    previous_paths = list(rotator_state.get("managed_paths", []))
+                    try:
+                        result = await asyncio.to_thread(
+                            dayz_rotator.execute_rotation, config, rotator_state
+                        )
+                        rotator_state["initialized"] = True
+                        rotator_state["active"] = True
+                        rotator_state["last_error"] = ""
+                        rotator_state["pending_rotation"] = False
+                        rotator_state.pop("pending_rotation_at", None)
+                        rotator_state.pop("retry_after", None)
+                        changed = True
+                        if rotator_settings.get("admin_logs_enabled"):
+                            added = sorted(set(result.get("managed_paths", [])) - set(previous_paths))
+                            removed = sorted(set(previous_paths) - set(result.get("managed_paths", [])))
+                            detail = []
+                            if added:
+                                detail.append("Added: " + ", ".join(added))
+                            if removed:
+                                detail.append("Removed: " + ", ".join(removed))
+                            if not detail:
+                                detail.append("Active JSON selection refreshed.")
+                            await _dz_rotator_notify(
+                                gid, rotator_settings.get("admin_log_channel"),
+                                "🔁 **DayZ JSON rotator**\n" + "\n".join(detail)
+                            )
+                        if rotator_settings.get("announcements_enabled") and result.get("announcements"):
+                            await _dz_rotator_notify(
+                                gid, rotator_settings.get("announcement_channel"),
+                                "📦 **DayZ event rotation**\n" + "\n".join(result["announcements"])
+                            )
+                    except Exception as rotator_error:
+                        rotator_state["last_error"] = str(rotator_error)[:500]
+                        rotator_state["retry_after"] = now + 60
+                        changed = True
+                        print(f"DayZ JSON rotator error for guild {gid}: {rotator_error}")
+            elif rotator_state.get("active"):
+                if isinstance(rotator_settings, dict) and rotator_settings.get("restore_on_disable"):
+                    try:
+                        result = await asyncio.to_thread(
+                            dayz_rotator.restore_original, config, rotator_state
+                        )
+                        if rotator_settings.get("admin_logs_enabled"):
+                            await _dz_rotator_notify(
+                                gid, rotator_settings.get("admin_log_channel"),
+                                "♻️ **DayZ JSON rotator**\nOriginal cfggameplay.json restored from backup."
+                            )
+                    except Exception as restore_error:
+                        rotator_state["last_error"] = str(restore_error)[:500]
+                        print(f"DayZ JSON rotator restore error for guild {gid}: {restore_error}")
+                rotator_state["active"] = False
+                rotator_state["pending_rotation"] = False
+                changed = True
 
             known_positions = stats["servers"].setdefault(
                 str(gid), {"players": {}, "positions": {}}
