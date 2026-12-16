@@ -1,17 +1,5 @@
 {% extends "dayz/base.html" %}
-{% block dayz_title %}JSON Rotator<script>
-document.addEventListener("DOMContentLoaded", function () {
-  const button = document.getElementById("selectAllRotatorFiles");
-  if (!button) return;
-  button.addEventListener("click", function () {
-    const boxes = Array.from(document.querySelectorAll('input[name="selected_files"]'));
-    const selectAll = boxes.some(box => !box.checked);
-    boxes.forEach(box => { box.checked = selectAll; });
-    button.textContent = selectAll ? "Deselect all" : "Select all";
-  });
-});
-</script>
-{% endblock %}
+{% block dayz_title %}JSON Rotator{% endblock %}
 {% block dayz_content %}
 <div class="content-grid">
   <section class="integration-panel">
@@ -98,4 +86,16 @@ document.addEventListener("DOMContentLoaded", function () {
     <p class="muted">The rotator is off by default. Saving these settings does not upload files or alter your live server configuration.</p>
   </section>
 </div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const button = document.getElementById("selectAllRotatorFiles");
+  if (!button) return;
+  button.addEventListener("click", function () {
+    const boxes = Array.from(document.querySelectorAll('input[name="selected_files"]'));
+    const selectAll = boxes.some(box => !box.checked);
+    boxes.forEach(box => { box.checked = selectAll; });
+    button.textContent = selectAll ? "Deselect all" : "Select all";
+  });
+});
+</script>
 {% endblock %}
