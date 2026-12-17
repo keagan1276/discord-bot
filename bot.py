@@ -1434,32 +1434,6 @@ async def bounty_list(interaction: discord.Interaction):
     await interaction.response.send_message("☠️ **Active DayZ Bounties**\n" + "\n".join(lines))
 
 
-@tree.command(name="bounty-cancel", description="Cancel and refund your active DayZ bounty")
-@app_commands.describe(bounty_id="The ID shown by /bounties")
-async def bounty_cancel(interaction: discord.Interaction, bounty_id: str):
-    if interaction.guild is None:
-        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
-    records = _dz_bounties().get("guilds", {}).get(str(interaction.guild_id), {}).get("items", [])
-    record = next((item for item in records if str(item.get("id", "")).casefold() == bounty_id.strip().lstrip("#").casefold() and item.get("status") == "active"), None)
-    if not record:
-        return await interaction.response.send_message("That active bounty could not be found.", ephemeral=True)
-    if str(record.get("placed_by")) != str(interaction.user.id):
-        return await interaction.response.send_message("Only the person who funded this bounty can cancel it.", ephemeral=True)
-    record["status"] = "cancelled"
-    record["cancelled_at"] = time.time()
-    root = _dz_bounties()
-    # Re-read to avoid writing a stale copy after another bounty command.
-    root = _dz_read(DAYZ_BOUNTIES_FILE, {"guilds": {}})
-    stored = root.get("guilds", {}).get(str(interaction.guild_id), {}).get("items", [])
-    stored_record = next((item for item in stored if str(item.get("id")) == str(record.get("id")) and item.get("status") == "active"), None)
-    if not stored_record:
-        return await interaction.response.send_message("That bounty has already been claimed or cancelled.", ephemeral=True)
-    stored_record["status"] = "cancelled"
-    stored_record["cancelled_at"] = time.time()
-    _write_config(DAYZ_BOUNTIES_FILE, root)
-    _dz_add_money(interaction.guild_id, interaction.user.id, int(stored_record.get("amount", 0)))
-    await interaction.response.send_message(f"↩️ Bounty **#{stored_record.get('id')}** cancelled. **${int(stored_record.get('amount', 0)):,}** has been refunded to your wallet.")
-
 def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
 
 async def _dz_rotator_notify(guild_id, channel_id, message):
