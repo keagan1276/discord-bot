@@ -451,6 +451,14 @@
         </a>
 
         <a
+            href="/ai-roast"
+            class="{{ 'active' if request.path.startswith('/ai-roast') else '' }}"
+        >
+            <span class="nav-icon">🤖</span>
+            <span class="nav-label">AI Roast Mode</span>
+        </a>
+
+        <a
             href="/economy"
             class="{{ 'active' if request.path.startswith('/economy') else '' }}"
         >
