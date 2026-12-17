@@ -129,7 +129,7 @@ class DayZShopTests(unittest.TestCase):
         with patch.object(dayz_shop.dayz_rotator, "list_json_files", return_value=[
                  {"path": "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/known.json"}
              ]), \
-             patch.object(dayz_shop.dayz_sources, "_api_download_file", return_value=json.dumps({"Objects": existing_objects})), \
+             patch.object(dayz_shop.dayz_sources, "_api_download_file", side_effect=[\n                 json.dumps({"WorldsData": {"objectSpawnersArr": ["custom/admin.json", "custom/dpp_shop_spawner.json"]}}),\n                 json.dumps({"Objects": existing_objects}),\n             ]), \
              patch.object(dayz_shop.dayz_sources, "_api_list_files", side_effect=[[config_entry], [
                  {"name": "dpp_shop_spawner.json", "path": "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/dpp_shop_spawner.json", "type": "file"}
              ]]), \
