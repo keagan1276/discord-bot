@@ -78,12 +78,26 @@ def register_music_commands(bot):
                         await reply(interaction, "I'm already playing in another voice channel. Use /stop there first.")
                         return None
                     await voice.move_to(channel)
-            else:
-                voice = await channel.connect(timeout=20, reconnect=True)
+                return voice
+
+            # A stale VoiceClient can remain attached to the guild after a
+            # failed/disconnected session. Calling channel.connect() then
+            # raises "Already connected to a voice channel".
+            if voice is not None:
+                try:
+                    await voice.disconnect(force=True)
+                except (discord.ClientException, asyncio.TimeoutError, OSError):
+                    log.warning("Could not clear stale voice connection; retrying fresh connection.", exc_info=True)
+
+            voice = await channel.connect(timeout=30, reconnect=True)
             return voice
-        except (discord.Forbidden, discord.ClientException, asyncio.TimeoutError) as exc:
-            log.warning("Voice connection failed: %s", exc)
-            await reply(interaction, "I couldn't join that voice channel. Check my Connect and Speak permissions.")
+        except discord.Forbidden as exc:
+            log.warning("Discord denied voice connection (check Connect/Speak permissions): %s", exc)
+            await reply(interaction, "Discord denied my voice connection. Please check my Connect and Speak permissions for that channel.")
+            return None
+        except (discord.ClientException, asyncio.TimeoutError, OSError) as exc:
+            log.exception("Voice connection failed in guild %s, channel %s", interaction.guild_id, channel.id)
+            await reply(interaction, "I couldn't establish the voice connection. Try /stop, then /join again. If it continues, I'll check the connection logs.")
             return None
 
     async def announce(guild_id, message):
