@@ -458,6 +458,8 @@ def _api_write_file(config, remote_path, content):
     if not token or not service_id.isdigit():
         raise RuntimeError("Nitrado API credentials are not configured.")
     base = str(config.get("nitrado_api_base", "https://api.nitrado.net")).rstrip("/")
+    # Nitrado upload-token requests require the destination directory with a trailing slash.
+    directory = directory.rstrip("/") + "/"
     query = urllib.parse.urlencode({"path": directory, "file": filename})
     request = urllib.request.Request(
         f"{base}/services/{service_id}/gameservers/file_server/upload?{query}",
