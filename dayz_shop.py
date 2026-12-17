@@ -389,12 +389,19 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
             price = int(self.item["price"])
             if not debit_fn(self.guild_id, self.owner_id, price):
                 return await interaction.response.edit_message(content="Insufficient wallet balance. No order was placed.", view=None)
+            order = None
             try:
                 order = create_order(shop_path, queue_path, self.guild_id, self.owner_id, self.item, *self.pos, user_is_admin=interaction.user.guild_permissions.administrator)
                 if not callable(config_fn):
                     raise RuntimeError("Automatic JSON delivery is not configured for this server.")
                 await asyncio.to_thread(prepare_delivery, config_fn(self.guild_id), queue_path, self.guild_id, order)
             except Exception as exc:
+                if order:
+                    try:
+                        update_order(queue_path, self.guild_id, order["id"], "cancelled")
+                        restock_item(shop_path, self.guild_id, order.get("item_key", ""))
+                    except Exception as cleanup_error:
+                        print(f"DayZ shop failed-order cleanup error: {cleanup_error}")
                 credit_fn(self.guild_id, self.owner_id, price)
                 return await interaction.response.edit_message(content=f"Order failed; your coins were refunded. {str(exc)[:160]}", view=None)
             await interaction.response.edit_message(
