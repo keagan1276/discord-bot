@@ -81,6 +81,62 @@ class DayZRotatorTests(unittest.TestCase):
             ["custom/admin.json", "custom/old.json"],
         )
 
+    def test_execute_rotation_uses_absolute_nitrado_paths_and_verifies_replacement(self):
+        config_path = "/games/test/ftproot/mission/cfggameplay.json"
+        source_path = "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/Airdrop_A.json"
+        output_path = "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/dpp_rotator_airdrops_1_1.json"
+        original = {
+            "WorldsData": {
+                "objectSpawnersArr": [
+                    "custom/admin.json",
+                    "custom/dpp_rotator_airdrops_1_1.json",
+                ]
+            },
+            "OtherSettings": {"keep": True},
+        }
+        remote = {
+            config_path: __import__("json").dumps(original),
+            source_path: __import__("json").dumps({"Objects": [{"name": "Airdrop"}]}),
+        }
+        writes = []
+        def download(_config, path):
+            return remote[path]
+        def upload(_config, path, content):
+            writes.append(path)
+            remote[path] = content
+
+        config = {
+            "json_rotator": {
+                "enabled": True,
+                "custom_directory": "dayzxb_missions/dayzOffline.enoch/custom",
+                "groups": [{
+                    "id": "airdrops",
+                    "name": "Airdrops",
+                    "selected_files": ["Airdrop_A.json"],
+                    "active_count": 1,
+                    "random_without_repeats": False,
+                }],
+            }
+        }
+        state = {"managed_paths": ["custom/dpp_rotator_airdrops_1_1.json"]}
+        with patch("dayz_shop._resolve_remote_delivery_paths", return_value=(config_path, source_path.rsplit("/", 1)[0])), \
+             patch.object(dayz_rotator, "list_json_files", return_value=[
+                 {"name": "Airdrop_A.json", "path": source_path}
+             ]), \
+             patch.object(dayz_rotator.dayz_sources, "_api_download_file", side_effect=download), \
+             patch.object(dayz_rotator.dayz_sources, "_api_write_file", side_effect=upload):
+            result = dayz_rotator.execute_rotation(config, state)
+
+        self.assertTrue(result["verified"])
+        self.assertEqual(writes, [output_path, config_path])
+        saved = __import__("json").loads(remote[config_path])
+        self.assertEqual(
+            saved["WorldsData"]["objectSpawnersArr"],
+            ["custom/admin.json", "custom/dpp_rotator_airdrops_1_1.json"],
+        )
+        self.assertTrue(saved["OtherSettings"]["keep"])
+        self.assertEqual(state["managed_paths"], ["custom/dpp_rotator_airdrops_1_1.json"])
+
     def test_remote_json_listing_checks_custom_folder_beside_gameplay_config(self):
         entries = [{"name": "Airdrop_East.json"}]
         with patch.object(
