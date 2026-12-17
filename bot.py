@@ -576,7 +576,12 @@ for _dayz_filename in _DAYZ_PERSISTENT_FILES:
 
 for _filename in os.listdir(BASE_DIR):
     if _filename.endswith(".json") and _filename not in _DAYZ_PERSISTENT_FILES:
-        _copy_missing_persistent_tree(os.path.join(BASE_DIR, _filename), os.path.join(BOT_CONFIG_DIR, _filename))
+        _legacy_file = os.path.join(BASE_DIR, _filename)
+        _persistent_file = os.path.join(BOT_CONFIG_DIR, _filename)
+        if os.path.isfile(_legacy_file) and not os.path.exists(_persistent_file):
+            _migration_file = _persistent_file + ".migrating"
+            shutil.copy2(_legacy_file, _migration_file)
+            os.replace(_migration_file, _persistent_file)
 _copy_missing_persistent_tree(os.path.join(BASE_DIR, "guild_data"), os.path.join(BOT_CONFIG_DIR, "guild_data"))
 _copy_missing_persistent_tree(os.path.join(BASE_DIR, "ticket_transcripts"), os.path.join(BOT_CONFIG_DIR, "ticket_transcripts"))
 
