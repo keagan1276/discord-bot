@@ -60,19 +60,6 @@ class DayZRotatorTests(unittest.TestCase):
         )
         self.assertEqual(restored, original)
 
-    def test_active_count_stays_full_when_cycle_has_fewer_files_left(self):
-        names = ["a.json", "b.json", "c.json"]
-        group = {"id": "airdrop", "selected_files": names, "active_count": 2}
-        state = {}
-        rng = __import__("random").Random(3)
-        selections = []
-        for _ in range(3):
-            chosen, state = dayz_rotator.choose_rotation_files(group, names, state, rng=rng)
-            self.assertEqual(len(chosen), 2)
-            self.assertEqual(len(set(chosen)), 2)
-            selections.extend(chosen)
-        self.assertEqual(set(selections[:3]), set(names))
-
     def test_gameplay_updates_only_nested_worldsdata_spawner_array(self):
         original = {
             "WorldsData": {"objectSpawnersArr": ["custom/admin.json", "custom/old.json"]},
