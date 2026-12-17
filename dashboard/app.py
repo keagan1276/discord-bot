@@ -1093,6 +1093,8 @@ def ai_roast():
     guild_id = str(session.get("selected_guild_id", "")).strip()
     if not guild_id:
         return redirect(url_for("servers"))
+    if not can_manage_guild(guild_id):
+        abort(403)
     if request.method == "POST":
         payload = {
             "enabled": request.form.get("enabled") == "on",
