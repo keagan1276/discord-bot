@@ -3728,7 +3728,10 @@ def dayz_shop():
     if request.method == "POST":
         action = request.form.get("action", "").strip()
         current = bot_api_get(f"/api/dashboard/dayz/{guild_id}/shop") or {}
-        current_shop = current.get("shop", {}) if current.get("ok") else {}
+        if not current.get("ok"):
+            flash(current.get("error", "Could not reach the bot shop API. Nothing was changed."), "warning")
+            return redirect(url_for("dayz_shop"))
+        current_shop = current.get("shop", {})
         shop_settings = dict(current_shop.get("settings", {}))
         items = list(current_shop.get("items", []))
 
