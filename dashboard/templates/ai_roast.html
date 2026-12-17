@@ -19,7 +19,6 @@
 </style>
 <div class="roast-hero"><div class="roast-mark">🏴‍☠️</div><div><h2>Give the chat a little attitude.</h2><p>Quick, witty roasts powered by your existing Gemini AI connection.</p></div></div>
 {% if not ai_configured %}<div class="roast-note">⚠️ <strong>Gemini API key not detected.</strong> Add <code>GEMINI_API_KEY</code> to the bot service environment variables before enabling this feature.</div>{% endif %}
-{% if not gif_configured %}<div class="roast-note">ℹ️ GIFs need a free Tenor API key. Add <code>TENOR_API_KEY</code> to the bot service environment variables to enable GIF replies.</div>{% endif %}
 <form method="POST" class="settings-form">
 <section class="panel">
 <div class="roast-toggle"><div><strong>Enable AI Roast Mode</strong><div class="muted">When enabled, the bot may reply in every text channel or only the channel you select below.</div></div><input type="checkbox" name="enabled" {% if settings.enabled %}checked{% endif %} aria-label="Enable AI Roast Mode"></div>
@@ -31,7 +30,7 @@
 <div class="form-group"><label><input type="checkbox" name="include_gif" {% if settings.include_gif %}checked{% endif %} style="width:18px;height:18px;vertical-align:middle;margin-right:8px">Add a reaction GIF to roasts</label><small>When enabled, the bot adds a random gaming reaction GIF underneath its roast.</small></div>
 </div>
 <div class="form-group" style="margin-top:14px"><label for="excluded_user_ids">Protected members (Discord user IDs, comma-separated)</label><input id="excluded_user_ids" name="excluded_user_ids" value="{{ settings.excluded_user_ids|join(', ') }}" placeholder="123456789012345678, 987654321098765432"><small>These members will never be roasted by the bot.</small></div>
-<div class="roast-note">The bot replies in all text channels when All text channels is selected, or only in your chosen channel. It skips bots, commands and protected members. GIF replies are optional and require a Tenor API key. Roasts stay playful and avoid sensitive personal traits, slurs and threats.</div>
+<div class="roast-note">The bot replies in all text channels when All text channels is selected, or only in your chosen channel. It skips bots, commands and protected members. GIF replies are optional and use Tenor public search — no API key or extra setup needed. Roasts stay playful and avoid sensitive personal traits, slurs and threats.</div>
 <div style="display:flex;justify-content:flex-end;margin-top:18px"><button type="submit" class="btn btn-primary">Save AI Roast Settings</button></div>
 </section></form>
 <section class="panel" style="margin-top:18px"><div class="panel-heading"><div><span class="panel-icon">💬</span><h2>Example vibe</h2></div></div><div class="roast-preview"><strong>Member</strong><p>“I swear I know what I'm doing.”</p><br><strong>🏴‍☠️ Pirates Bot</strong><p>“Your confidence has more armour than your actual plan.”</p></div></section>
