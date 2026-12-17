@@ -1342,6 +1342,7 @@ async def _dz_economy(gid, config, event):
         return
 
     killer_name = str(event.get("killer", "")).strip()
+    victim_name = str(event.get("victim", "")).strip()
     killer_id, _ = _dz_link(gid, guid=event.get("killer_guid"), gamertag=killer_name)
     linked_players = dayz_guild_data(gid).get("player_links", {})
     killer_id = killer_id or linked_players.get(killer_name.casefold())
@@ -1351,27 +1352,53 @@ async def _dz_economy(gid, config, event):
 
     root = _dz_bounties()
     guild = root["guilds"].setdefault(str(gid), {"items": []})
-    target = str(event.get("victim", "")).strip().casefold()
-    active = [
-        item for item in guild.setdefault("items", [])
-        if item.get("status") == "active"
-        and str(item.get("target_gamertag", "")).casefold() == target
-    ]
-    eligible = [
-        item for item in active
-        if killer_id and str(item.get("placed_by")) != str(killer_id)
-    ]
-    if eligible:
-        total = sum(max(0, int(item.get("amount", 0))) for item in eligible)
-        if total:
-            _dz_add_money(gid, killer_id, total)
-        for item in eligible:
-            item.update(
-                status="claimed",
-                claimed_by=str(killer_id),
-                claimed_by_gamertag=killer_name[:64],
-                claimed_at=time.time(),
-            )
+    items = guild.setdefault("items", [])
+    target = victim_name.casefold()
+    active = [item for item in items if item.get("status") == "active" and str(item.get("target_gamertag", "")).casefold() == target]
+
+    # A confirmed player-versus-player kill clears every active bounty on the victim.
+    # Only a linked, non-funder killer receives the cash reward; environmental/PvE deaths never enter here.
+    eligible = [item for item in active if killer_id and str(item.get("placed_by")) != str(killer_id)]
+    reward = sum(max(0, int(item.get("amount", 0) or 0)) for item in eligible)
+    if killer_id and reward:
+        _dz_add_money(gid, killer_id, reward)
+    for item in active:
+        item.update(
+            status="claimed" if killer_id and str(item.get("placed_by")) != str(killer_id) else "cleared_pvp",
+            claimed_by=str(killer_id) if killer_id else None,
+            claimed_by_gamertag=killer_name[:64],
+            claimed_at=time.time(),
+        )
+
+    # Optional automatic bounty escalation for linked players on kill streaks.
+    threshold = max(2, int(config.get("auto_bounty_killstreak", 5) or 5))
+    if killer_name:
+        stats = _dz_stats().get("servers", {}).get(str(gid), {}).get("players", {})
+        player_stats = next((v for n, v in stats.items() if str(n).casefold() == killer_name.casefold()), {})
+        streak = int(player_stats.get("streak", 0) or 0)
+        if config.get("auto_bounty_enabled", False) and streak >= threshold:
+            base = max(1, int(config.get("auto_bounty_amount", 250) or 250))
+            step = max(0, int(config.get("auto_bounty_increment", 100) or 100))
+            cap = max(base, int(config.get("auto_bounty_max", 5000) or 5000))
+            auto_amount = min(cap, base + max(0, streak - threshold) * step)
+            auto_record = next((item for item in items if item.get("status") == "active" and item.get("auto_generated") and str(item.get("target_gamertag", "")).casefold() == killer_name.casefold()), None)
+            if auto_record:
+                auto_record["amount"] = max(int(auto_record.get("amount", 0) or 0), auto_amount)
+                auto_record["updated_at"] = time.time()
+            else:
+                items.append({
+                    "id": "AUTO-" + secrets.token_hex(3).upper(),
+                    "target_gamertag": killer_name[:64],
+                    "target_discord_id": str(killer_id) if killer_id else "",
+                    "placed_by": "system",
+                    "amount": auto_amount,
+                    "status": "active",
+                    "created_at": time.time(),
+                    "auto_generated": True,
+                    "killstreak_at_creation": streak,
+                })
+
+    if active or (killer_name and config.get("auto_bounty_enabled", False)):
         _write_config(DAYZ_BOUNTIES_FILE, root)
 
 
@@ -1389,11 +1416,21 @@ async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: 
         return await interaction.response.send_message("That gamertag is not linked. The target must link their character with /link-player first.", ephemeral=True)
     if str(target_owner) == str(interaction.user.id):
         return await interaction.response.send_message("You cannot place a bounty on your own linked character.", ephemeral=True)
+    settings = _dz_config(interaction.guild_id)
+    minimum = max(1, int(settings.get("minimum_bounty", 100) or 100))
+    maximum = max(minimum, int(settings.get("maximum_bounty", 10000) or 10000))
+    if amount < minimum or amount > maximum:
+        return await interaction.response.send_message("Bounties must be between $" + format(minimum, ",") + " and $" + format(maximum, ",") + ".", ephemeral=True)
+    root = _dz_bounties()
+    guild_bounties = root["guilds"].setdefault(str(interaction.guild_id), {"items": []})
+    active_on_target = [item for item in guild_bounties.get("items", []) if item.get("status") == "active" and str(item.get("target_gamertag", "")).casefold() == target_name.casefold()]
+    target_cap = max(maximum, int(settings.get("maximum_active_bounty", maximum * 3) or maximum * 3))
+    active_total = sum(max(0, int(item.get("amount", 0) or 0)) for item in active_on_target)
+    if active_total + amount > target_cap:
+        return await interaction.response.send_message("That would exceed the target's active bounty cap of $" + format(target_cap, ",") + ". Current total: $" + format(active_total, ",") + ".", ephemeral=True)
     if not _dz_take_money(interaction.guild_id, interaction.user.id, amount):
         return await interaction.response.send_message("You do not have enough cash in your wallet to fund that bounty.", ephemeral=True)
 
-    root = _dz_bounties()
-    guild_bounties = root["guilds"].setdefault(str(interaction.guild_id), {"items": []})
     bounty_id = secrets.token_hex(4).upper()
     record = {
         "id": bounty_id,
