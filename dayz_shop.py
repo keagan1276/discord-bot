@@ -15,7 +15,7 @@ import dayz_rotator
 _LOCK = threading.RLock()
 
 def _load_catalog():
-    """Load the complete, versioned vanilla Livonia item catalogue."""
+    """Load the union of vanilla item catalogues across all four official maps."""
     catalog_path = Path(__file__).with_name("dayz_shop_catalog.json")
     payload = json.loads(catalog_path.read_text(encoding="utf-8"))
     categories = payload.get("categories", {})
@@ -157,7 +157,7 @@ def list_items(path, guild_id, category=None, user_is_admin=False):
 def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z, user_is_admin=False):
     x, y, z = float(x), float(y), float(z)
     if not (0 <= x <= 20000 and 0 <= z <= 20000 and -100 <= y <= 2000):
-        raise ValueError("Coordinates are outside the accepted Livonia map/height range.")
+        raise ValueError("Coordinates are outside the accepted DayZ map/height range.")
     with _LOCK:
         shop_data = _read(shop_path)
         guild_shop = _guild(shop_data, guild_id)
@@ -481,7 +481,7 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
             try:
                 pos = [float(field.value.strip()) for field in (self.x, self.y, self.z)]
                 if not (0 <= pos[0] <= 20000 and -100 <= pos[1] <= 2000 and 0 <= pos[2] <= 20000):
-                    raise ValueError("Coordinates are outside the accepted Livonia map/height range.")
+                    raise ValueError("Coordinates are outside the accepted DayZ map/height range.")
                 if int(balance_fn(interaction.guild_id, interaction.user.id)) < int(self.item["price"]):
                     return await interaction.response.send_message("You do not have enough coins in your wallet.", ephemeral=True)
             except (ValueError, TypeError) as exc:
