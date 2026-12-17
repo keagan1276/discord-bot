@@ -2171,6 +2171,16 @@
         "purchasable": true
       },
       {
+        "name": "SKS Green",
+        "classname": "SKS_Green",
+        "ce_categories": [],
+        "nominal": null,
+        "min": null,
+        "crafted": false,
+        "deloot": false,
+        "purchasable": true
+      },
+      {
         "name": "SKS Winter",
         "classname": "SKS_Winter",
         "ce_categories": [
@@ -3957,16 +3967,6 @@
         "purchasable": true
       },
       {
-        "name": "Ghillie Att Winter",
-        "classname": "GhillieAtt_Winter",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": false,
-        "deloot": false,
-        "purchasable": true
-      },
-      {
         "name": "Gift Wrap Paper",
         "classname": "GiftWrapPaper",
         "ce_categories": [
@@ -4613,36 +4613,6 @@
         "purchasable": true
       },
       {
-        "name": "NBCPack Grey",
-        "classname": "NBCPack_Grey",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": false,
-        "deloot": false,
-        "purchasable": true
-      },
-      {
-        "name": "NBCPack White",
-        "classname": "NBCPack_White",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": false,
-        "deloot": true,
-        "purchasable": true
-      },
-      {
-        "name": "NBCPack Yellow",
-        "classname": "NBCPack_Yellow",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": false,
-        "deloot": false,
-        "purchasable": true
-      },
-      {
         "name": "Netting",
         "classname": "Netting",
         "ce_categories": [
@@ -4672,26 +4642,6 @@
         "ce_categories": [
           "tools"
         ],
-        "nominal": null,
-        "min": null,
-        "crafted": false,
-        "deloot": false,
-        "purchasable": true
-      },
-      {
-        "name": "OBRPants Beige",
-        "classname": "OBRPants_Beige",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": false,
-        "deloot": false,
-        "purchasable": true
-      },
-      {
-        "name": "OBRPants Olive",
-        "classname": "OBRPants_Olive",
-        "ce_categories": [],
         "nominal": null,
         "min": null,
         "crafted": false,
@@ -5043,26 +4993,6 @@
         "nominal": null,
         "min": null,
         "crafted": true,
-        "deloot": false,
-        "purchasable": true
-      },
-      {
-        "name": "Plate Carrier Vest Black",
-        "classname": "PlateCarrierVest_Black",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": false,
-        "deloot": false,
-        "purchasable": true
-      },
-      {
-        "name": "Plate Carrier Vest Green",
-        "classname": "PlateCarrierVest_Green",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": false,
         "deloot": false,
         "purchasable": true
       },
@@ -5636,16 +5566,6 @@
         "ce_categories": [
           "tools"
         ],
-        "nominal": null,
-        "min": null,
-        "crafted": false,
-        "deloot": false,
-        "purchasable": true
-      },
-      {
-        "name": "SKS Green",
-        "classname": "SKS_Green",
-        "ce_categories": [],
         "nominal": null,
         "min": null,
         "crafted": false,
@@ -9359,6 +9279,16 @@
         "purchasable": true
       },
       {
+        "name": "Ghillie Att Winter",
+        "classname": "GhillieAtt_Winter",
+        "ce_categories": [],
+        "nominal": null,
+        "min": null,
+        "crafted": false,
+        "deloot": false,
+        "purchasable": true
+      },
+      {
         "name": "Ghillie Att Woodland",
         "classname": "GhillieAtt_Woodland",
         "ce_categories": [
@@ -12287,6 +12217,36 @@
         "purchasable": true
       },
       {
+        "name": "NBCPack Grey",
+        "classname": "NBCPack_Grey",
+        "ce_categories": [],
+        "nominal": null,
+        "min": null,
+        "crafted": false,
+        "deloot": false,
+        "purchasable": true
+      },
+      {
+        "name": "NBCPack White",
+        "classname": "NBCPack_White",
+        "ce_categories": [],
+        "nominal": null,
+        "min": null,
+        "crafted": false,
+        "deloot": true,
+        "purchasable": true
+      },
+      {
+        "name": "NBCPack Yellow",
+        "classname": "NBCPack_Yellow",
+        "ce_categories": [],
+        "nominal": null,
+        "min": null,
+        "crafted": false,
+        "deloot": false,
+        "purchasable": true
+      },
+      {
         "name": "NBCPants Gray",
         "classname": "NBCPantsGray",
         "ce_categories": [
@@ -12424,6 +12384,26 @@
         "ce_categories": [
           "clothes"
         ],
+        "nominal": null,
+        "min": null,
+        "crafted": false,
+        "deloot": false,
+        "purchasable": true
+      },
+      {
+        "name": "OBRPants Beige",
+        "classname": "OBRPants_Beige",
+        "ce_categories": [],
+        "nominal": null,
+        "min": null,
+        "crafted": false,
+        "deloot": false,
+        "purchasable": true
+      },
+      {
+        "name": "OBRPants Olive",
+        "classname": "OBRPants_Olive",
+        "ce_categories": [],
         "nominal": null,
         "min": null,
         "crafted": false,
@@ -12887,6 +12867,16 @@
         "purchasable": true
       },
       {
+        "name": "Plate Carrier Vest Black",
+        "classname": "PlateCarrierVest_Black",
+        "ce_categories": [],
+        "nominal": null,
+        "min": null,
+        "crafted": false,
+        "deloot": false,
+        "purchasable": true
+      },
+      {
         "name": "Plate Carrier Vest Camo",
         "classname": "PlateCarrierVest_Camo",
         "ce_categories": [
@@ -12908,6 +12898,16 @@
         "min": null,
         "crafted": false,
         "deloot": true,
+        "purchasable": true
+      },
+      {
+        "name": "Plate Carrier Vest Green",
+        "classname": "PlateCarrierVest_Green",
+        "ce_categories": [],
+        "nominal": null,
+        "min": null,
+        "crafted": false,
+        "deloot": false,
         "purchasable": true
       },
       {
