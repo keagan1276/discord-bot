@@ -31,6 +31,17 @@ def _load_catalog():
 
 
 CATALOG = _load_catalog()
+_CATALOG_PAYLOAD = json.loads(Path(__file__).with_name("dayz_shop_catalog.json").read_text(encoding="utf-8"))
+CATALOG_META = {
+    str(item["classname"]): dict(item)
+    for entries in _CATALOG_PAYLOAD.get("categories", {}).values()
+    for item in entries
+    if isinstance(item, dict) and str(item.get("classname", "")).strip()
+}
+PURCHASABLE_CLASSNAMES = {
+    classname for classname, meta in CATALOG_META.items()
+    if meta.get("purchasable", True)
+}
 def _read(path):
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -100,10 +111,14 @@ def save_shop(path, guild_id, settings, items):
                     raise ValueError("Pack component quantities must be whole numbers.")
                 if not component_class or not component_name or quantity < 1 or quantity > 99:
                     raise ValueError("Each pack component needs a catalogue item and quantity from 1 to 99.")
+                if component_class in CATALOG_META and component_class not in PURCHASABLE_CLASSNAMES:
+                    raise ValueError(f"{component_class} is a CE entity/world object and cannot be bought as an item.")
                 components.append({"classname": component_class[:120], "name": component_name[:100], "quantity": quantity})
             classname = "PACK"
         elif not classname:
             raise ValueError("Every shop item needs an item key and DayZ class name.")
+        elif classname in CATALOG_META and classname not in PURCHASABLE_CLASSNAMES:
+            raise ValueError(f"{classname} is a CE entity/world object and cannot be bought as an item.")
         item["type"] = item_type
         item["components"] = components
         item["key"] = key[:100]
