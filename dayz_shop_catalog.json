@@ -1,0 +1,6991 @@
+{
+  "source": "BohemiaInteractive/DayZ-Central-Economy dayzOffline.enoch/db/types.xml",
+  "source_ref": "1faa7a017aef2a6ea110d6d527034a8816ba3a5e",
+  "generated_at": "2026-12-17",
+  "categories": {
+    "Weapons": [
+      {
+        "name": "AK101",
+        "classname": "AK101"
+      },
+      {
+        "name": "AK101 Black",
+        "classname": "AK101_Black"
+      },
+      {
+        "name": "AK101 Green",
+        "classname": "AK101_Green"
+      },
+      {
+        "name": "AK74",
+        "classname": "AK74"
+      },
+      {
+        "name": "AK74 Black",
+        "classname": "AK74_Black"
+      },
+      {
+        "name": "AK74 Green",
+        "classname": "AK74_Green"
+      },
+      {
+        "name": "Akinaka",
+        "classname": "Akinaka"
+      },
+      {
+        "name": "AKM",
+        "classname": "AKM"
+      },
+      {
+        "name": "AKM Gold",
+        "classname": "AKM_Gold"
+      },
+      {
+        "name": "AKS74U",
+        "classname": "AKS74U"
+      },
+      {
+        "name": "AKS74U Black",
+        "classname": "AKS74U_Black"
+      },
+      {
+        "name": "AKS74U Green",
+        "classname": "AKS74U_Green"
+      },
+      {
+        "name": "ASVAL",
+        "classname": "ASVAL"
+      },
+      {
+        "name": "Aug",
+        "classname": "Aug"
+      },
+      {
+        "name": "Aug Short",
+        "classname": "AugShort"
+      },
+      {
+        "name": "B95",
+        "classname": "B95"
+      },
+      {
+        "name": "Boonie Hat Desert",
+        "classname": "BoonieHat_Desert"
+      },
+      {
+        "name": "Colt1911",
+        "classname": "Colt1911"
+      },
+      {
+        "name": "Crossbow Autumn",
+        "classname": "Crossbow_Autumn"
+      },
+      {
+        "name": "Crossbow Black",
+        "classname": "Crossbow_Black"
+      },
+      {
+        "name": "Crossbow Summer",
+        "classname": "Crossbow_Summer"
+      },
+      {
+        "name": "Crossbow Wood",
+        "classname": "Crossbow_Wood"
+      },
+      {
+        "name": "CZ527",
+        "classname": "CZ527"
+      },
+      {
+        "name": "CZ527 Black",
+        "classname": "CZ527_Black"
+      },
+      {
+        "name": "CZ527 Desert",
+        "classname": "CZ527_Desert"
+      },
+      {
+        "name": "CZ527 Winter",
+        "classname": "CZ527_Winter"
+      },
+      {
+        "name": "CZ527 Woodland",
+        "classname": "CZ527_Woodland"
+      },
+      {
+        "name": "CZ550",
+        "classname": "CZ550"
+      },
+      {
+        "name": "CZ61",
+        "classname": "CZ61"
+      },
+      {
+        "name": "CZ75",
+        "classname": "CZ75"
+      },
+      {
+        "name": "Deagle",
+        "classname": "Deagle"
+      },
+      {
+        "name": "Deagle Gold",
+        "classname": "Deagle_Gold"
+      },
+      {
+        "name": "Derringer Black",
+        "classname": "Derringer_Black"
+      },
+      {
+        "name": "Derringer Grey",
+        "classname": "Derringer_Grey"
+      },
+      {
+        "name": "Derringer Pink",
+        "classname": "Derringer_Pink"
+      },
+      {
+        "name": "Engraved1911",
+        "classname": "Engraved1911"
+      },
+      {
+        "name": "FAL",
+        "classname": "FAL"
+      },
+      {
+        "name": "FAMAS",
+        "classname": "FAMAS"
+      },
+      {
+        "name": "Flaregun",
+        "classname": "Flaregun"
+      },
+      {
+        "name": "FNX45",
+        "classname": "FNX45"
+      },
+      {
+        "name": "Glock19",
+        "classname": "Glock19"
+      },
+      {
+        "name": "Glock19 Tan",
+        "classname": "Glock19_Tan"
+      },
+      {
+        "name": "Gun Case Black",
+        "classname": "GunCase_Black"
+      },
+      {
+        "name": "Gun Case Keys Blue",
+        "classname": "GunCaseKeys_Blue"
+      },
+      {
+        "name": "Gun Case Keys Orange",
+        "classname": "GunCaseKeys_Orange"
+      },
+      {
+        "name": "Gun Case Keys Red",
+        "classname": "GunCaseKeys_Red"
+      },
+      {
+        "name": "Gun Case Orange",
+        "classname": "GunCase_Orange"
+      },
+      {
+        "name": "Gun Case White",
+        "classname": "GunCase_White"
+      },
+      {
+        "name": "Iceaxe",
+        "classname": "Iceaxe"
+      },
+      {
+        "name": "Izh18",
+        "classname": "Izh18"
+      },
+      {
+        "name": "Izh18Shotgun",
+        "classname": "Izh18Shotgun"
+      },
+      {
+        "name": "Izh43Shotgun",
+        "classname": "Izh43Shotgun"
+      },
+      {
+        "name": "Jambiya",
+        "classname": "Jambiya"
+      },
+      {
+        "name": "Lee Enfield",
+        "classname": "LeeEnfield"
+      },
+      {
+        "name": "Longhorn",
+        "classname": "Longhorn"
+      },
+      {
+        "name": "Luger",
+        "classname": "Luger"
+      },
+      {
+        "name": "M14",
+        "classname": "M14"
+      },
+      {
+        "name": "M16A2",
+        "classname": "M16A2"
+      },
+      {
+        "name": "M4A1",
+        "classname": "M4A1"
+      },
+      {
+        "name": "M4A1 Black",
+        "classname": "M4A1_Black"
+      },
+      {
+        "name": "M4A1 Green",
+        "classname": "M4A1_Green"
+      },
+      {
+        "name": "M79",
+        "classname": "M79"
+      },
+      {
+        "name": "Magnum",
+        "classname": "Magnum"
+      },
+      {
+        "name": "Magnum Gold",
+        "classname": "Magnum_Gold"
+      },
+      {
+        "name": "Makarov IJ70",
+        "classname": "MakarovIJ70"
+      },
+      {
+        "name": "MKII",
+        "classname": "MKII"
+      },
+      {
+        "name": "Mosin Compensator",
+        "classname": "Mosin_Compensator"
+      },
+      {
+        "name": "Mosin9130",
+        "classname": "Mosin9130"
+      },
+      {
+        "name": "Mosin9130 Black",
+        "classname": "Mosin9130_Black"
+      },
+      {
+        "name": "Mosin9130 Camo",
+        "classname": "Mosin9130_Camo"
+      },
+      {
+        "name": "Mosin9130 Desert",
+        "classname": "Mosin9130_Desert"
+      },
+      {
+        "name": "Mosin9130 Green",
+        "classname": "Mosin9130_Green"
+      },
+      {
+        "name": "Mosin9130 Winter",
+        "classname": "Mosin9130_Winter"
+      },
+      {
+        "name": "Mosin9130 Woodland",
+        "classname": "Mosin9130_Woodland"
+      },
+      {
+        "name": "Mp133Shotgun",
+        "classname": "Mp133Shotgun"
+      },
+      {
+        "name": "MP18",
+        "classname": "MP18"
+      },
+      {
+        "name": "MP5 Compensator",
+        "classname": "MP5_Compensator"
+      },
+      {
+        "name": "MP5K",
+        "classname": "MP5K"
+      },
+      {
+        "name": "NVGoggles",
+        "classname": "NVGoggles"
+      },
+      {
+        "name": "P1",
+        "classname": "P1"
+      },
+      {
+        "name": "PM73Rak",
+        "classname": "PM73Rak"
+      },
+      {
+        "name": "Police Baton",
+        "classname": "PoliceBaton"
+      },
+      {
+        "name": "PP19",
+        "classname": "PP19"
+      },
+      {
+        "name": "R12",
+        "classname": "R12"
+      },
+      {
+        "name": "Repeater",
+        "classname": "Repeater"
+      },
+      {
+        "name": "Ruger1022",
+        "classname": "Ruger1022"
+      },
+      {
+        "name": "Saiga",
+        "classname": "Saiga"
+      },
+      {
+        "name": "Sawedoff B95",
+        "classname": "SawedoffB95"
+      },
+      {
+        "name": "Sawedoff FAMAS",
+        "classname": "SawedoffFAMAS"
+      },
+      {
+        "name": "Sawedoff Izh18Shotgun",
+        "classname": "SawedoffIzh18Shotgun"
+      },
+      {
+        "name": "Sawedoff Izh43Shotgun",
+        "classname": "SawedoffIzh43Shotgun"
+      },
+      {
+        "name": "Sawedoff Magnum",
+        "classname": "SawedoffMagnum"
+      },
+      {
+        "name": "Sawedoff Magnum Gold",
+        "classname": "SawedoffMagnum_Gold"
+      },
+      {
+        "name": "Sawedoff Mosin9130 Desert",
+        "classname": "SawedoffMosin9130_Desert"
+      },
+      {
+        "name": "Sawedoff Mosin9130 Winter",
+        "classname": "SawedoffMosin9130_Winter"
+      },
+      {
+        "name": "Sawedoff Mosin9130 Woodland",
+        "classname": "SawedoffMosin9130_Woodland"
+      },
+      {
+        "name": "SCARH",
+        "classname": "SCARH"
+      },
+      {
+        "name": "SCARH Black",
+        "classname": "SCARH_Black"
+      },
+      {
+        "name": "SCARL",
+        "classname": "SCARL"
+      },
+      {
+        "name": "SCARL Black",
+        "classname": "SCARL_Black"
+      },
+      {
+        "name": "Scout",
+        "classname": "Scout"
+      },
+      {
+        "name": "Scout Chernarus",
+        "classname": "Scout_Chernarus"
+      },
+      {
+        "name": "Scout Livonia",
+        "classname": "Scout_Livonia"
+      },
+      {
+        "name": "SKS",
+        "classname": "SKS"
+      },
+      {
+        "name": "SKS Black",
+        "classname": "SKS_Black"
+      },
+      {
+        "name": "SKS Desert",
+        "classname": "SKS_Desert"
+      },
+      {
+        "name": "SKS Green",
+        "classname": "SKS_Green"
+      },
+      {
+        "name": "SKS Winter",
+        "classname": "SKS_Winter"
+      },
+      {
+        "name": "SKS Woodland",
+        "classname": "SKS_Woodland"
+      },
+      {
+        "name": "SSG82",
+        "classname": "SSG82"
+      },
+      {
+        "name": "SV98",
+        "classname": "SV98"
+      },
+      {
+        "name": "SVD",
+        "classname": "SVD"
+      },
+      {
+        "name": "SVD Wooden",
+        "classname": "SVD_Wooden"
+      },
+      {
+        "name": "UMP45",
+        "classname": "UMP45"
+      },
+      {
+        "name": "Vikhr",
+        "classname": "Vikhr"
+      },
+      {
+        "name": "VSS",
+        "classname": "VSS"
+      },
+      {
+        "name": "Winchester70",
+        "classname": "Winchester70"
+      }
+    ],
+    "Gun Attachments": [
+      {
+        "name": "ACOGOptic",
+        "classname": "ACOGOptic"
+      },
+      {
+        "name": "ACOGOptic 6x",
+        "classname": "ACOGOptic_6x"
+      },
+      {
+        "name": "AK Bayonet",
+        "classname": "AK_Bayonet"
+      },
+      {
+        "name": "AK Folding Bttstck",
+        "classname": "AK_FoldingBttstck"
+      },
+      {
+        "name": "AK Folding Bttstck Black",
+        "classname": "AK_FoldingBttstck_Black"
+      },
+      {
+        "name": "AK Folding Bttstck Green",
+        "classname": "AK_FoldingBttstck_Green"
+      },
+      {
+        "name": "AK Plastic Bttstck",
+        "classname": "AK_PlasticBttstck"
+      },
+      {
+        "name": "AK Plastic Bttstck Black",
+        "classname": "AK_PlasticBttstck_Black"
+      },
+      {
+        "name": "AK Plastic Bttstck Green",
+        "classname": "AK_PlasticBttstck_Green"
+      },
+      {
+        "name": "AK Plastic Hndgrd",
+        "classname": "AK_PlasticHndgrd"
+      },
+      {
+        "name": "AK Rail Hndgrd",
+        "classname": "AK_RailHndgrd"
+      },
+      {
+        "name": "AK Rail Hndgrd Black",
+        "classname": "AK_RailHndgrd_Black"
+      },
+      {
+        "name": "AK Rail Hndgrd Green",
+        "classname": "AK_RailHndgrd_Green"
+      },
+      {
+        "name": "AK Suppressor",
+        "classname": "AK_Suppressor"
+      },
+      {
+        "name": "AK Wood Bttstck",
+        "classname": "AK_WoodBttstck"
+      },
+      {
+        "name": "AK Wood Bttstck Black",
+        "classname": "AK_WoodBttstck_Black"
+      },
+      {
+        "name": "AK Wood Bttstck Camo",
+        "classname": "AK_WoodBttstck_Camo"
+      },
+      {
+        "name": "AK Wood Bttstck Gold",
+        "classname": "AK_WoodBttstck_Gold"
+      },
+      {
+        "name": "AK Wood Hndgrd",
+        "classname": "AK_WoodHndgrd"
+      },
+      {
+        "name": "AK Wood Hndgrd Black",
+        "classname": "AK_WoodHndgrd_Black"
+      },
+      {
+        "name": "AK Wood Hndgrd Camo",
+        "classname": "AK_WoodHndgrd_Camo"
+      },
+      {
+        "name": "AK Wood Hndgrd Gold",
+        "classname": "AK_WoodHndgrd_Gold"
+      },
+      {
+        "name": "AK74 Hndgrd",
+        "classname": "AK74_Hndgrd"
+      },
+      {
+        "name": "AK74 Wood Bttstck",
+        "classname": "AK74_WoodBttstck"
+      },
+      {
+        "name": "AKS74U Bttstck",
+        "classname": "AKS74U_Bttstck"
+      },
+      {
+        "name": "BUISOptic",
+        "classname": "BUISOptic"
+      },
+      {
+        "name": "Fal Folding Bttstck",
+        "classname": "Fal_FoldingBttstck"
+      },
+      {
+        "name": "Fal Oe Bttstck",
+        "classname": "Fal_OeBttstck"
+      },
+      {
+        "name": "FNP45 MRDSOptic",
+        "classname": "FNP45_MRDSOptic"
+      },
+      {
+        "name": "Holo Optic",
+        "classname": "HoloOptic"
+      },
+      {
+        "name": "Holo Optic Black",
+        "classname": "HoloOptic_Black"
+      },
+      {
+        "name": "Hunting Optic",
+        "classname": "HuntingOptic"
+      },
+      {
+        "name": "Kashtan Optic",
+        "classname": "KashtanOptic"
+      },
+      {
+        "name": "Kazuar Optic",
+        "classname": "KazuarOptic"
+      },
+      {
+        "name": "Kobra Optic",
+        "classname": "KobraOptic"
+      },
+      {
+        "name": "M4 Carry Handle Optic",
+        "classname": "M4_CarryHandleOptic"
+      },
+      {
+        "name": "M4 CQBBttstck",
+        "classname": "M4_CQBBttstck"
+      },
+      {
+        "name": "M4 MPBttstck",
+        "classname": "M4_MPBttstck"
+      },
+      {
+        "name": "M4 MPHndgrd",
+        "classname": "M4_MPHndgrd"
+      },
+      {
+        "name": "M4 OEBttstck",
+        "classname": "M4_OEBttstck"
+      },
+      {
+        "name": "M4 Plastic Hndgrd",
+        "classname": "M4_PlasticHndgrd"
+      },
+      {
+        "name": "M4 RISHndgrd",
+        "classname": "M4_RISHndgrd"
+      },
+      {
+        "name": "M4 RISHndgrd Black",
+        "classname": "M4_RISHndgrd_Black"
+      },
+      {
+        "name": "M4 RISHndgrd Green",
+        "classname": "M4_RISHndgrd_Green"
+      },
+      {
+        "name": "M4 Suppressor",
+        "classname": "M4_Suppressor"
+      },
+      {
+        "name": "M4 T3NRDSOptic",
+        "classname": "M4_T3NRDSOptic"
+      },
+      {
+        "name": "M68Optic",
+        "classname": "M68Optic"
+      },
+      {
+        "name": "M9A1 Bayonet",
+        "classname": "M9A1_Bayonet"
+      },
+      {
+        "name": "MK4Optic Black",
+        "classname": "MK4Optic_Black"
+      },
+      {
+        "name": "MK4Optic Green",
+        "classname": "MK4Optic_Green"
+      },
+      {
+        "name": "MK4Optic Tan",
+        "classname": "MK4Optic_Tan"
+      },
+      {
+        "name": "Mosin Bayonet",
+        "classname": "Mosin_Bayonet"
+      },
+      {
+        "name": "MP5 Plastic Hndgrd",
+        "classname": "MP5_PlasticHndgrd"
+      },
+      {
+        "name": "MP5 Rail Hndgrd",
+        "classname": "MP5_RailHndgrd"
+      },
+      {
+        "name": "MP5k Stock Bttstck",
+        "classname": "MP5k_StockBttstck"
+      },
+      {
+        "name": "P1907 Bayonet",
+        "classname": "P1907_Bayonet"
+      },
+      {
+        "name": "Pistol Optic",
+        "classname": "PistolOptic"
+      },
+      {
+        "name": "Pistol Suppressor",
+        "classname": "PistolSuppressor"
+      },
+      {
+        "name": "PP19 Bttstck",
+        "classname": "PP19_Bttstck"
+      },
+      {
+        "name": "PSO11Optic",
+        "classname": "PSO11Optic"
+      },
+      {
+        "name": "PSO1Optic",
+        "classname": "PSO1Optic"
+      },
+      {
+        "name": "PSO6Optic",
+        "classname": "PSO6Optic"
+      },
+      {
+        "name": "PUScope Optic",
+        "classname": "PUScopeOptic"
+      },
+      {
+        "name": "Reflex Optic",
+        "classname": "ReflexOptic"
+      },
+      {
+        "name": "Saiga Bttstck",
+        "classname": "Saiga_Bttstck"
+      },
+      {
+        "name": "SCAR Precision Bttstck",
+        "classname": "SCAR_PrecisionBttstck"
+      },
+      {
+        "name": "SCAR Precision Bttstck Black",
+        "classname": "SCAR_PrecisionBttstck_Black"
+      },
+      {
+        "name": "SCAR Stock Bttstck",
+        "classname": "SCAR_StockBttstck"
+      },
+      {
+        "name": "SCAR Stock Bttstck Black",
+        "classname": "SCAR_StockBttstck_Black"
+      },
+      {
+        "name": "SKS Bayonet",
+        "classname": "SKS_Bayonet"
+      },
+      {
+        "name": "Sporting Optic",
+        "classname": "SportingOptic"
+      },
+      {
+        "name": "Starlight Optic",
+        "classname": "StarlightOptic"
+      },
+      {
+        "name": "TLRLight",
+        "classname": "TLRLight"
+      },
+      {
+        "name": "Universal Light",
+        "classname": "UniversalLight"
+      }
+    ],
+    "Storage": [
+      {
+        "name": "Alice Bag Black",
+        "classname": "AliceBag_Black"
+      },
+      {
+        "name": "Alice Bag Camo",
+        "classname": "AliceBag_Camo"
+      },
+      {
+        "name": "Alice Bag Green",
+        "classname": "AliceBag_Green"
+      },
+      {
+        "name": "Ammo Box",
+        "classname": "AmmoBox"
+      },
+      {
+        "name": "Anniversary Box",
+        "classname": "AnniversaryBox"
+      },
+      {
+        "name": "Army Pouch Beige",
+        "classname": "ArmyPouch_Beige"
+      },
+      {
+        "name": "Army Pouch Black",
+        "classname": "ArmyPouch_Black"
+      },
+      {
+        "name": "Army Pouch Camo",
+        "classname": "ArmyPouch_Camo"
+      },
+      {
+        "name": "Army Pouch Green",
+        "classname": "ArmyPouch_Green"
+      },
+      {
+        "name": "Assault Bag Black",
+        "classname": "AssaultBag_Black"
+      },
+      {
+        "name": "Assault Bag Desert",
+        "classname": "AssaultBag_Desert"
+      },
+      {
+        "name": "Assault Bag Green",
+        "classname": "AssaultBag_Green"
+      },
+      {
+        "name": "Assault Bag Ttsko",
+        "classname": "AssaultBag_Ttsko"
+      },
+      {
+        "name": "Assault Bag Winter",
+        "classname": "AssaultBag_Winter"
+      },
+      {
+        "name": "Attack2Bag Black",
+        "classname": "Attack2Bag_Black"
+      },
+      {
+        "name": "Attack2Bag Green",
+        "classname": "Attack2Bag_Green"
+      },
+      {
+        "name": "Attack2Bag Ttsko",
+        "classname": "Attack2Bag_Ttsko"
+      },
+      {
+        "name": "Attack2Bag Yeger",
+        "classname": "Attack2Bag_Yeger"
+      },
+      {
+        "name": "Barrel Blue",
+        "classname": "Barrel_Blue"
+      },
+      {
+        "name": "Barrel Green",
+        "classname": "Barrel_Green"
+      },
+      {
+        "name": "Barrel Red",
+        "classname": "Barrel_Red"
+      },
+      {
+        "name": "Barrel Yellow",
+        "classname": "Barrel_Yellow"
+      },
+      {
+        "name": "Bear Beige",
+        "classname": "Bear_Beige"
+      },
+      {
+        "name": "Bear Dark",
+        "classname": "Bear_Dark"
+      },
+      {
+        "name": "Bear Pink",
+        "classname": "Bear_Pink"
+      },
+      {
+        "name": "Bear White",
+        "classname": "Bear_White"
+      },
+      {
+        "name": "Canvas Bag Medical",
+        "classname": "CanvasBag_Medical"
+      },
+      {
+        "name": "Canvas Bag Olive",
+        "classname": "CanvasBag_Olive"
+      },
+      {
+        "name": "Car Tent",
+        "classname": "CarTent"
+      },
+      {
+        "name": "Ceramic Pot Black",
+        "classname": "CeramicPot_Black"
+      },
+      {
+        "name": "Ceramic Pot Gray",
+        "classname": "CeramicPot_Gray"
+      },
+      {
+        "name": "Ceramic Pot Natural",
+        "classname": "CeramicPot_Natural"
+      },
+      {
+        "name": "Ceramic Pot White",
+        "classname": "CeramicPot_White"
+      },
+      {
+        "name": "Child Bag Blue",
+        "classname": "ChildBag_Blue"
+      },
+      {
+        "name": "Child Bag Green",
+        "classname": "ChildBag_Green"
+      },
+      {
+        "name": "Child Bag Red",
+        "classname": "ChildBag_Red"
+      },
+      {
+        "name": "Coyote Bag Brown",
+        "classname": "CoyoteBag_Brown"
+      },
+      {
+        "name": "Coyote Bag Desert",
+        "classname": "CoyoteBag_Desert"
+      },
+      {
+        "name": "Coyote Bag Green",
+        "classname": "CoyoteBag_Green"
+      },
+      {
+        "name": "Coyote Bag Winter",
+        "classname": "CoyoteBag_Winter"
+      },
+      {
+        "name": "Dry Bag Black",
+        "classname": "DryBag_Black"
+      },
+      {
+        "name": "Dry Bag Blue",
+        "classname": "DryBag_Blue"
+      },
+      {
+        "name": "Dry Bag Green",
+        "classname": "DryBag_Green"
+      },
+      {
+        "name": "Dry Bag Orange",
+        "classname": "DryBag_Orange"
+      },
+      {
+        "name": "Dry Bag Red",
+        "classname": "DryBag_Red"
+      },
+      {
+        "name": "Dry Bag Yellow",
+        "classname": "DryBag_Yellow"
+      },
+      {
+        "name": "Drysack Bag Green",
+        "classname": "DrysackBag_Green"
+      },
+      {
+        "name": "Drysack Bag Orange",
+        "classname": "DrysackBag_Orange"
+      },
+      {
+        "name": "Drysack Bag Yellow",
+        "classname": "DrysackBag_Yellow"
+      },
+      {
+        "name": "Duffel Bag Small Camo",
+        "classname": "DuffelBagSmall_Camo"
+      },
+      {
+        "name": "Duffel Bag Small Green",
+        "classname": "DuffelBagSmall_Green"
+      },
+      {
+        "name": "Duffel Bag Small Medical",
+        "classname": "DuffelBagSmall_Medical"
+      },
+      {
+        "name": "First Aid Kit",
+        "classname": "FirstAidKit"
+      },
+      {
+        "name": "Fur Courier Bag",
+        "classname": "FurCourierBag"
+      },
+      {
+        "name": "Fur Improvised Bag",
+        "classname": "FurImprovisedBag"
+      },
+      {
+        "name": "Gift Box Large 1",
+        "classname": "GiftBox_Large_1"
+      },
+      {
+        "name": "Gift Box Large 2",
+        "classname": "GiftBox_Large_2"
+      },
+      {
+        "name": "Gift Box Large 3",
+        "classname": "GiftBox_Large_3"
+      },
+      {
+        "name": "Gift Box Large 4",
+        "classname": "GiftBox_Large_4"
+      },
+      {
+        "name": "Gift Box Medium 1",
+        "classname": "GiftBox_Medium_1"
+      },
+      {
+        "name": "Gift Box Medium 2",
+        "classname": "GiftBox_Medium_2"
+      },
+      {
+        "name": "Gift Box Medium 3",
+        "classname": "GiftBox_Medium_3"
+      },
+      {
+        "name": "Gift Box Medium 4",
+        "classname": "GiftBox_Medium_4"
+      },
+      {
+        "name": "Gift Box Small 1",
+        "classname": "GiftBox_Small_1"
+      },
+      {
+        "name": "Gift Box Small 2",
+        "classname": "GiftBox_Small_2"
+      },
+      {
+        "name": "Gift Box Small 3",
+        "classname": "GiftBox_Small_3"
+      },
+      {
+        "name": "Gift Box Small 4",
+        "classname": "GiftBox_Small_4"
+      },
+      {
+        "name": "Glass Bottle",
+        "classname": "GlassBottle"
+      },
+      {
+        "name": "Hip Pack Black",
+        "classname": "HipPack_Black"
+      },
+      {
+        "name": "Hip Pack Green",
+        "classname": "HipPack_Green"
+      },
+      {
+        "name": "Hip Pack Medical",
+        "classname": "HipPack_Medical"
+      },
+      {
+        "name": "Hip Pack Party",
+        "classname": "HipPack_Party"
+      },
+      {
+        "name": "Hunting Bag",
+        "classname": "HuntingBag"
+      },
+      {
+        "name": "Hunting Bag Hannah",
+        "classname": "HuntingBag_Hannah"
+      },
+      {
+        "name": "Large Tent",
+        "classname": "LargeTent"
+      },
+      {
+        "name": "Leather Sack Beige",
+        "classname": "LeatherSack_Beige"
+      },
+      {
+        "name": "Leather Sack Black",
+        "classname": "LeatherSack_Black"
+      },
+      {
+        "name": "Leather Sack Brown",
+        "classname": "LeatherSack_Brown"
+      },
+      {
+        "name": "Leather Sack Natural",
+        "classname": "LeatherSack_Natural"
+      },
+      {
+        "name": "Medium Tent",
+        "classname": "MediumTent"
+      },
+      {
+        "name": "Medium Tent Green",
+        "classname": "MediumTent_Green"
+      },
+      {
+        "name": "Medium Tent Orange",
+        "classname": "MediumTent_Orange"
+      },
+      {
+        "name": "Military Beret TK",
+        "classname": "MilitaryBeret_TK"
+      },
+      {
+        "name": "Mountain Bag Blue",
+        "classname": "MountainBag_Blue"
+      },
+      {
+        "name": "Mountain Bag Green",
+        "classname": "MountainBag_Green"
+      },
+      {
+        "name": "Mountain Bag Orange",
+        "classname": "MountainBag_Orange"
+      },
+      {
+        "name": "Mountain Bag Red",
+        "classname": "MountainBag_Red"
+      },
+      {
+        "name": "Party Tent",
+        "classname": "PartyTent"
+      },
+      {
+        "name": "Party Tent Blue",
+        "classname": "PartyTent_Blue"
+      },
+      {
+        "name": "Party Tent Brown",
+        "classname": "PartyTent_Brown"
+      },
+      {
+        "name": "Party Tent Lunapark",
+        "classname": "PartyTent_Lunapark"
+      },
+      {
+        "name": "Plate Carrier Pouches Desert",
+        "classname": "PlateCarrierPouches_Desert"
+      },
+      {
+        "name": "Plate Carrier Pouches Winter",
+        "classname": "PlateCarrierPouches_Winter"
+      },
+      {
+        "name": "Scientific Briefcase",
+        "classname": "ScientificBriefcase"
+      },
+      {
+        "name": "Slingbag Black",
+        "classname": "Slingbag_Black"
+      },
+      {
+        "name": "Slingbag Brown",
+        "classname": "Slingbag_Brown"
+      },
+      {
+        "name": "Slingbag Gray",
+        "classname": "Slingbag_Gray"
+      },
+      {
+        "name": "Small Protector Case",
+        "classname": "SmallProtectorCase"
+      },
+      {
+        "name": "Smersh Bag",
+        "classname": "SmershBag"
+      },
+      {
+        "name": "Taloon Bag Blue",
+        "classname": "TaloonBag_Blue"
+      },
+      {
+        "name": "Taloon Bag Green",
+        "classname": "TaloonBag_Green"
+      },
+      {
+        "name": "Taloon Bag Orange",
+        "classname": "TaloonBag_Orange"
+      },
+      {
+        "name": "Taloon Bag Violet",
+        "classname": "TaloonBag_Violet"
+      },
+      {
+        "name": "Tortilla Bag",
+        "classname": "TortillaBag"
+      },
+      {
+        "name": "Tortilla Bag Desert",
+        "classname": "TortillaBag_Desert"
+      },
+      {
+        "name": "Tortilla Bag Winter",
+        "classname": "TortillaBag_Winter"
+      },
+      {
+        "name": "UKAss Vest Desert",
+        "classname": "UKAssVest_Desert"
+      },
+      {
+        "name": "Underground Stash",
+        "classname": "UndergroundStash"
+      },
+      {
+        "name": "Underground Stash Snow",
+        "classname": "UndergroundStashSnow"
+      },
+      {
+        "name": "Waterproof Bag Green",
+        "classname": "WaterproofBag_Green"
+      },
+      {
+        "name": "Waterproof Bag Orange",
+        "classname": "WaterproofBag_Orange"
+      },
+      {
+        "name": "Waterproof Bag Yellow",
+        "classname": "WaterproofBag_Yellow"
+      },
+      {
+        "name": "Waterskin Natural",
+        "classname": "Waterskin_Natural"
+      },
+      {
+        "name": "Wine Bottle",
+        "classname": "WineBottle"
+      }
+    ],
+    "Magazines": [
+      {
+        "name": "Mag 1911 7Rnd",
+        "classname": "Mag_1911_7Rnd"
+      },
+      {
+        "name": "Mag AK101 30Rnd",
+        "classname": "Mag_AK101_30Rnd"
+      },
+      {
+        "name": "Mag AK74 30Rnd",
+        "classname": "Mag_AK74_30Rnd"
+      },
+      {
+        "name": "Mag AK74 45Rnd",
+        "classname": "Mag_AK74_45Rnd"
+      },
+      {
+        "name": "Mag AKM 30Rnd",
+        "classname": "Mag_AKM_30Rnd"
+      },
+      {
+        "name": "Mag AKM 30Rnd Gold",
+        "classname": "Mag_AKM_30Rnd_Gold"
+      },
+      {
+        "name": "Mag AKM Drum75Rnd",
+        "classname": "Mag_AKM_Drum75Rnd"
+      },
+      {
+        "name": "Mag AKM Drum75Rnd Gold",
+        "classname": "Mag_AKM_Drum75Rnd_Gold"
+      },
+      {
+        "name": "Mag AKM Palm30Rnd",
+        "classname": "Mag_AKM_Palm30Rnd"
+      },
+      {
+        "name": "Mag Aug 30Rnd",
+        "classname": "Mag_Aug_30Rnd"
+      },
+      {
+        "name": "Mag CMAG 10Rnd",
+        "classname": "Mag_CMAG_10Rnd"
+      },
+      {
+        "name": "Mag CMAG 20Rnd",
+        "classname": "Mag_CMAG_20Rnd"
+      },
+      {
+        "name": "Mag CMAG 30Rnd",
+        "classname": "Mag_CMAG_30Rnd"
+      },
+      {
+        "name": "Mag CMAG 40Rnd",
+        "classname": "Mag_CMAG_40Rnd"
+      },
+      {
+        "name": "Mag CZ527 5rnd",
+        "classname": "Mag_CZ527_5rnd"
+      },
+      {
+        "name": "Mag CZ550 10Rnd",
+        "classname": "Mag_CZ550_10Rnd"
+      },
+      {
+        "name": "Mag CZ61 20Rnd",
+        "classname": "Mag_CZ61_20Rnd"
+      },
+      {
+        "name": "Mag CZ75 15Rnd",
+        "classname": "Mag_CZ75_15Rnd"
+      },
+      {
+        "name": "Mag Deagle 9rnd",
+        "classname": "Mag_Deagle_9rnd"
+      },
+      {
+        "name": "Mag FAL 20Rnd",
+        "classname": "Mag_FAL_20Rnd"
+      },
+      {
+        "name": "Mag FAMAS 25Rnd",
+        "classname": "Mag_FAMAS_25Rnd"
+      },
+      {
+        "name": "Mag FNX45 15Rnd",
+        "classname": "Mag_FNX45_15Rnd"
+      },
+      {
+        "name": "Mag Glock 15Rnd",
+        "classname": "Mag_Glock_15Rnd"
+      },
+      {
+        "name": "Mag IJ70 8Rnd",
+        "classname": "Mag_IJ70_8Rnd"
+      },
+      {
+        "name": "Mag Lee Enfield 10Rnd",
+        "classname": "Mag_LeeEnfield_10Rnd"
+      },
+      {
+        "name": "Mag Luger 8Rnd",
+        "classname": "Mag_Luger_8Rnd"
+      },
+      {
+        "name": "Mag M14 10Rnd",
+        "classname": "Mag_M14_10Rnd"
+      },
+      {
+        "name": "Mag M14 20Rnd",
+        "classname": "Mag_M14_20Rnd"
+      },
+      {
+        "name": "Mag MKII 10Rnd",
+        "classname": "Mag_MKII_10Rnd"
+      },
+      {
+        "name": "Mag MP18 Drum32Rnd",
+        "classname": "Mag_MP18_Drum32Rnd"
+      },
+      {
+        "name": "Mag MP5 15Rnd",
+        "classname": "Mag_MP5_15Rnd"
+      },
+      {
+        "name": "Mag MP5 30Rnd",
+        "classname": "Mag_MP5_30Rnd"
+      },
+      {
+        "name": "Mag P1 8Rnd",
+        "classname": "Mag_P1_8Rnd"
+      },
+      {
+        "name": "Mag PM73 15Rnd",
+        "classname": "Mag_PM73_15Rnd"
+      },
+      {
+        "name": "Mag PM73 25Rnd",
+        "classname": "Mag_PM73_25Rnd"
+      },
+      {
+        "name": "Mag PP19 64Rnd",
+        "classname": "Mag_PP19_64Rnd"
+      },
+      {
+        "name": "Mag Ruger1022 15Rnd",
+        "classname": "Mag_Ruger1022_15Rnd"
+      },
+      {
+        "name": "Mag Ruger1022 30Rnd",
+        "classname": "Mag_Ruger1022_30Rnd"
+      },
+      {
+        "name": "Mag Saiga 5Rnd",
+        "classname": "Mag_Saiga_5Rnd"
+      },
+      {
+        "name": "Mag Saiga 8Rnd",
+        "classname": "Mag_Saiga_8Rnd"
+      },
+      {
+        "name": "Mag Saiga Drum20Rnd",
+        "classname": "Mag_Saiga_Drum20Rnd"
+      },
+      {
+        "name": "Mag SCARH 20Rnd",
+        "classname": "Mag_SCARH_20Rnd"
+      },
+      {
+        "name": "Mag SCARH 20Rnd Black",
+        "classname": "Mag_SCARH_20Rnd_Black"
+      },
+      {
+        "name": "Mag Scout 5Rnd",
+        "classname": "Mag_Scout_5Rnd"
+      },
+      {
+        "name": "Mag SSG82 5rnd",
+        "classname": "Mag_SSG82_5rnd"
+      },
+      {
+        "name": "Mag STANAG 30Rnd",
+        "classname": "Mag_STANAG_30Rnd"
+      },
+      {
+        "name": "Mag STANAG 60Rnd",
+        "classname": "Mag_STANAG_60Rnd"
+      },
+      {
+        "name": "Mag SV98 10Rnd",
+        "classname": "Mag_SV98_10Rnd"
+      },
+      {
+        "name": "Mag SVD 10Rnd",
+        "classname": "Mag_SVD_10Rnd"
+      },
+      {
+        "name": "Mag UMP 25Rnd",
+        "classname": "Mag_UMP_25Rnd"
+      },
+      {
+        "name": "Mag VAL 20Rnd",
+        "classname": "Mag_VAL_20Rnd"
+      },
+      {
+        "name": "Mag Vikhr 30Rnd",
+        "classname": "Mag_Vikhr_30Rnd"
+      },
+      {
+        "name": "Mag VSS 10Rnd",
+        "classname": "Mag_VSS_10Rnd"
+      }
+    ],
+    "Ammunition": [
+      {
+        "name": "Ammo 12ga Pellets",
+        "classname": "Ammo_12gaPellets"
+      },
+      {
+        "name": "Ammo 12ga Rubber Slug",
+        "classname": "Ammo_12gaRubberSlug"
+      },
+      {
+        "name": "Ammo 12ga Slug",
+        "classname": "Ammo_12gaSlug"
+      },
+      {
+        "name": "Ammo 22",
+        "classname": "Ammo_22"
+      },
+      {
+        "name": "Ammo 308Win",
+        "classname": "Ammo_308Win"
+      },
+      {
+        "name": "Ammo 308Win Tracer",
+        "classname": "Ammo_308WinTracer"
+      },
+      {
+        "name": "Ammo 357",
+        "classname": "Ammo_357"
+      },
+      {
+        "name": "Ammo 380",
+        "classname": "Ammo_380"
+      },
+      {
+        "name": "Ammo 40mm Chem Gas",
+        "classname": "Ammo_40mm_ChemGas"
+      },
+      {
+        "name": "Ammo 40mm Explosive",
+        "classname": "Ammo_40mm_Explosive"
+      },
+      {
+        "name": "Ammo 40mm Smoke Black",
+        "classname": "Ammo_40mm_Smoke_Black"
+      },
+      {
+        "name": "Ammo 40mm Smoke Green",
+        "classname": "Ammo_40mm_Smoke_Green"
+      },
+      {
+        "name": "Ammo 40mm Smoke Red",
+        "classname": "Ammo_40mm_Smoke_Red"
+      },
+      {
+        "name": "Ammo 40mm Smoke White",
+        "classname": "Ammo_40mm_Smoke_White"
+      },
+      {
+        "name": "Ammo 45ACP",
+        "classname": "Ammo_45ACP"
+      },
+      {
+        "name": "Ammo 545x39",
+        "classname": "Ammo_545x39"
+      },
+      {
+        "name": "Ammo 545x39Tracer",
+        "classname": "Ammo_545x39Tracer"
+      },
+      {
+        "name": "Ammo 556x45",
+        "classname": "Ammo_556x45"
+      },
+      {
+        "name": "Ammo 556x45Tracer",
+        "classname": "Ammo_556x45Tracer"
+      },
+      {
+        "name": "Ammo 762x39",
+        "classname": "Ammo_762x39"
+      },
+      {
+        "name": "Ammo 762x39Tracer",
+        "classname": "Ammo_762x39Tracer"
+      },
+      {
+        "name": "Ammo 762x54",
+        "classname": "Ammo_762x54"
+      },
+      {
+        "name": "Ammo 762x54Tracer",
+        "classname": "Ammo_762x54Tracer"
+      },
+      {
+        "name": "Ammo 9x19",
+        "classname": "Ammo_9x19"
+      },
+      {
+        "name": "Ammo 9x39",
+        "classname": "Ammo_9x39"
+      },
+      {
+        "name": "Ammo 9x39AP",
+        "classname": "Ammo_9x39AP"
+      },
+      {
+        "name": "Ammo Box 00buck 10rnd",
+        "classname": "AmmoBox_00buck_10rnd"
+      },
+      {
+        "name": "Ammo Box 12ga Rubber Slug 10Rnd",
+        "classname": "AmmoBox_12gaRubberSlug_10Rnd"
+      },
+      {
+        "name": "Ammo Box 12ga Slug 10Rnd",
+        "classname": "AmmoBox_12gaSlug_10Rnd"
+      },
+      {
+        "name": "Ammo Box 22 50Rnd",
+        "classname": "AmmoBox_22_50Rnd"
+      },
+      {
+        "name": "Ammo Box 308Win 20Rnd",
+        "classname": "AmmoBox_308Win_20Rnd"
+      },
+      {
+        "name": "Ammo Box 308Win Tracer 20Rnd",
+        "classname": "AmmoBox_308WinTracer_20Rnd"
+      },
+      {
+        "name": "Ammo Box 357 20Rnd",
+        "classname": "AmmoBox_357_20Rnd"
+      },
+      {
+        "name": "Ammo Box 380 35rnd",
+        "classname": "AmmoBox_380_35rnd"
+      },
+      {
+        "name": "Ammo Box 45ACP 25rnd",
+        "classname": "AmmoBox_45ACP_25rnd"
+      },
+      {
+        "name": "Ammo Box 545x39 20Rnd",
+        "classname": "AmmoBox_545x39_20Rnd"
+      },
+      {
+        "name": "Ammo Box 545x39Tracer 20Rnd",
+        "classname": "AmmoBox_545x39Tracer_20Rnd"
+      },
+      {
+        "name": "Ammo Box 556x45 20Rnd",
+        "classname": "AmmoBox_556x45_20Rnd"
+      },
+      {
+        "name": "Ammo Box 556x45Tracer 20Rnd",
+        "classname": "AmmoBox_556x45Tracer_20Rnd"
+      },
+      {
+        "name": "Ammo Box 762x39 20Rnd",
+        "classname": "AmmoBox_762x39_20Rnd"
+      },
+      {
+        "name": "Ammo Box 762x39Tracer 20Rnd",
+        "classname": "AmmoBox_762x39Tracer_20Rnd"
+      },
+      {
+        "name": "Ammo Box 762x54 20Rnd",
+        "classname": "AmmoBox_762x54_20Rnd"
+      },
+      {
+        "name": "Ammo Box 762x54Tracer 20Rnd",
+        "classname": "AmmoBox_762x54Tracer_20Rnd"
+      },
+      {
+        "name": "Ammo Box 9x19 25rnd",
+        "classname": "AmmoBox_9x19_25rnd"
+      },
+      {
+        "name": "Ammo Box 9x39 20Rnd",
+        "classname": "AmmoBox_9x39_20Rnd"
+      },
+      {
+        "name": "Ammo Box 9x39AP 20Rnd",
+        "classname": "AmmoBox_9x39AP_20Rnd"
+      },
+      {
+        "name": "Ammo Cupids Bolt",
+        "classname": "Ammo_CupidsBolt"
+      },
+      {
+        "name": "Ammo Flare",
+        "classname": "Ammo_Flare"
+      },
+      {
+        "name": "Ammo Flare Blue",
+        "classname": "Ammo_FlareBlue"
+      },
+      {
+        "name": "Ammo Flare Green",
+        "classname": "Ammo_FlareGreen"
+      },
+      {
+        "name": "Ammo Flare Red",
+        "classname": "Ammo_FlareRed"
+      },
+      {
+        "name": "Ammo Hunting Bolt",
+        "classname": "Ammo_HuntingBolt"
+      },
+      {
+        "name": "Ammo Improvised Bolt 1",
+        "classname": "Ammo_ImprovisedBolt_1"
+      },
+      {
+        "name": "Ammo Improvised Bolt 2",
+        "classname": "Ammo_ImprovisedBolt_2"
+      }
+    ],
+    "Clothing": [
+      {
+        "name": "Airborne Mask",
+        "classname": "AirborneMask"
+      },
+      {
+        "name": "Armband Altis",
+        "classname": "Armband_Altis"
+      },
+      {
+        "name": "Armband APA",
+        "classname": "Armband_APA"
+      },
+      {
+        "name": "Armband Baby Deer",
+        "classname": "Armband_BabyDeer"
+      },
+      {
+        "name": "Armband Bear",
+        "classname": "Armband_Bear"
+      },
+      {
+        "name": "Armband Black",
+        "classname": "Armband_Black"
+      },
+      {
+        "name": "Armband Blue",
+        "classname": "Armband_Blue"
+      },
+      {
+        "name": "Armband Bohemia",
+        "classname": "Armband_Bohemia"
+      },
+      {
+        "name": "Armband Brain Z",
+        "classname": "Armband_BrainZ"
+      },
+      {
+        "name": "Armband Cannibals",
+        "classname": "Armband_Cannibals"
+      },
+      {
+        "name": "Armband CDF",
+        "classname": "Armband_CDF"
+      },
+      {
+        "name": "Armband Chedaki",
+        "classname": "Armband_Chedaki"
+      },
+      {
+        "name": "Armband CHEL",
+        "classname": "Armband_CHEL"
+      },
+      {
+        "name": "Armband Chernarus",
+        "classname": "Armband_Chernarus"
+      },
+      {
+        "name": "Armband CMC",
+        "classname": "Armband_CMC"
+      },
+      {
+        "name": "Armband Crook",
+        "classname": "Armband_Crook"
+      },
+      {
+        "name": "Armband Day Z",
+        "classname": "Armband_DayZ"
+      },
+      {
+        "name": "Armband Green",
+        "classname": "Armband_Green"
+      },
+      {
+        "name": "Armband Hunter Z",
+        "classname": "Armband_HunterZ"
+      },
+      {
+        "name": "Armband Livonia",
+        "classname": "Armband_Livonia"
+      },
+      {
+        "name": "Armband Livonia Army",
+        "classname": "Armband_LivoniaArmy"
+      },
+      {
+        "name": "Armband Livonia Police",
+        "classname": "Armband_LivoniaPolice"
+      },
+      {
+        "name": "Armband NAPA",
+        "classname": "Armband_NAPA"
+      },
+      {
+        "name": "Armband NSahrani",
+        "classname": "Armband_NSahrani"
+      },
+      {
+        "name": "Armband Orange",
+        "classname": "Armband_Orange"
+      },
+      {
+        "name": "Armband Pink",
+        "classname": "Armband_Pink"
+      },
+      {
+        "name": "Armband Pirates",
+        "classname": "Armband_Pirates"
+      },
+      {
+        "name": "Armband Red",
+        "classname": "Armband_Red"
+      },
+      {
+        "name": "Armband Refuge",
+        "classname": "Armband_Refuge"
+      },
+      {
+        "name": "Armband Rex",
+        "classname": "Armband_Rex"
+      },
+      {
+        "name": "Armband Rooster",
+        "classname": "Armband_Rooster"
+      },
+      {
+        "name": "Armband RSTA",
+        "classname": "Armband_RSTA"
+      },
+      {
+        "name": "Armband Sakhal",
+        "classname": "Armband_Sakhal"
+      },
+      {
+        "name": "Armband Snake",
+        "classname": "Armband_Snake"
+      },
+      {
+        "name": "Armband SSahrani",
+        "classname": "Armband_SSahrani"
+      },
+      {
+        "name": "Armband TEC",
+        "classname": "Armband_TEC"
+      },
+      {
+        "name": "Armband UEC",
+        "classname": "Armband_UEC"
+      },
+      {
+        "name": "Armband White",
+        "classname": "Armband_White"
+      },
+      {
+        "name": "Armband Wolf",
+        "classname": "Armband_Wolf"
+      },
+      {
+        "name": "Armband Yellow",
+        "classname": "Armband_Yellow"
+      },
+      {
+        "name": "Armband Zagorky",
+        "classname": "Armband_Zagorky"
+      },
+      {
+        "name": "Armband Zenit",
+        "classname": "Armband_Zenit"
+      },
+      {
+        "name": "Athletic Shoes Black",
+        "classname": "AthleticShoes_Black"
+      },
+      {
+        "name": "Athletic Shoes Blue",
+        "classname": "AthleticShoes_Blue"
+      },
+      {
+        "name": "Athletic Shoes Brown",
+        "classname": "AthleticShoes_Brown"
+      },
+      {
+        "name": "Athletic Shoes Green",
+        "classname": "AthleticShoes_Green"
+      },
+      {
+        "name": "Athletic Shoes Grey",
+        "classname": "AthleticShoes_Grey"
+      },
+      {
+        "name": "Auricularia Mushroom",
+        "classname": "AuriculariaMushroom"
+      },
+      {
+        "name": "Aviator Glasses",
+        "classname": "AviatorGlasses"
+      },
+      {
+        "name": "Balaclava Mask BDU",
+        "classname": "BalaclavaMask_BDU"
+      },
+      {
+        "name": "Balaclava Mask Beige",
+        "classname": "BalaclavaMask_Beige"
+      },
+      {
+        "name": "Balaclava Mask Black",
+        "classname": "BalaclavaMask_Black"
+      },
+      {
+        "name": "Balaclava Mask Blackskull",
+        "classname": "BalaclavaMask_Blackskull"
+      },
+      {
+        "name": "Balaclava Mask Blue",
+        "classname": "BalaclavaMask_Blue"
+      },
+      {
+        "name": "Balaclava Mask Chain",
+        "classname": "BalaclavaMask_Chain"
+      },
+      {
+        "name": "Balaclava Mask Green",
+        "classname": "BalaclavaMask_Green"
+      },
+      {
+        "name": "Balaclava Mask Pig",
+        "classname": "BalaclavaMask_Pig"
+      },
+      {
+        "name": "Balaclava Mask Pink",
+        "classname": "BalaclavaMask_Pink"
+      },
+      {
+        "name": "Balaclava Mask White",
+        "classname": "BalaclavaMask_White"
+      },
+      {
+        "name": "Balaclava3Holes Beige",
+        "classname": "Balaclava3Holes_Beige"
+      },
+      {
+        "name": "Balaclava3Holes Black",
+        "classname": "Balaclava3Holes_Black"
+      },
+      {
+        "name": "Balaclava3Holes Blue",
+        "classname": "Balaclava3Holes_Blue"
+      },
+      {
+        "name": "Balaclava3Holes Green",
+        "classname": "Balaclava3Holes_Green"
+      },
+      {
+        "name": "Balaclava3Holes White",
+        "classname": "Balaclava3Holes_White"
+      },
+      {
+        "name": "Ballistic Helmet BDU",
+        "classname": "BallisticHelmet_BDU"
+      },
+      {
+        "name": "Ballistic Helmet Black",
+        "classname": "BallisticHelmet_Black"
+      },
+      {
+        "name": "Ballistic Helmet Desert",
+        "classname": "BallisticHelmet_Desert"
+      },
+      {
+        "name": "Ballistic Helmet Green",
+        "classname": "BallisticHelmet_Green"
+      },
+      {
+        "name": "Ballistic Helmet Navy",
+        "classname": "BallisticHelmet_Navy"
+      },
+      {
+        "name": "Ballistic Helmet UN",
+        "classname": "BallisticHelmet_UN"
+      },
+      {
+        "name": "Ballistic Helmet Winter",
+        "classname": "BallisticHelmet_Winter"
+      },
+      {
+        "name": "Ballistic Helmet Woodland",
+        "classname": "BallisticHelmet_Woodland"
+      },
+      {
+        "name": "Bandana Blackpattern",
+        "classname": "Bandana_Blackpattern"
+      },
+      {
+        "name": "Bandana Camopattern",
+        "classname": "Bandana_Camopattern"
+      },
+      {
+        "name": "Bandana Greenpattern",
+        "classname": "Bandana_Greenpattern"
+      },
+      {
+        "name": "Bandana Polkapattern",
+        "classname": "Bandana_Polkapattern"
+      },
+      {
+        "name": "Bandana Redpattern",
+        "classname": "Bandana_Redpattern"
+      },
+      {
+        "name": "Baseball Cap Beige",
+        "classname": "BaseballCap_Beige"
+      },
+      {
+        "name": "Baseball Cap Black",
+        "classname": "BaseballCap_Black"
+      },
+      {
+        "name": "Baseball Cap Blue",
+        "classname": "BaseballCap_Blue"
+      },
+      {
+        "name": "Baseball Cap Camo",
+        "classname": "BaseballCap_Camo"
+      },
+      {
+        "name": "Baseball Cap CMMG Black",
+        "classname": "BaseballCap_CMMG_Black"
+      },
+      {
+        "name": "Baseball Cap CMMG Pink",
+        "classname": "BaseballCap_CMMG_Pink"
+      },
+      {
+        "name": "Baseball Cap Olive",
+        "classname": "BaseballCap_Olive"
+      },
+      {
+        "name": "Baseball Cap Pink",
+        "classname": "BaseballCap_Pink"
+      },
+      {
+        "name": "Baseball Cap Red",
+        "classname": "BaseballCap_Red"
+      },
+      {
+        "name": "BDUJacket",
+        "classname": "BDUJacket"
+      },
+      {
+        "name": "BDUPants",
+        "classname": "BDUPants"
+      },
+      {
+        "name": "Beanie Hat Beige",
+        "classname": "BeanieHat_Beige"
+      },
+      {
+        "name": "Beanie Hat Black",
+        "classname": "BeanieHat_Black"
+      },
+      {
+        "name": "Beanie Hat Blue",
+        "classname": "BeanieHat_Blue"
+      },
+      {
+        "name": "Beanie Hat Brown",
+        "classname": "BeanieHat_Brown"
+      },
+      {
+        "name": "Beanie Hat Green",
+        "classname": "BeanieHat_Green"
+      },
+      {
+        "name": "Beanie Hat Grey",
+        "classname": "BeanieHat_Grey"
+      },
+      {
+        "name": "Beanie Hat Pink",
+        "classname": "BeanieHat_Pink"
+      },
+      {
+        "name": "Beanie Hat Red",
+        "classname": "BeanieHat_Red"
+      },
+      {
+        "name": "Blouse Blue",
+        "classname": "Blouse_Blue"
+      },
+      {
+        "name": "Blouse Green",
+        "classname": "Blouse_Green"
+      },
+      {
+        "name": "Blouse Violet",
+        "classname": "Blouse_Violet"
+      },
+      {
+        "name": "Blouse White",
+        "classname": "Blouse_White"
+      },
+      {
+        "name": "Boletus Mushroom",
+        "classname": "BoletusMushroom"
+      },
+      {
+        "name": "Bomber Jacket Black",
+        "classname": "BomberJacket_Black"
+      },
+      {
+        "name": "Bomber Jacket Blue",
+        "classname": "BomberJacket_Blue"
+      },
+      {
+        "name": "Bomber Jacket Brown",
+        "classname": "BomberJacket_Brown"
+      },
+      {
+        "name": "Bomber Jacket Grey",
+        "classname": "BomberJacket_Grey"
+      },
+      {
+        "name": "Bomber Jacket Maroon",
+        "classname": "BomberJacket_Maroon"
+      },
+      {
+        "name": "Bomber Jacket Olive",
+        "classname": "BomberJacket_Olive"
+      },
+      {
+        "name": "Bomber Jacket Sky Blue",
+        "classname": "BomberJacket_SkyBlue"
+      },
+      {
+        "name": "Boonie Hat Black",
+        "classname": "BoonieHat_Black"
+      },
+      {
+        "name": "Boonie Hat Blue",
+        "classname": "BoonieHat_Blue"
+      },
+      {
+        "name": "Boonie Hat DPM",
+        "classname": "BoonieHat_DPM"
+      },
+      {
+        "name": "Boonie Hat Dubok",
+        "classname": "BoonieHat_Dubok"
+      },
+      {
+        "name": "Boonie Hat Flecktran",
+        "classname": "BoonieHat_Flecktran"
+      },
+      {
+        "name": "Boonie Hat Navy Blue",
+        "classname": "BoonieHat_NavyBlue"
+      },
+      {
+        "name": "Boonie Hat Olive",
+        "classname": "BoonieHat_Olive"
+      },
+      {
+        "name": "Boonie Hat Orange",
+        "classname": "BoonieHat_Orange"
+      },
+      {
+        "name": "Boonie Hat Red",
+        "classname": "BoonieHat_Red"
+      },
+      {
+        "name": "Boonie Hat Tan",
+        "classname": "BoonieHat_Tan"
+      },
+      {
+        "name": "Boonie Hat Winter",
+        "classname": "BoonieHat_Winter"
+      },
+      {
+        "name": "Breeches Beetcheck",
+        "classname": "Breeches_Beetcheck"
+      },
+      {
+        "name": "Breeches Beige",
+        "classname": "Breeches_Beige"
+      },
+      {
+        "name": "Breeches Black",
+        "classname": "Breeches_Black"
+      },
+      {
+        "name": "Breeches Blackcheck",
+        "classname": "Breeches_Blackcheck"
+      },
+      {
+        "name": "Breeches Blue",
+        "classname": "Breeches_Blue"
+      },
+      {
+        "name": "Breeches Browncheck",
+        "classname": "Breeches_Browncheck"
+      },
+      {
+        "name": "Breeches Green",
+        "classname": "Breeches_Green"
+      },
+      {
+        "name": "Breeches Pink",
+        "classname": "Breeches_Pink"
+      },
+      {
+        "name": "Breeches Red",
+        "classname": "Breeches_Red"
+      },
+      {
+        "name": "Breeches White",
+        "classname": "Breeches_White"
+      },
+      {
+        "name": "Budenovka Hat Gray",
+        "classname": "BudenovkaHat_Gray"
+      },
+      {
+        "name": "Bushlat Police Jacket Blue",
+        "classname": "BushlatPoliceJacket_Blue"
+      },
+      {
+        "name": "Canvas Pants Beige",
+        "classname": "CanvasPants_Beige"
+      },
+      {
+        "name": "Canvas Pants Blue",
+        "classname": "CanvasPants_Blue"
+      },
+      {
+        "name": "Canvas Pants Grey",
+        "classname": "CanvasPants_Grey"
+      },
+      {
+        "name": "Canvas Pants Midi Beige",
+        "classname": "CanvasPantsMidi_Beige"
+      },
+      {
+        "name": "Canvas Pants Midi Blue",
+        "classname": "CanvasPantsMidi_Blue"
+      },
+      {
+        "name": "Canvas Pants Midi Grey",
+        "classname": "CanvasPantsMidi_Grey"
+      },
+      {
+        "name": "Canvas Pants Midi Red",
+        "classname": "CanvasPantsMidi_Red"
+      },
+      {
+        "name": "Canvas Pants Midi Violet",
+        "classname": "CanvasPantsMidi_Violet"
+      },
+      {
+        "name": "Canvas Pants Red",
+        "classname": "CanvasPants_Red"
+      },
+      {
+        "name": "Canvas Pants Violet",
+        "classname": "CanvasPants_Violet"
+      },
+      {
+        "name": "Cargo Pants Beige",
+        "classname": "CargoPants_Beige"
+      },
+      {
+        "name": "Cargo Pants Black",
+        "classname": "CargoPants_Black"
+      },
+      {
+        "name": "Cargo Pants Blue",
+        "classname": "CargoPants_Blue"
+      },
+      {
+        "name": "Cargo Pants Green",
+        "classname": "CargoPants_Green"
+      },
+      {
+        "name": "Cargo Pants Grey",
+        "classname": "CargoPants_Grey"
+      },
+      {
+        "name": "Chainmail",
+        "classname": "Chainmail"
+      },
+      {
+        "name": "Chainmail Coif",
+        "classname": "Chainmail_Coif"
+      },
+      {
+        "name": "Chainmail Leggings",
+        "classname": "Chainmail_Leggings"
+      },
+      {
+        "name": "Chernarus Sport Shirt",
+        "classname": "ChernarusSportShirt"
+      },
+      {
+        "name": "Chest Holster",
+        "classname": "ChestHolster"
+      },
+      {
+        "name": "Chest Rig Vest Khaki",
+        "classname": "ChestRigVest_Khaki"
+      },
+      {
+        "name": "Chest Rig Vest Olive",
+        "classname": "ChestRigVest_Olive"
+      },
+      {
+        "name": "Chest Rig Vest Tan",
+        "classname": "ChestRigVest_Tan"
+      },
+      {
+        "name": "Chestplate",
+        "classname": "Chestplate"
+      },
+      {
+        "name": "Christmas Headband Antlers",
+        "classname": "ChristmasHeadband_Antlers"
+      },
+      {
+        "name": "Christmas Headband Gingerbread",
+        "classname": "ChristmasHeadband_Gingerbread"
+      },
+      {
+        "name": "Christmas Headband Trees",
+        "classname": "ChristmasHeadband_Trees"
+      },
+      {
+        "name": "Civilian Belt",
+        "classname": "CivilianBelt"
+      },
+      {
+        "name": "Cold Operation Boots Camo",
+        "classname": "ColdOperationBoots_Camo"
+      },
+      {
+        "name": "Cold Operation Boots Green",
+        "classname": "ColdOperationBoots_Green"
+      },
+      {
+        "name": "Cold Operation Boots Grey",
+        "classname": "ColdOperationBoots_Grey"
+      },
+      {
+        "name": "Combat Boots Beige",
+        "classname": "CombatBoots_Beige"
+      },
+      {
+        "name": "Combat Boots Black",
+        "classname": "CombatBoots_Black"
+      },
+      {
+        "name": "Combat Boots Brown",
+        "classname": "CombatBoots_Brown"
+      },
+      {
+        "name": "Combat Boots Green",
+        "classname": "CombatBoots_Green"
+      },
+      {
+        "name": "Combat Boots Grey",
+        "classname": "CombatBoots_Grey"
+      },
+      {
+        "name": "Construction Helmet Blue",
+        "classname": "ConstructionHelmet_Blue"
+      },
+      {
+        "name": "Construction Helmet Lime",
+        "classname": "ConstructionHelmet_Lime"
+      },
+      {
+        "name": "Construction Helmet Orange",
+        "classname": "ConstructionHelmet_Orange"
+      },
+      {
+        "name": "Construction Helmet Red",
+        "classname": "ConstructionHelmet_Red"
+      },
+      {
+        "name": "Construction Helmet White",
+        "classname": "ConstructionHelmet_White"
+      },
+      {
+        "name": "Construction Helmet Yellow",
+        "classname": "ConstructionHelmet_Yellow"
+      },
+      {
+        "name": "Courier Bag",
+        "classname": "CourierBag"
+      },
+      {
+        "name": "Cowboy Hat black",
+        "classname": "CowboyHat_black"
+      },
+      {
+        "name": "Cowboy Hat Brown",
+        "classname": "CowboyHat_Brown"
+      },
+      {
+        "name": "Cowboy Hat dark Brown",
+        "classname": "CowboyHat_darkBrown"
+      },
+      {
+        "name": "Cowboy Hat green",
+        "classname": "CowboyHat_green"
+      },
+      {
+        "name": "Dark Moto Helmet Black",
+        "classname": "DarkMotoHelmet_Black"
+      },
+      {
+        "name": "Dark Moto Helmet Blue",
+        "classname": "DarkMotoHelmet_Blue"
+      },
+      {
+        "name": "Dark Moto Helmet Green",
+        "classname": "DarkMotoHelmet_Green"
+      },
+      {
+        "name": "Dark Moto Helmet Grey",
+        "classname": "DarkMotoHelmet_Grey"
+      },
+      {
+        "name": "Dark Moto Helmet Lime",
+        "classname": "DarkMotoHelmet_Lime"
+      },
+      {
+        "name": "Dark Moto Helmet Red",
+        "classname": "DarkMotoHelmet_Red"
+      },
+      {
+        "name": "Dark Moto Helmet White",
+        "classname": "DarkMotoHelmet_White"
+      },
+      {
+        "name": "Dark Moto Helmet Yellow",
+        "classname": "DarkMotoHelmet_Yellow"
+      },
+      {
+        "name": "Dark Moto Helmet Yellow Scarred",
+        "classname": "DarkMotoHelmet_YellowScarred"
+      },
+      {
+        "name": "Denim Jacket",
+        "classname": "DenimJacket"
+      },
+      {
+        "name": "Designer Glasses",
+        "classname": "DesignerGlasses"
+      },
+      {
+        "name": "Dirt Bike Helmet Black",
+        "classname": "DirtBikeHelmet_Black"
+      },
+      {
+        "name": "Dirt Bike Helmet Blue",
+        "classname": "DirtBikeHelmet_Blue"
+      },
+      {
+        "name": "Dirt Bike Helmet Chernarus",
+        "classname": "DirtBikeHelmet_Chernarus"
+      },
+      {
+        "name": "Dirt Bike Helmet Green",
+        "classname": "DirtBikeHelmet_Green"
+      },
+      {
+        "name": "Dirt Bike Helmet Khaki",
+        "classname": "DirtBikeHelmet_Khaki"
+      },
+      {
+        "name": "Dirt Bike Helmet Mouthguard",
+        "classname": "DirtBikeHelmet_Mouthguard"
+      },
+      {
+        "name": "Dirt Bike Helmet Police",
+        "classname": "DirtBikeHelmet_Police"
+      },
+      {
+        "name": "Dirt Bike Helmet Red",
+        "classname": "DirtBikeHelmet_Red"
+      },
+      {
+        "name": "Dirt Bike Helmet Visor",
+        "classname": "DirtBikeHelmet_Visor"
+      },
+      {
+        "name": "Down Jacket Blue",
+        "classname": "DownJacket_Blue"
+      },
+      {
+        "name": "Down Jacket Green",
+        "classname": "DownJacket_Green"
+      },
+      {
+        "name": "Down Jacket Orange",
+        "classname": "DownJacket_Orange"
+      },
+      {
+        "name": "Down Jacket Red",
+        "classname": "DownJacket_Red"
+      },
+      {
+        "name": "Dress Shoes Beige",
+        "classname": "DressShoes_Beige"
+      },
+      {
+        "name": "Dress Shoes Black",
+        "classname": "DressShoes_Black"
+      },
+      {
+        "name": "Dress Shoes Brown",
+        "classname": "DressShoes_Brown"
+      },
+      {
+        "name": "Dress Shoes Sunburst",
+        "classname": "DressShoes_Sunburst"
+      },
+      {
+        "name": "Dress Shoes White",
+        "classname": "DressShoes_White"
+      },
+      {
+        "name": "Dust Goggles Black",
+        "classname": "DustGoggles_Black"
+      },
+      {
+        "name": "Dust Goggles Transparent",
+        "classname": "DustGoggles_Transparent"
+      },
+      {
+        "name": "Eye Mask Black",
+        "classname": "EyeMask_Black"
+      },
+      {
+        "name": "Eye Mask Blue",
+        "classname": "EyeMask_Blue"
+      },
+      {
+        "name": "Eye Mask Christmas",
+        "classname": "EyeMask_Christmas"
+      },
+      {
+        "name": "Eye Mask Dead",
+        "classname": "EyeMask_Dead"
+      },
+      {
+        "name": "Eye Mask New Years",
+        "classname": "EyeMask_NewYears"
+      },
+      {
+        "name": "Eye Mask Red",
+        "classname": "EyeMask_Red"
+      },
+      {
+        "name": "Eye Mask Valentines",
+        "classname": "EyeMask_Valentines"
+      },
+      {
+        "name": "Eye Mask Yellow",
+        "classname": "EyeMask_Yellow"
+      },
+      {
+        "name": "Eye Patch Improvised",
+        "classname": "EyePatch_Improvised"
+      },
+      {
+        "name": "Face Cover Improvised",
+        "classname": "FaceCover_Improvised"
+      },
+      {
+        "name": "Feet Cover Improvised",
+        "classname": "FeetCover_Improvised"
+      },
+      {
+        "name": "Firefighter Jacket Beige",
+        "classname": "FirefighterJacket_Beige"
+      },
+      {
+        "name": "Firefighter Jacket Black",
+        "classname": "FirefighterJacket_Black"
+      },
+      {
+        "name": "Firefighters Helmet Red",
+        "classname": "FirefightersHelmet_Red"
+      },
+      {
+        "name": "Firefighters Helmet White",
+        "classname": "FirefightersHelmet_White"
+      },
+      {
+        "name": "Firefighters Helmet Yellow",
+        "classname": "FirefightersHelmet_Yellow"
+      },
+      {
+        "name": "Firefighters Pants Beige",
+        "classname": "FirefightersPants_Beige"
+      },
+      {
+        "name": "Firefighters Pants Black",
+        "classname": "FirefightersPants_Black"
+      },
+      {
+        "name": "Firewood",
+        "classname": "Firewood"
+      },
+      {
+        "name": "Flat Cap Black",
+        "classname": "FlatCap_Black"
+      },
+      {
+        "name": "Flat Cap Black Check",
+        "classname": "FlatCap_BlackCheck"
+      },
+      {
+        "name": "Flat Cap Blue",
+        "classname": "FlatCap_Blue"
+      },
+      {
+        "name": "Flat Cap Brown",
+        "classname": "FlatCap_Brown"
+      },
+      {
+        "name": "Flat Cap Brown Check",
+        "classname": "FlatCap_BrownCheck"
+      },
+      {
+        "name": "Flat Cap Grey",
+        "classname": "FlatCap_Grey"
+      },
+      {
+        "name": "Flat Cap Grey Check",
+        "classname": "FlatCap_GreyCheck"
+      },
+      {
+        "name": "Flat Cap Red",
+        "classname": "FlatCap_Red"
+      },
+      {
+        "name": "FNOJacket",
+        "classname": "FNOJacket"
+      },
+      {
+        "name": "FNOPants",
+        "classname": "FNOPants"
+      },
+      {
+        "name": "Gas Mask",
+        "classname": "GasMask"
+      },
+      {
+        "name": "Gas Mask Filter",
+        "classname": "GasMask_Filter"
+      },
+      {
+        "name": "Gas Mask Filter Improvised",
+        "classname": "GasMask_Filter_Improvised"
+      },
+      {
+        "name": "Ghillie Att Desert",
+        "classname": "GhillieAtt_Desert"
+      },
+      {
+        "name": "Ghillie Att Mossy",
+        "classname": "GhillieAtt_Mossy"
+      },
+      {
+        "name": "Ghillie Att Tan",
+        "classname": "GhillieAtt_Tan"
+      },
+      {
+        "name": "Ghillie Att Winter",
+        "classname": "GhillieAtt_Winter"
+      },
+      {
+        "name": "Ghillie Att Woodland",
+        "classname": "GhillieAtt_Woodland"
+      },
+      {
+        "name": "Ghillie Bushrag Desert",
+        "classname": "GhillieBushrag_Desert"
+      },
+      {
+        "name": "Ghillie Bushrag Mossy",
+        "classname": "GhillieBushrag_Mossy"
+      },
+      {
+        "name": "Ghillie Bushrag Tan",
+        "classname": "GhillieBushrag_Tan"
+      },
+      {
+        "name": "Ghillie Bushrag Winter",
+        "classname": "GhillieBushrag_Winter"
+      },
+      {
+        "name": "Ghillie Bushrag Woodland",
+        "classname": "GhillieBushrag_Woodland"
+      },
+      {
+        "name": "Ghillie Hood Desert",
+        "classname": "GhillieHood_Desert"
+      },
+      {
+        "name": "Ghillie Hood Mossy",
+        "classname": "GhillieHood_Mossy"
+      },
+      {
+        "name": "Ghillie Hood Tan",
+        "classname": "GhillieHood_Tan"
+      },
+      {
+        "name": "Ghillie Hood Winter",
+        "classname": "GhillieHood_Winter"
+      },
+      {
+        "name": "Ghillie Hood Woodland",
+        "classname": "GhillieHood_Woodland"
+      },
+      {
+        "name": "Ghillie Suit Desert",
+        "classname": "GhillieSuit_Desert"
+      },
+      {
+        "name": "Ghillie Suit Mossy",
+        "classname": "GhillieSuit_Mossy"
+      },
+      {
+        "name": "Ghillie Suit Tan",
+        "classname": "GhillieSuit_Tan"
+      },
+      {
+        "name": "Ghillie Suit Winter",
+        "classname": "GhillieSuit_Winter"
+      },
+      {
+        "name": "Ghillie Suit Woodland",
+        "classname": "GhillieSuit_Woodland"
+      },
+      {
+        "name": "Ghillie Top Desert",
+        "classname": "GhillieTop_Desert"
+      },
+      {
+        "name": "Ghillie Top Mossy",
+        "classname": "GhillieTop_Mossy"
+      },
+      {
+        "name": "Ghillie Top Tan",
+        "classname": "GhillieTop_Tan"
+      },
+      {
+        "name": "Ghillie Top Winter",
+        "classname": "GhillieTop_Winter"
+      },
+      {
+        "name": "Ghillie Top Woodland",
+        "classname": "GhillieTop_Woodland"
+      },
+      {
+        "name": "Gorka EJacket Autumn",
+        "classname": "GorkaEJacket_Autumn"
+      },
+      {
+        "name": "Gorka EJacket Flat",
+        "classname": "GorkaEJacket_Flat"
+      },
+      {
+        "name": "Gorka EJacket Paut Rev",
+        "classname": "GorkaEJacket_PautRev"
+      },
+      {
+        "name": "Gorka EJacket Summer",
+        "classname": "GorkaEJacket_Summer"
+      },
+      {
+        "name": "Gorka EJacket Winter",
+        "classname": "GorkaEJacket_Winter"
+      },
+      {
+        "name": "Gorka Helmet",
+        "classname": "GorkaHelmet"
+      },
+      {
+        "name": "Gorka Helmet Visor",
+        "classname": "GorkaHelmetVisor"
+      },
+      {
+        "name": "Gorka Pants Autumn",
+        "classname": "GorkaPants_Autumn"
+      },
+      {
+        "name": "Gorka Pants Flat",
+        "classname": "GorkaPants_Flat"
+      },
+      {
+        "name": "Gorka Pants Paut Rev",
+        "classname": "GorkaPants_PautRev"
+      },
+      {
+        "name": "Gorka Pants Summer",
+        "classname": "GorkaPants_Summer"
+      },
+      {
+        "name": "Gorka Pants Winter",
+        "classname": "GorkaPants_Winter"
+      },
+      {
+        "name": "GP5Gas Mask",
+        "classname": "GP5GasMask"
+      },
+      {
+        "name": "Great Helm",
+        "classname": "GreatHelm"
+      },
+      {
+        "name": "Gulag Jacket Grey",
+        "classname": "GulagJacket_Grey"
+      },
+      {
+        "name": "Hands Cover Improvised",
+        "classname": "HandsCover_Improvised"
+      },
+      {
+        "name": "Head Cover Improvised",
+        "classname": "HeadCover_Improvised"
+      },
+      {
+        "name": "Headdress Bear",
+        "classname": "Headdress_Bear"
+      },
+      {
+        "name": "Headdress Fox",
+        "classname": "Headdress_Fox"
+      },
+      {
+        "name": "Headdress Wolf",
+        "classname": "Headdress_Wolf"
+      },
+      {
+        "name": "High Capacity Vest Black",
+        "classname": "HighCapacityVest_Black"
+      },
+      {
+        "name": "High Capacity Vest ION",
+        "classname": "HighCapacityVest_ION"
+      },
+      {
+        "name": "High Capacity Vest Olive",
+        "classname": "HighCapacityVest_Olive"
+      },
+      {
+        "name": "Hiking Boots Black",
+        "classname": "HikingBoots_Black"
+      },
+      {
+        "name": "Hiking Boots Brown",
+        "classname": "HikingBoots_Brown"
+      },
+      {
+        "name": "Hiking Boots Low Beige",
+        "classname": "HikingBootsLow_Beige"
+      },
+      {
+        "name": "Hiking Boots Low Black",
+        "classname": "HikingBootsLow_Black"
+      },
+      {
+        "name": "Hiking Boots Low Blue",
+        "classname": "HikingBootsLow_Blue"
+      },
+      {
+        "name": "Hiking Boots Low Grey",
+        "classname": "HikingBootsLow_Grey"
+      },
+      {
+        "name": "Hiking Jacket Black",
+        "classname": "HikingJacket_Black"
+      },
+      {
+        "name": "Hiking Jacket Blue",
+        "classname": "HikingJacket_Blue"
+      },
+      {
+        "name": "Hiking Jacket Green",
+        "classname": "HikingJacket_Green"
+      },
+      {
+        "name": "Hiking Jacket Red",
+        "classname": "HikingJacket_Red"
+      },
+      {
+        "name": "Hockey Helmet Black",
+        "classname": "HockeyHelmet_Black"
+      },
+      {
+        "name": "Hockey Helmet Blue",
+        "classname": "HockeyHelmet_Blue"
+      },
+      {
+        "name": "Hockey Helmet Red",
+        "classname": "HockeyHelmet_Red"
+      },
+      {
+        "name": "Hockey Helmet White",
+        "classname": "HockeyHelmet_White"
+      },
+      {
+        "name": "Hockey Mask",
+        "classname": "HockeyMask"
+      },
+      {
+        "name": "Hoodie Black",
+        "classname": "Hoodie_Black"
+      },
+      {
+        "name": "Hoodie Blue",
+        "classname": "Hoodie_Blue"
+      },
+      {
+        "name": "Hoodie Brown",
+        "classname": "Hoodie_Brown"
+      },
+      {
+        "name": "Hoodie Green",
+        "classname": "Hoodie_Green"
+      },
+      {
+        "name": "Hoodie Grey",
+        "classname": "Hoodie_Grey"
+      },
+      {
+        "name": "Hoodie Red",
+        "classname": "Hoodie_Red"
+      },
+      {
+        "name": "Hunter Pants Autumn",
+        "classname": "HunterPants_Autumn"
+      },
+      {
+        "name": "Hunter Pants Brown",
+        "classname": "HunterPants_Brown"
+      },
+      {
+        "name": "Hunter Pants Desert",
+        "classname": "HunterPants_Desert"
+      },
+      {
+        "name": "Hunter Pants Spring",
+        "classname": "HunterPants_Spring"
+      },
+      {
+        "name": "Hunter Pants Summer",
+        "classname": "HunterPants_Summer"
+      },
+      {
+        "name": "Hunter Pants Winter",
+        "classname": "HunterPants_Winter"
+      },
+      {
+        "name": "Hunting Jacket Autumn",
+        "classname": "HuntingJacket_Autumn"
+      },
+      {
+        "name": "Hunting Jacket Brown",
+        "classname": "HuntingJacket_Brown"
+      },
+      {
+        "name": "Hunting Jacket Desert",
+        "classname": "HuntingJacket_Desert"
+      },
+      {
+        "name": "Hunting Jacket Spring",
+        "classname": "HuntingJacket_Spring"
+      },
+      {
+        "name": "Hunting Jacket Summer",
+        "classname": "HuntingJacket_Summer"
+      },
+      {
+        "name": "Hunting Jacket Winter",
+        "classname": "HuntingJacket_Winter"
+      },
+      {
+        "name": "Hunting Vest",
+        "classname": "HuntingVest"
+      },
+      {
+        "name": "Hunting Vest Desert",
+        "classname": "HuntingVest_Desert"
+      },
+      {
+        "name": "Hunting Vest Winter",
+        "classname": "HuntingVest_Winter"
+      },
+      {
+        "name": "Improvised Bag",
+        "classname": "ImprovisedBag"
+      },
+      {
+        "name": "Improvised Suppressor",
+        "classname": "ImprovisedSuppressor"
+      },
+      {
+        "name": "Jeans Black",
+        "classname": "Jeans_Black"
+      },
+      {
+        "name": "Jeans Blue",
+        "classname": "Jeans_Blue"
+      },
+      {
+        "name": "Jeans Blue Dark",
+        "classname": "Jeans_BlueDark"
+      },
+      {
+        "name": "Jeans Brown",
+        "classname": "Jeans_Brown"
+      },
+      {
+        "name": "Jeans Green",
+        "classname": "Jeans_Green"
+      },
+      {
+        "name": "Jeans Grey",
+        "classname": "Jeans_Grey"
+      },
+      {
+        "name": "Jogging Shoes Black",
+        "classname": "JoggingShoes_Black"
+      },
+      {
+        "name": "Jogging Shoes Blue",
+        "classname": "JoggingShoes_Blue"
+      },
+      {
+        "name": "Jogging Shoes Red",
+        "classname": "JoggingShoes_Red"
+      },
+      {
+        "name": "Jogging Shoes Violet",
+        "classname": "JoggingShoes_Violet"
+      },
+      {
+        "name": "Jogging Shoes White",
+        "classname": "JoggingShoes_White"
+      },
+      {
+        "name": "Jumpsuit Jacket Blue",
+        "classname": "JumpsuitJacket_Blue"
+      },
+      {
+        "name": "Jumpsuit Jacket Gray",
+        "classname": "JumpsuitJacket_Gray"
+      },
+      {
+        "name": "Jumpsuit Jacket Green",
+        "classname": "JumpsuitJacket_Green"
+      },
+      {
+        "name": "Jumpsuit Jacket Red",
+        "classname": "JumpsuitJacket_Red"
+      },
+      {
+        "name": "Jumpsuit Pants Blue",
+        "classname": "JumpsuitPants_Blue"
+      },
+      {
+        "name": "Jumpsuit Pants Green",
+        "classname": "JumpsuitPants_Green"
+      },
+      {
+        "name": "Jumpsuit Pants Grey",
+        "classname": "JumpsuitPants_Grey"
+      },
+      {
+        "name": "Jumpsuit Pants Red",
+        "classname": "JumpsuitPants_Red"
+      },
+      {
+        "name": "Jungle Boots Beige",
+        "classname": "JungleBoots_Beige"
+      },
+      {
+        "name": "Jungle Boots Black",
+        "classname": "JungleBoots_Black"
+      },
+      {
+        "name": "Jungle Boots Brown",
+        "classname": "JungleBoots_Brown"
+      },
+      {
+        "name": "Jungle Boots Green",
+        "classname": "JungleBoots_Green"
+      },
+      {
+        "name": "Jungle Boots Olive",
+        "classname": "JungleBoots_Olive"
+      },
+      {
+        "name": "Kameez Shirt Beige",
+        "classname": "KameezShirt_Beige"
+      },
+      {
+        "name": "Kameez Shirt Black",
+        "classname": "KameezShirt_Black"
+      },
+      {
+        "name": "Kameez Shirt Blue Flowers",
+        "classname": "KameezShirt_BlueFlowers"
+      },
+      {
+        "name": "Kameez Shirt Brown",
+        "classname": "KameezShirt_Brown"
+      },
+      {
+        "name": "Kameez Shirt Grey",
+        "classname": "KameezShirt_Grey"
+      },
+      {
+        "name": "Kameez Shirt Navy Blue",
+        "classname": "KameezShirt_NavyBlue"
+      },
+      {
+        "name": "Kameez Shirt Olive",
+        "classname": "KameezShirt_Olive"
+      },
+      {
+        "name": "Kameez Shirt Orange",
+        "classname": "KameezShirt_Orange"
+      },
+      {
+        "name": "Kameez Shirt Pink",
+        "classname": "KameezShirt_Pink"
+      },
+      {
+        "name": "Kameez Shirt Purple",
+        "classname": "KameezShirt_Purple"
+      },
+      {
+        "name": "Kameez Shirt Red",
+        "classname": "KameezShirt_Red"
+      },
+      {
+        "name": "Kameez Shirt Sky Blue",
+        "classname": "KameezShirt_SkyBlue"
+      },
+      {
+        "name": "Kameez Shirt White",
+        "classname": "KameezShirt_White"
+      },
+      {
+        "name": "Kameez Shirt Yellow",
+        "classname": "KameezShirt_Yellow"
+      },
+      {
+        "name": "Keffiyeh Black",
+        "classname": "Keffiyeh_Black"
+      },
+      {
+        "name": "Keffiyeh Blue",
+        "classname": "Keffiyeh_Blue"
+      },
+      {
+        "name": "Keffiyeh Brown",
+        "classname": "Keffiyeh_Brown"
+      },
+      {
+        "name": "Keffiyeh Gray",
+        "classname": "Keffiyeh_Gray"
+      },
+      {
+        "name": "Keffiyeh Light Blue",
+        "classname": "Keffiyeh_LightBlue"
+      },
+      {
+        "name": "Keffiyeh Light Brown",
+        "classname": "Keffiyeh_LightBrown"
+      },
+      {
+        "name": "Keffiyeh Light Red",
+        "classname": "Keffiyeh_LightRed"
+      },
+      {
+        "name": "Keffiyeh Red",
+        "classname": "Keffiyeh_Red"
+      },
+      {
+        "name": "Lab Coat",
+        "classname": "LabCoat"
+      },
+      {
+        "name": "Lactarius Mushroom",
+        "classname": "LactariusMushroom"
+      },
+      {
+        "name": "Leaf Crown Autumn",
+        "classname": "LeafCrown_Autumn"
+      },
+      {
+        "name": "Leaf Crown Spring",
+        "classname": "LeafCrown_Spring"
+      },
+      {
+        "name": "Leaf Crown Summer",
+        "classname": "LeafCrown_Summer"
+      },
+      {
+        "name": "Leaf Crown Winter",
+        "classname": "LeafCrown_Winter"
+      },
+      {
+        "name": "Leather Belt Beige",
+        "classname": "LeatherBelt_Beige"
+      },
+      {
+        "name": "Leather Belt Black",
+        "classname": "LeatherBelt_Black"
+      },
+      {
+        "name": "Leather Belt Brown",
+        "classname": "LeatherBelt_Brown"
+      },
+      {
+        "name": "Leather Belt Lizard",
+        "classname": "LeatherBelt_Lizard"
+      },
+      {
+        "name": "Leather Belt Natural",
+        "classname": "LeatherBelt_Natural"
+      },
+      {
+        "name": "Leather Gloves Beige",
+        "classname": "LeatherGloves_Beige"
+      },
+      {
+        "name": "Leather Gloves Black",
+        "classname": "LeatherGloves_Black"
+      },
+      {
+        "name": "Leather Gloves Brown",
+        "classname": "LeatherGloves_Brown"
+      },
+      {
+        "name": "Leather Gloves Natural",
+        "classname": "LeatherGloves_Natural"
+      },
+      {
+        "name": "Leather Hat Beige",
+        "classname": "LeatherHat_Beige"
+      },
+      {
+        "name": "Leather Hat Black",
+        "classname": "LeatherHat_Black"
+      },
+      {
+        "name": "Leather Hat Brown",
+        "classname": "LeatherHat_Brown"
+      },
+      {
+        "name": "Leather Hat Natural",
+        "classname": "LeatherHat_Natural"
+      },
+      {
+        "name": "Leather Hip Pack Lizard",
+        "classname": "LeatherHipPack_Lizard"
+      },
+      {
+        "name": "Leather Jacket Beige",
+        "classname": "LeatherJacket_Beige"
+      },
+      {
+        "name": "Leather Jacket Black",
+        "classname": "LeatherJacket_Black"
+      },
+      {
+        "name": "Leather Jacket Brown",
+        "classname": "LeatherJacket_Brown"
+      },
+      {
+        "name": "Leather Jacket Natural",
+        "classname": "LeatherJacket_Natural"
+      },
+      {
+        "name": "Leather Pants Beige",
+        "classname": "LeatherPants_Beige"
+      },
+      {
+        "name": "Leather Pants Black",
+        "classname": "LeatherPants_Black"
+      },
+      {
+        "name": "Leather Pants Brown",
+        "classname": "LeatherPants_Brown"
+      },
+      {
+        "name": "Leather Pants Natural",
+        "classname": "LeatherPants_Natural"
+      },
+      {
+        "name": "Legs Cover Improvised",
+        "classname": "LegsCover_Improvised"
+      },
+      {
+        "name": "Linen Vest Black",
+        "classname": "LinenVest_Black"
+      },
+      {
+        "name": "Linen Vest Brown",
+        "classname": "LinenVest_Brown"
+      },
+      {
+        "name": "Linen Vest Dark Grey",
+        "classname": "LinenVest_DarkGrey"
+      },
+      {
+        "name": "Linen Vest Green",
+        "classname": "LinenVest_Green"
+      },
+      {
+        "name": "Linen Vest Grey",
+        "classname": "LinenVest_Grey"
+      },
+      {
+        "name": "Linen Vest Navy Blue",
+        "classname": "LinenVest_NavyBlue"
+      },
+      {
+        "name": "Lizard Knife Sheath",
+        "classname": "LizardKnifeSheath"
+      },
+      {
+        "name": "M65Jacket Black",
+        "classname": "M65Jacket_Black"
+      },
+      {
+        "name": "M65Jacket Khaki",
+        "classname": "M65Jacket_Khaki"
+      },
+      {
+        "name": "M65Jacket Olive",
+        "classname": "M65Jacket_Olive"
+      },
+      {
+        "name": "M65Jacket Tan",
+        "classname": "M65Jacket_Tan"
+      },
+      {
+        "name": "Mace",
+        "classname": "Mace"
+      },
+      {
+        "name": "Man Suit Beige",
+        "classname": "ManSuit_Beige"
+      },
+      {
+        "name": "Man Suit Black",
+        "classname": "ManSuit_Black"
+      },
+      {
+        "name": "Man Suit Blue",
+        "classname": "ManSuit_Blue"
+      },
+      {
+        "name": "Man Suit Brown",
+        "classname": "ManSuit_Brown"
+      },
+      {
+        "name": "Man Suit Dark Grey",
+        "classname": "ManSuit_DarkGrey"
+      },
+      {
+        "name": "Man Suit Khaki",
+        "classname": "ManSuit_Khaki"
+      },
+      {
+        "name": "Man Suit Light Grey",
+        "classname": "ManSuit_LightGrey"
+      },
+      {
+        "name": "Man Suit White",
+        "classname": "ManSuit_White"
+      },
+      {
+        "name": "Medical Scrubs Hat Blue",
+        "classname": "MedicalScrubsHat_Blue"
+      },
+      {
+        "name": "Medical Scrubs Hat Green",
+        "classname": "MedicalScrubsHat_Green"
+      },
+      {
+        "name": "Medical Scrubs Hat White",
+        "classname": "MedicalScrubsHat_White"
+      },
+      {
+        "name": "Medical Scrubs Pants Blue",
+        "classname": "MedicalScrubsPants_Blue"
+      },
+      {
+        "name": "Medical Scrubs Pants Green",
+        "classname": "MedicalScrubsPants_Green"
+      },
+      {
+        "name": "Medical Scrubs Pants White",
+        "classname": "MedicalScrubsPants_White"
+      },
+      {
+        "name": "Medical Scrubs Shirt Blue",
+        "classname": "MedicalScrubsShirt_Blue"
+      },
+      {
+        "name": "Medical Scrubs Shirt Green",
+        "classname": "MedicalScrubsShirt_Green"
+      },
+      {
+        "name": "Medical Scrubs Shirt White",
+        "classname": "MedicalScrubsShirt_White"
+      },
+      {
+        "name": "Medieval Boots",
+        "classname": "MedievalBoots"
+      },
+      {
+        "name": "Mens Shalwar Pants Beige",
+        "classname": "MensShalwarPants_Beige"
+      },
+      {
+        "name": "Mens Shalwar Pants Black",
+        "classname": "MensShalwarPants_Black"
+      },
+      {
+        "name": "Mens Shalwar Pants Brown",
+        "classname": "MensShalwarPants_Brown"
+      },
+      {
+        "name": "Mens Shalwar Pants Grey",
+        "classname": "MensShalwarPants_Grey"
+      },
+      {
+        "name": "Mens Shalwar Pants Navy Blue",
+        "classname": "MensShalwarPants_NavyBlue"
+      },
+      {
+        "name": "Mens Shalwar Pants Sky Blue",
+        "classname": "MensShalwarPants_SkyBlue"
+      },
+      {
+        "name": "Mens Shalwar Pants White",
+        "classname": "MensShalwarPants_White"
+      },
+      {
+        "name": "Mich2001Helmet",
+        "classname": "Mich2001Helmet"
+      },
+      {
+        "name": "Military Belt",
+        "classname": "MilitaryBelt"
+      },
+      {
+        "name": "Military Beret CDF",
+        "classname": "MilitaryBeret_CDF"
+      },
+      {
+        "name": "Military Beret Ch DKZ",
+        "classname": "MilitaryBeret_ChDKZ"
+      },
+      {
+        "name": "Military Beret NZ",
+        "classname": "MilitaryBeret_NZ"
+      },
+      {
+        "name": "Military Beret Red",
+        "classname": "MilitaryBeret_Red"
+      },
+      {
+        "name": "Military Beret UN",
+        "classname": "MilitaryBeret_UN"
+      },
+      {
+        "name": "Military Boots Beige",
+        "classname": "MilitaryBoots_Beige"
+      },
+      {
+        "name": "Military Boots Black",
+        "classname": "MilitaryBoots_Black"
+      },
+      {
+        "name": "Military Boots Bluerock",
+        "classname": "MilitaryBoots_Bluerock"
+      },
+      {
+        "name": "Military Boots Brown",
+        "classname": "MilitaryBoots_Brown"
+      },
+      {
+        "name": "Military Boots Redpunk",
+        "classname": "MilitaryBoots_Redpunk"
+      },
+      {
+        "name": "Military Cap BDU",
+        "classname": "MilitaryCap_BDU"
+      },
+      {
+        "name": "Military Cap Desert",
+        "classname": "MilitaryCap_Desert"
+      },
+      {
+        "name": "Military Cap Woodland",
+        "classname": "MilitaryCap_Woodland"
+      },
+      {
+        "name": "Military Sweater Chernarus",
+        "classname": "MilitarySweater_Chernarus"
+      },
+      {
+        "name": "Military Sweater Livonia",
+        "classname": "MilitarySweater_Livonia"
+      },
+      {
+        "name": "Military Sweater No Patch",
+        "classname": "MilitarySweater_NoPatch"
+      },
+      {
+        "name": "Mime Mask Female",
+        "classname": "MimeMask_Female"
+      },
+      {
+        "name": "Mime Mask Male",
+        "classname": "MimeMask_Male"
+      },
+      {
+        "name": "Mini Dress Blue Checker",
+        "classname": "MiniDress_BlueChecker"
+      },
+      {
+        "name": "Mini Dress Blue With Dots",
+        "classname": "MiniDress_BlueWithDots"
+      },
+      {
+        "name": "Mini Dress Brown Checker",
+        "classname": "MiniDress_BrownChecker"
+      },
+      {
+        "name": "Mini Dress Green Checker",
+        "classname": "MiniDress_GreenChecker"
+      },
+      {
+        "name": "Mini Dress Pink",
+        "classname": "MiniDress_Pink"
+      },
+      {
+        "name": "Mini Dress Pink Checker",
+        "classname": "MiniDress_PinkChecker"
+      },
+      {
+        "name": "Mini Dress Red Checker",
+        "classname": "MiniDress_RedChecker"
+      },
+      {
+        "name": "Mini Dress White Checker",
+        "classname": "MiniDress_WhiteChecker"
+      },
+      {
+        "name": "Morozko Hat",
+        "classname": "MorozkoHat"
+      },
+      {
+        "name": "Moto Helmet Black",
+        "classname": "MotoHelmet_Black"
+      },
+      {
+        "name": "Moto Helmet Blue",
+        "classname": "MotoHelmet_Blue"
+      },
+      {
+        "name": "Moto Helmet Green",
+        "classname": "MotoHelmet_Green"
+      },
+      {
+        "name": "Moto Helmet Grey",
+        "classname": "MotoHelmet_Grey"
+      },
+      {
+        "name": "Moto Helmet Lime",
+        "classname": "MotoHelmet_Lime"
+      },
+      {
+        "name": "Moto Helmet Red",
+        "classname": "MotoHelmet_Red"
+      },
+      {
+        "name": "Moto Helmet White",
+        "classname": "MotoHelmet_White"
+      },
+      {
+        "name": "Moto Helmet Yellow",
+        "classname": "MotoHelmet_Yellow"
+      },
+      {
+        "name": "Navy Uniform Jacket",
+        "classname": "NavyUniformJacket"
+      },
+      {
+        "name": "Navy Uniform Pants",
+        "classname": "NavyUniformPants"
+      },
+      {
+        "name": "NBCBoots Gray",
+        "classname": "NBCBootsGray"
+      },
+      {
+        "name": "NBCBoots White",
+        "classname": "NBCBootsWhite"
+      },
+      {
+        "name": "NBCBoots Yellow",
+        "classname": "NBCBootsYellow"
+      },
+      {
+        "name": "NBCGloves Gray",
+        "classname": "NBCGlovesGray"
+      },
+      {
+        "name": "NBCGloves Yellow",
+        "classname": "NBCGlovesYellow"
+      },
+      {
+        "name": "NBCHood Gray",
+        "classname": "NBCHoodGray"
+      },
+      {
+        "name": "NBCHood White",
+        "classname": "NBCHoodWhite"
+      },
+      {
+        "name": "NBCHood Yellow",
+        "classname": "NBCHoodYellow"
+      },
+      {
+        "name": "NBCJacket Gray",
+        "classname": "NBCJacketGray"
+      },
+      {
+        "name": "NBCJacket White",
+        "classname": "NBCJacketWhite"
+      },
+      {
+        "name": "NBCJacket Yellow",
+        "classname": "NBCJacketYellow"
+      },
+      {
+        "name": "NBCPack Grey",
+        "classname": "NBCPack_Grey"
+      },
+      {
+        "name": "NBCPack White",
+        "classname": "NBCPack_White"
+      },
+      {
+        "name": "NBCPack Yellow",
+        "classname": "NBCPack_Yellow"
+      },
+      {
+        "name": "NBCPants Gray",
+        "classname": "NBCPantsGray"
+      },
+      {
+        "name": "NBCPants White",
+        "classname": "NBCPantsWhite"
+      },
+      {
+        "name": "NBCPants Yellow",
+        "classname": "NBCPantsYellow"
+      },
+      {
+        "name": "Niosh Face Mask",
+        "classname": "NioshFaceMask"
+      },
+      {
+        "name": "Norse Helm",
+        "classname": "NorseHelm"
+      },
+      {
+        "name": "Nurse Dress Blue",
+        "classname": "NurseDress_Blue"
+      },
+      {
+        "name": "Nurse Dress White",
+        "classname": "NurseDress_White"
+      },
+      {
+        "name": "OBRCap Beige",
+        "classname": "OBRCap_Beige"
+      },
+      {
+        "name": "OBRCap Olive",
+        "classname": "OBRCap_Olive"
+      },
+      {
+        "name": "OBRJacket Beige",
+        "classname": "OBRJacket_Beige"
+      },
+      {
+        "name": "OBRJacket Officer",
+        "classname": "OBRJacket_Officer"
+      },
+      {
+        "name": "OBRJacket Olive",
+        "classname": "OBRJacket_Olive"
+      },
+      {
+        "name": "OBRPants Beige",
+        "classname": "OBRPants_Beige"
+      },
+      {
+        "name": "OBRPants Olive",
+        "classname": "OBRPants_Olive"
+      },
+      {
+        "name": "Officer Hat",
+        "classname": "OfficerHat"
+      },
+      {
+        "name": "OKZKCap Beige",
+        "classname": "OKZKCap_Beige"
+      },
+      {
+        "name": "OKZKCap Green",
+        "classname": "OKZKCap_Green"
+      },
+      {
+        "name": "OMKJacket Navy",
+        "classname": "OMKJacket_Navy"
+      },
+      {
+        "name": "OMKPants Navy",
+        "classname": "OMKPants_Navy"
+      },
+      {
+        "name": "OMNOGloves Brown",
+        "classname": "OMNOGloves_Brown"
+      },
+      {
+        "name": "OMNOGloves Gray",
+        "classname": "OMNOGloves_Gray"
+      },
+      {
+        "name": "Padded Gloves Beige",
+        "classname": "PaddedGloves_Beige"
+      },
+      {
+        "name": "Padded Gloves Brown",
+        "classname": "PaddedGloves_Brown"
+      },
+      {
+        "name": "Padded Gloves Threat",
+        "classname": "PaddedGloves_Threat"
+      },
+      {
+        "name": "Pakol Hat Beige",
+        "classname": "PakolHat_Beige"
+      },
+      {
+        "name": "Pakol Hat Black",
+        "classname": "PakolHat_Black"
+      },
+      {
+        "name": "Pakol Hat Brown",
+        "classname": "PakolHat_Brown"
+      },
+      {
+        "name": "Pakol Hat Grey",
+        "classname": "PakolHat_Grey"
+      },
+      {
+        "name": "Pakol Hat White",
+        "classname": "PakolHat_White"
+      },
+      {
+        "name": "Paramedic Jacket Blue",
+        "classname": "ParamedicJacket_Blue"
+      },
+      {
+        "name": "Paramedic Jacket Crimson",
+        "classname": "ParamedicJacket_Crimson"
+      },
+      {
+        "name": "Paramedic Jacket Green",
+        "classname": "ParamedicJacket_Green"
+      },
+      {
+        "name": "Paramedic Pants Blue",
+        "classname": "ParamedicPants_Blue"
+      },
+      {
+        "name": "Paramedic Pants Crimson",
+        "classname": "ParamedicPants_Crimson"
+      },
+      {
+        "name": "Paramedic Pants Green",
+        "classname": "ParamedicPants_Green"
+      },
+      {
+        "name": "Payday Mask Chains",
+        "classname": "PaydayMask_Chains"
+      },
+      {
+        "name": "Payday Mask Dallas",
+        "classname": "PaydayMask_Dallas"
+      },
+      {
+        "name": "Payday Mask Hoxton",
+        "classname": "PaydayMask_Hoxton"
+      },
+      {
+        "name": "Payday Mask Wolf",
+        "classname": "PaydayMask_Wolf"
+      },
+      {
+        "name": "Petushok Hat Black",
+        "classname": "PetushokHat_Black"
+      },
+      {
+        "name": "Petushok Hat Green",
+        "classname": "PetushokHat_Green"
+      },
+      {
+        "name": "Petushok Hat Yellow",
+        "classname": "PetushokHat_Yellow"
+      },
+      {
+        "name": "Pilot Jacket Black",
+        "classname": "PilotJacket_Black"
+      },
+      {
+        "name": "Pilot Jacket Brown",
+        "classname": "PilotJacket_Brown"
+      },
+      {
+        "name": "Pilot Jacket Yellow",
+        "classname": "PilotJacket_Yellow"
+      },
+      {
+        "name": "Pilotka Cap",
+        "classname": "PilotkaCap"
+      },
+      {
+        "name": "Plate Carrier Holster",
+        "classname": "PlateCarrierHolster"
+      },
+      {
+        "name": "Plate Carrier Holster Black",
+        "classname": "PlateCarrierHolster_Black"
+      },
+      {
+        "name": "Plate Carrier Holster Camo",
+        "classname": "PlateCarrierHolster_Camo"
+      },
+      {
+        "name": "Plate Carrier Holster Desert",
+        "classname": "PlateCarrierHolster_Desert"
+      },
+      {
+        "name": "Plate Carrier Holster Green",
+        "classname": "PlateCarrierHolster_Green"
+      },
+      {
+        "name": "Plate Carrier Holster Winter",
+        "classname": "PlateCarrierHolster_Winter"
+      },
+      {
+        "name": "Plate Carrier Pouches",
+        "classname": "PlateCarrierPouches"
+      },
+      {
+        "name": "Plate Carrier Pouches Black",
+        "classname": "PlateCarrierPouches_Black"
+      },
+      {
+        "name": "Plate Carrier Pouches Camo",
+        "classname": "PlateCarrierPouches_Camo"
+      },
+      {
+        "name": "Plate Carrier Pouches Green",
+        "classname": "PlateCarrierPouches_Green"
+      },
+      {
+        "name": "Plate Carrier Vest",
+        "classname": "PlateCarrierVest"
+      },
+      {
+        "name": "Plate Carrier Vest Black",
+        "classname": "PlateCarrierVest_Black"
+      },
+      {
+        "name": "Plate Carrier Vest Camo",
+        "classname": "PlateCarrierVest_Camo"
+      },
+      {
+        "name": "Plate Carrier Vest Desert",
+        "classname": "PlateCarrierVest_Desert"
+      },
+      {
+        "name": "Plate Carrier Vest Green",
+        "classname": "PlateCarrierVest_Green"
+      },
+      {
+        "name": "Plate Carrier Vest Winter",
+        "classname": "PlateCarrierVest_Winter"
+      },
+      {
+        "name": "Pleurotus Mushroom",
+        "classname": "PleurotusMushroom"
+      },
+      {
+        "name": "Police Cap",
+        "classname": "PoliceCap"
+      },
+      {
+        "name": "Police Jacket",
+        "classname": "PoliceJacket"
+      },
+      {
+        "name": "Police Jacket Orel",
+        "classname": "PoliceJacketOrel"
+      },
+      {
+        "name": "Police Pants",
+        "classname": "PolicePants"
+      },
+      {
+        "name": "Police Pants Orel",
+        "classname": "PolicePantsOrel"
+      },
+      {
+        "name": "Police Short Sleeve Shirt",
+        "classname": "PoliceShortSleeveShirt"
+      },
+      {
+        "name": "Police Vest",
+        "classname": "PoliceVest"
+      },
+      {
+        "name": "Press Vest Blue",
+        "classname": "PressVest_Blue"
+      },
+      {
+        "name": "Press Vest Light Blue",
+        "classname": "PressVest_LightBlue"
+      },
+      {
+        "name": "Prison Uniform Jacket",
+        "classname": "PrisonUniformJacket"
+      },
+      {
+        "name": "Prison Uniform Pants",
+        "classname": "PrisonUniformPants"
+      },
+      {
+        "name": "Prisoner Cap",
+        "classname": "PrisonerCap"
+      },
+      {
+        "name": "Pumpkin Helmet",
+        "classname": "PumpkinHelmet"
+      },
+      {
+        "name": "Pumpkin Seeds",
+        "classname": "PumpkinSeeds"
+      },
+      {
+        "name": "Quilted Jacket Black",
+        "classname": "QuiltedJacket_Black"
+      },
+      {
+        "name": "Quilted Jacket Blue",
+        "classname": "QuiltedJacket_Blue"
+      },
+      {
+        "name": "Quilted Jacket Green",
+        "classname": "QuiltedJacket_Green"
+      },
+      {
+        "name": "Quilted Jacket Grey",
+        "classname": "QuiltedJacket_Grey"
+      },
+      {
+        "name": "Quilted Jacket Orange",
+        "classname": "QuiltedJacket_Orange"
+      },
+      {
+        "name": "Quilted Jacket Red",
+        "classname": "QuiltedJacket_Red"
+      },
+      {
+        "name": "Quilted Jacket Violet",
+        "classname": "QuiltedJacket_Violet"
+      },
+      {
+        "name": "Quilted Jacket Yellow",
+        "classname": "QuiltedJacket_Yellow"
+      },
+      {
+        "name": "Radar Cap Black",
+        "classname": "RadarCap_Black"
+      },
+      {
+        "name": "Radar Cap Blue",
+        "classname": "RadarCap_Blue"
+      },
+      {
+        "name": "Radar Cap Brown",
+        "classname": "RadarCap_Brown"
+      },
+      {
+        "name": "Radar Cap Green",
+        "classname": "RadarCap_Green"
+      },
+      {
+        "name": "Radar Cap Red",
+        "classname": "RadarCap_Red"
+      },
+      {
+        "name": "Rag",
+        "classname": "Rag"
+      },
+      {
+        "name": "Raincoat Black",
+        "classname": "Raincoat_Black"
+      },
+      {
+        "name": "Raincoat Blue",
+        "classname": "Raincoat_Blue"
+      },
+      {
+        "name": "Raincoat Green",
+        "classname": "Raincoat_Green"
+      },
+      {
+        "name": "Raincoat Orange",
+        "classname": "Raincoat_Orange"
+      },
+      {
+        "name": "Raincoat Pink",
+        "classname": "Raincoat_Pink"
+      },
+      {
+        "name": "Raincoat Red",
+        "classname": "Raincoat_Red"
+      },
+      {
+        "name": "Raincoat Yellow",
+        "classname": "Raincoat_Yellow"
+      },
+      {
+        "name": "Reflex Vest",
+        "classname": "ReflexVest"
+      },
+      {
+        "name": "Riders Jacket Black",
+        "classname": "RidersJacket_Black"
+      },
+      {
+        "name": "Robe Vest Beige",
+        "classname": "RobeVest_Beige"
+      },
+      {
+        "name": "Robe Vest Brown",
+        "classname": "RobeVest_Brown"
+      },
+      {
+        "name": "Robe Vest Green",
+        "classname": "RobeVest_Green"
+      },
+      {
+        "name": "Robe Vest Grey",
+        "classname": "RobeVest_Grey"
+      },
+      {
+        "name": "Robe Vest Navy",
+        "classname": "RobeVest_Navy"
+      },
+      {
+        "name": "Rope Belt",
+        "classname": "RopeBelt"
+      },
+      {
+        "name": "Sandals Shoes Black",
+        "classname": "SandalsShoes_Black"
+      },
+      {
+        "name": "Sandals Shoes Blue Navy",
+        "classname": "SandalsShoes_BlueNavy"
+      },
+      {
+        "name": "Sandals Shoes Brown",
+        "classname": "SandalsShoes_Brown"
+      },
+      {
+        "name": "Sandals Shoes Grey",
+        "classname": "SandalsShoes_Grey"
+      },
+      {
+        "name": "Santas Beard",
+        "classname": "SantasBeard"
+      },
+      {
+        "name": "Santas Hat",
+        "classname": "SantasHat"
+      },
+      {
+        "name": "Shemag Brown",
+        "classname": "Shemag_Brown"
+      },
+      {
+        "name": "Shemag Green",
+        "classname": "Shemag_Green"
+      },
+      {
+        "name": "Shemag Red",
+        "classname": "Shemag_Red"
+      },
+      {
+        "name": "Shemag White",
+        "classname": "Shemag_White"
+      },
+      {
+        "name": "Sherpa Hat Black",
+        "classname": "SherpaHat_Black"
+      },
+      {
+        "name": "Sherpa Hat Blue",
+        "classname": "SherpaHat_Blue"
+      },
+      {
+        "name": "Sherpa Hat Red",
+        "classname": "SherpaHat_Red"
+      },
+      {
+        "name": "Shirt Blue Check",
+        "classname": "Shirt_BlueCheck"
+      },
+      {
+        "name": "Shirt Blue Check Bright",
+        "classname": "Shirt_BlueCheckBright"
+      },
+      {
+        "name": "Shirt Green Check",
+        "classname": "Shirt_GreenCheck"
+      },
+      {
+        "name": "Shirt Plane Black",
+        "classname": "Shirt_PlaneBlack"
+      },
+      {
+        "name": "Shirt Red Check",
+        "classname": "Shirt_RedCheck"
+      },
+      {
+        "name": "Shirt White Check",
+        "classname": "Shirt_WhiteCheck"
+      },
+      {
+        "name": "Short Jeans Black",
+        "classname": "ShortJeans_Black"
+      },
+      {
+        "name": "Short Jeans Blue",
+        "classname": "ShortJeans_Blue"
+      },
+      {
+        "name": "Short Jeans Brown",
+        "classname": "ShortJeans_Brown"
+      },
+      {
+        "name": "Short Jeans Darkblue",
+        "classname": "ShortJeans_Darkblue"
+      },
+      {
+        "name": "Short Jeans Green",
+        "classname": "ShortJeans_Green"
+      },
+      {
+        "name": "Short Jeans Red",
+        "classname": "ShortJeans_Red"
+      },
+      {
+        "name": "Short Sleeve Shirt Black",
+        "classname": "ShortSleeveShirt_Black"
+      },
+      {
+        "name": "Short Sleeve Shirt Blue Rectangles",
+        "classname": "ShortSleeveShirt_BlueRectangles"
+      },
+      {
+        "name": "Short Sleeve Shirt Cream Squares",
+        "classname": "ShortSleeveShirt_CreamSquares"
+      },
+      {
+        "name": "Short Sleeve Shirt Green",
+        "classname": "ShortSleeveShirt_Green"
+      },
+      {
+        "name": "Short Sleeve Shirt Hawaiian Black",
+        "classname": "ShortSleeveShirt_Hawaiian_Black"
+      },
+      {
+        "name": "Short Sleeve Shirt Hawaiian Blue",
+        "classname": "ShortSleeveShirt_Hawaiian_Blue"
+      },
+      {
+        "name": "Short Sleeve Shirt Hawaiian White",
+        "classname": "ShortSleeveShirt_Hawaiian_White"
+      },
+      {
+        "name": "Short Sleeve Shirt Waves",
+        "classname": "ShortSleeveShirt_Waves"
+      },
+      {
+        "name": "Short Sleeve Shirt White",
+        "classname": "ShortSleeveShirt_White"
+      },
+      {
+        "name": "Skate Helmet Black",
+        "classname": "SkateHelmet_Black"
+      },
+      {
+        "name": "Skate Helmet Blue",
+        "classname": "SkateHelmet_Blue"
+      },
+      {
+        "name": "Skate Helmet Gray",
+        "classname": "SkateHelmet_Gray"
+      },
+      {
+        "name": "Skate Helmet Green",
+        "classname": "SkateHelmet_Green"
+      },
+      {
+        "name": "Skate Helmet Red",
+        "classname": "SkateHelmet_Red"
+      },
+      {
+        "name": "Ski Gloves 90s",
+        "classname": "SkiGloves_90s"
+      },
+      {
+        "name": "Ski Gloves Blue",
+        "classname": "SkiGloves_Blue"
+      },
+      {
+        "name": "Ski Gloves Red",
+        "classname": "SkiGloves_Red"
+      },
+      {
+        "name": "Ski Goggles Black Yellow",
+        "classname": "SkiGoggles_BlackYellow"
+      },
+      {
+        "name": "Ski Goggles White Clear",
+        "classname": "SkiGoggles_WhiteClear"
+      },
+      {
+        "name": "Ski Goggles White Dark",
+        "classname": "SkiGoggles_WhiteDark"
+      },
+      {
+        "name": "Skirt Blue",
+        "classname": "Skirt_Blue"
+      },
+      {
+        "name": "Skirt Red",
+        "classname": "Skirt_Red"
+      },
+      {
+        "name": "Skirt White",
+        "classname": "Skirt_White"
+      },
+      {
+        "name": "Skirt Yellow",
+        "classname": "Skirt_Yellow"
+      },
+      {
+        "name": "Slacks Pants Beige",
+        "classname": "SlacksPants_Beige"
+      },
+      {
+        "name": "Slacks Pants Black",
+        "classname": "SlacksPants_Black"
+      },
+      {
+        "name": "Slacks Pants Blue",
+        "classname": "SlacksPants_Blue"
+      },
+      {
+        "name": "Slacks Pants Brown",
+        "classname": "SlacksPants_Brown"
+      },
+      {
+        "name": "Slacks Pants Dark Grey",
+        "classname": "SlacksPants_DarkGrey"
+      },
+      {
+        "name": "Slacks Pants Khaki",
+        "classname": "SlacksPants_Khaki"
+      },
+      {
+        "name": "Slacks Pants Light Grey",
+        "classname": "SlacksPants_LightGrey"
+      },
+      {
+        "name": "Slacks Pants White",
+        "classname": "SlacksPants_White"
+      },
+      {
+        "name": "Smersh Vest",
+        "classname": "SmershVest"
+      },
+      {
+        "name": "Sneakers Black",
+        "classname": "Sneakers_Black"
+      },
+      {
+        "name": "Sneakers Gray",
+        "classname": "Sneakers_Gray"
+      },
+      {
+        "name": "Sneakers Green",
+        "classname": "Sneakers_Green"
+      },
+      {
+        "name": "Sneakers Red",
+        "classname": "Sneakers_Red"
+      },
+      {
+        "name": "Sneakers White",
+        "classname": "Sneakers_White"
+      },
+      {
+        "name": "Snowstorm Ushanka Brown",
+        "classname": "SnowstormUshanka_Brown"
+      },
+      {
+        "name": "Snowstorm Ushanka Navy",
+        "classname": "SnowstormUshanka_Navy"
+      },
+      {
+        "name": "Snowstorm Ushanka Olive",
+        "classname": "SnowstormUshanka_Olive"
+      },
+      {
+        "name": "Snowstorm Ushanka White",
+        "classname": "SnowstormUshanka_White"
+      },
+      {
+        "name": "Splint",
+        "classname": "Splint"
+      },
+      {
+        "name": "Splint Applied",
+        "classname": "Splint_Applied"
+      },
+      {
+        "name": "Sport Glasses Black",
+        "classname": "SportGlasses_Black"
+      },
+      {
+        "name": "Sport Glasses Blue",
+        "classname": "SportGlasses_Blue"
+      },
+      {
+        "name": "Sport Glasses Green",
+        "classname": "SportGlasses_Green"
+      },
+      {
+        "name": "Sport Glasses Orange",
+        "classname": "SportGlasses_Orange"
+      },
+      {
+        "name": "Ssh68Helmet",
+        "classname": "Ssh68Helmet"
+      },
+      {
+        "name": "Surgical Gloves Blue",
+        "classname": "SurgicalGloves_Blue"
+      },
+      {
+        "name": "Surgical Gloves Green",
+        "classname": "SurgicalGloves_Green"
+      },
+      {
+        "name": "Surgical Gloves Light Blue",
+        "classname": "SurgicalGloves_LightBlue"
+      },
+      {
+        "name": "Surgical Gloves White",
+        "classname": "SurgicalGloves_White"
+      },
+      {
+        "name": "Surgical Mask",
+        "classname": "SurgicalMask"
+      },
+      {
+        "name": "Sweater Blue",
+        "classname": "Sweater_Blue"
+      },
+      {
+        "name": "Sweater Christmas Blue",
+        "classname": "Sweater_ChristmasBlue"
+      },
+      {
+        "name": "Sweater Christmas Green",
+        "classname": "Sweater_ChristmasGreen"
+      },
+      {
+        "name": "Sweater Christmas Red",
+        "classname": "Sweater_ChristmasRed"
+      },
+      {
+        "name": "Sweater Gray",
+        "classname": "Sweater_Gray"
+      },
+      {
+        "name": "Sweater Green",
+        "classname": "Sweater_Green"
+      },
+      {
+        "name": "Sweater Red",
+        "classname": "Sweater_Red"
+      },
+      {
+        "name": "Sword",
+        "classname": "Sword"
+      },
+      {
+        "name": "T56Tanker Helmet Olive",
+        "classname": "T56TankerHelmet_Olive"
+      },
+      {
+        "name": "T56Tanker Helmet Tan",
+        "classname": "T56TankerHelmet_Tan"
+      },
+      {
+        "name": "Tactical Gloves Beige",
+        "classname": "TacticalGloves_Beige"
+      },
+      {
+        "name": "Tactical Gloves Black",
+        "classname": "TacticalGloves_Black"
+      },
+      {
+        "name": "Tactical Gloves Green",
+        "classname": "TacticalGloves_Green"
+      },
+      {
+        "name": "Tactical Goggles",
+        "classname": "TacticalGoggles"
+      },
+      {
+        "name": "Tactical Shirt Black",
+        "classname": "TacticalShirt_Black"
+      },
+      {
+        "name": "Tactical Shirt Grey",
+        "classname": "TacticalShirt_Grey"
+      },
+      {
+        "name": "Tactical Shirt ION Olive",
+        "classname": "TacticalShirt_ION_Olive"
+      },
+      {
+        "name": "Tactical Shirt ION Tan",
+        "classname": "TacticalShirt_ION_Tan"
+      },
+      {
+        "name": "Tactical Shirt Olive",
+        "classname": "TacticalShirt_Olive"
+      },
+      {
+        "name": "Tactical Shirt Tan",
+        "classname": "TacticalShirt_Tan"
+      },
+      {
+        "name": "Tanker Helmet",
+        "classname": "TankerHelmet"
+      },
+      {
+        "name": "Tanned Leather",
+        "classname": "TannedLeather"
+      },
+      {
+        "name": "Telnyashka Shirt",
+        "classname": "TelnyashkaShirt"
+      },
+      {
+        "name": "Thick Frames Glasses",
+        "classname": "ThickFramesGlasses"
+      },
+      {
+        "name": "Thin Frames Glasses",
+        "classname": "ThinFramesGlasses"
+      },
+      {
+        "name": "Torso Cover Improvised",
+        "classname": "TorsoCover_Improvised"
+      },
+      {
+        "name": "Track Suit Jacket Black",
+        "classname": "TrackSuitJacket_Black"
+      },
+      {
+        "name": "Track Suit Jacket Blue",
+        "classname": "TrackSuitJacket_Blue"
+      },
+      {
+        "name": "Track Suit Jacket Green",
+        "classname": "TrackSuitJacket_Green"
+      },
+      {
+        "name": "Track Suit Jacket Light Blue",
+        "classname": "TrackSuitJacket_LightBlue"
+      },
+      {
+        "name": "Track Suit Jacket Red",
+        "classname": "TrackSuitJacket_Red"
+      },
+      {
+        "name": "Track Suit Pants Black",
+        "classname": "TrackSuitPants_Black"
+      },
+      {
+        "name": "Track Suit Pants Blue",
+        "classname": "TrackSuitPants_Blue"
+      },
+      {
+        "name": "Track Suit Pants Green",
+        "classname": "TrackSuitPants_Green"
+      },
+      {
+        "name": "Track Suit Pants Light Blue",
+        "classname": "TrackSuitPants_LightBlue"
+      },
+      {
+        "name": "Track Suit Pants Red",
+        "classname": "TrackSuitPants_Red"
+      },
+      {
+        "name": "Traditional Boots Beige",
+        "classname": "TraditionalBoots_Beige"
+      },
+      {
+        "name": "Traditional Boots Dark Brown",
+        "classname": "TraditionalBoots_DarkBrown"
+      },
+      {
+        "name": "Traditional Sandal Shoes Black",
+        "classname": "TraditionalSandalShoes_Black"
+      },
+      {
+        "name": "Traditional Sandal Shoes Brown",
+        "classname": "TraditionalSandalShoes_Brown"
+      },
+      {
+        "name": "Traditional Sandal Shoes Light Brown",
+        "classname": "TraditionalSandalShoes_LightBrown"
+      },
+      {
+        "name": "Traditional Sandal Shoes Navy Blue",
+        "classname": "TraditionalSandalShoes_NavyBlue"
+      },
+      {
+        "name": "Tshirt 10th Anniversary",
+        "classname": "Tshirt_10thAnniversary"
+      },
+      {
+        "name": "TShirt Beige",
+        "classname": "TShirt_Beige"
+      },
+      {
+        "name": "TShirt Black",
+        "classname": "TShirt_Black"
+      },
+      {
+        "name": "TShirt Blue",
+        "classname": "TShirt_Blue"
+      },
+      {
+        "name": "TShirt Green",
+        "classname": "TShirt_Green"
+      },
+      {
+        "name": "TShirt Grey",
+        "classname": "TShirt_Grey"
+      },
+      {
+        "name": "TShirt Orange White Stripes",
+        "classname": "TShirt_OrangeWhiteStripes"
+      },
+      {
+        "name": "TShirt Red",
+        "classname": "TShirt_Red"
+      },
+      {
+        "name": "TShirt Red Black Stripes",
+        "classname": "TShirt_RedBlackStripes"
+      },
+      {
+        "name": "TShirt White",
+        "classname": "TShirt_White"
+      },
+      {
+        "name": "TTs KOJacket Camo",
+        "classname": "TTsKOJacket_Camo"
+      },
+      {
+        "name": "TTSKOBoots",
+        "classname": "TTSKOBoots"
+      },
+      {
+        "name": "TTSKOPants",
+        "classname": "TTSKOPants"
+      },
+      {
+        "name": "Turban Hat Beige",
+        "classname": "TurbanHat_Beige"
+      },
+      {
+        "name": "Turban Hat Black",
+        "classname": "TurbanHat_Black"
+      },
+      {
+        "name": "Turban Hat Brown",
+        "classname": "TurbanHat_Brown"
+      },
+      {
+        "name": "Turban Hat Green",
+        "classname": "TurbanHat_Green"
+      },
+      {
+        "name": "Turban Hat Grey",
+        "classname": "TurbanHat_Grey"
+      },
+      {
+        "name": "Turban Hat Navy Blue",
+        "classname": "TurbanHat_NavyBlue"
+      },
+      {
+        "name": "Turban Hat Pink",
+        "classname": "TurbanHat_Pink"
+      },
+      {
+        "name": "Turban Hat Purple",
+        "classname": "TurbanHat_Purple"
+      },
+      {
+        "name": "Turban Hat Red",
+        "classname": "TurbanHat_Red"
+      },
+      {
+        "name": "Turban Hat Skyblue",
+        "classname": "TurbanHat_Skyblue"
+      },
+      {
+        "name": "Turban Hat White",
+        "classname": "TurbanHat_White"
+      },
+      {
+        "name": "Turban Hat Yellow",
+        "classname": "TurbanHat_Yellow"
+      },
+      {
+        "name": "UKAss Vest Black",
+        "classname": "UKAssVest_Black"
+      },
+      {
+        "name": "UKAss Vest Camo",
+        "classname": "UKAssVest_Camo"
+      },
+      {
+        "name": "UKAss Vest Khaki",
+        "classname": "UKAssVest_Khaki"
+      },
+      {
+        "name": "UKAss Vest Olive",
+        "classname": "UKAssVest_Olive"
+      },
+      {
+        "name": "UKAss Vest Winter",
+        "classname": "UKAssVest_Winter"
+      },
+      {
+        "name": "Ushanka Black",
+        "classname": "Ushanka_Black"
+      },
+      {
+        "name": "Ushanka Blue",
+        "classname": "Ushanka_Blue"
+      },
+      {
+        "name": "Ushanka Green",
+        "classname": "Ushanka_Green"
+      },
+      {
+        "name": "USMCJacket Desert",
+        "classname": "USMCJacket_Desert"
+      },
+      {
+        "name": "USMCJacket Woodland",
+        "classname": "USMCJacket_Woodland"
+      },
+      {
+        "name": "USMCPants Desert",
+        "classname": "USMCPants_Desert"
+      },
+      {
+        "name": "USMCPants Woodland",
+        "classname": "USMCPants_Woodland"
+      },
+      {
+        "name": "Welding Mask",
+        "classname": "WeldingMask"
+      },
+      {
+        "name": "Wellies Black",
+        "classname": "Wellies_Black"
+      },
+      {
+        "name": "Wellies Brown",
+        "classname": "Wellies_Brown"
+      },
+      {
+        "name": "Wellies Green",
+        "classname": "Wellies_Green"
+      },
+      {
+        "name": "Wellies Grey",
+        "classname": "Wellies_Grey"
+      },
+      {
+        "name": "Winter Coif Black",
+        "classname": "WinterCoif_Black"
+      },
+      {
+        "name": "Winter Coif Blue",
+        "classname": "WinterCoif_Blue"
+      },
+      {
+        "name": "Winter Coif Green",
+        "classname": "WinterCoif_Green"
+      },
+      {
+        "name": "Winter Coif Skull",
+        "classname": "WinterCoif_Skull"
+      },
+      {
+        "name": "Winter Military Coat Brown",
+        "classname": "WinterMilitaryCoat_Brown"
+      },
+      {
+        "name": "Winter Military Coat Dark Grey",
+        "classname": "WinterMilitaryCoat_DarkGrey"
+      },
+      {
+        "name": "Winter Military Coat Greay",
+        "classname": "WinterMilitaryCoat_Greay"
+      },
+      {
+        "name": "Winter Military Coat Grey",
+        "classname": "WinterMilitaryCoat_Grey"
+      },
+      {
+        "name": "Witch Hat",
+        "classname": "WitchHat"
+      },
+      {
+        "name": "Witch Hood Black",
+        "classname": "WitchHood_Black"
+      },
+      {
+        "name": "Witch Hood Brown",
+        "classname": "WitchHood_Brown"
+      },
+      {
+        "name": "Witch Hood Coif Black",
+        "classname": "WitchHoodCoif_Black"
+      },
+      {
+        "name": "Witch Hood Coif Brown",
+        "classname": "WitchHoodCoif_Brown"
+      },
+      {
+        "name": "Witch Hood Coif Red",
+        "classname": "WitchHoodCoif_Red"
+      },
+      {
+        "name": "Witch Hood Red",
+        "classname": "WitchHood_Red"
+      },
+      {
+        "name": "Woman Suit Beige",
+        "classname": "WomanSuit_Beige"
+      },
+      {
+        "name": "Woman Suit Black",
+        "classname": "WomanSuit_Black"
+      },
+      {
+        "name": "Woman Suit Blue",
+        "classname": "WomanSuit_Blue"
+      },
+      {
+        "name": "Woman Suit Brown",
+        "classname": "WomanSuit_Brown"
+      },
+      {
+        "name": "Woman Suit Dark Grey",
+        "classname": "WomanSuit_DarkGrey"
+      },
+      {
+        "name": "Woman Suit Khaki",
+        "classname": "WomanSuit_Khaki"
+      },
+      {
+        "name": "Woman Suit Light Grey",
+        "classname": "WomanSuit_LightGrey"
+      },
+      {
+        "name": "Woman Suit White",
+        "classname": "WomanSuit_White"
+      },
+      {
+        "name": "Womens Shalwar Pants Navy Blue",
+        "classname": "WomensShalwarPants_NavyBlue"
+      },
+      {
+        "name": "Womens Shalwar Pants Olive",
+        "classname": "WomensShalwarPants_Olive"
+      },
+      {
+        "name": "Womens Shalwar Pants Orange",
+        "classname": "WomensShalwarPants_Orange"
+      },
+      {
+        "name": "Womens Shalwar Pants Pink",
+        "classname": "WomensShalwarPants_Pink"
+      },
+      {
+        "name": "Womens Shalwar Pants Purple",
+        "classname": "WomensShalwarPants_Purple"
+      },
+      {
+        "name": "Womens Shalwar Pants Red",
+        "classname": "WomensShalwarPants_Red"
+      },
+      {
+        "name": "Wool Coat Beige",
+        "classname": "WoolCoat_Beige"
+      },
+      {
+        "name": "Wool Coat Black",
+        "classname": "WoolCoat_Black"
+      },
+      {
+        "name": "Wool Coat Black Check",
+        "classname": "WoolCoat_BlackCheck"
+      },
+      {
+        "name": "Wool Coat Blue",
+        "classname": "WoolCoat_Blue"
+      },
+      {
+        "name": "Wool Coat Blue Check",
+        "classname": "WoolCoat_BlueCheck"
+      },
+      {
+        "name": "Wool Coat Brown Check",
+        "classname": "WoolCoat_BrownCheck"
+      },
+      {
+        "name": "Wool Coat Green",
+        "classname": "WoolCoat_Green"
+      },
+      {
+        "name": "Wool Coat Grey Check",
+        "classname": "WoolCoat_GreyCheck"
+      },
+      {
+        "name": "Wool Coat Red",
+        "classname": "WoolCoat_Red"
+      },
+      {
+        "name": "Wool Coat Red Check",
+        "classname": "WoolCoat_RedCheck"
+      },
+      {
+        "name": "Wool Gloves Black",
+        "classname": "WoolGloves_Black"
+      },
+      {
+        "name": "Wool Gloves Christmas Blue",
+        "classname": "WoolGloves_ChristmasBlue"
+      },
+      {
+        "name": "Wool Gloves Christmas Red",
+        "classname": "WoolGloves_ChristmasRed"
+      },
+      {
+        "name": "Wool Gloves Fingerless Black",
+        "classname": "WoolGlovesFingerless_Black"
+      },
+      {
+        "name": "Wool Gloves Fingerless Christmas Blue",
+        "classname": "WoolGlovesFingerless_ChristmasBlue"
+      },
+      {
+        "name": "Wool Gloves Fingerless Christmas Red",
+        "classname": "WoolGlovesFingerless_ChristmasRed"
+      },
+      {
+        "name": "Wool Gloves Fingerless Green",
+        "classname": "WoolGlovesFingerless_Green"
+      },
+      {
+        "name": "Wool Gloves Fingerless Tan",
+        "classname": "WoolGlovesFingerless_Tan"
+      },
+      {
+        "name": "Wool Gloves Fingerless White",
+        "classname": "WoolGlovesFingerless_White"
+      },
+      {
+        "name": "Wool Gloves Green",
+        "classname": "WoolGloves_Green"
+      },
+      {
+        "name": "Wool Gloves Tan",
+        "classname": "WoolGloves_Tan"
+      },
+      {
+        "name": "Wool Gloves White",
+        "classname": "WoolGloves_White"
+      },
+      {
+        "name": "Working Boots Beige",
+        "classname": "WorkingBoots_Beige"
+      },
+      {
+        "name": "Working Boots Brown",
+        "classname": "WorkingBoots_Brown"
+      },
+      {
+        "name": "Working Boots Green",
+        "classname": "WorkingBoots_Green"
+      },
+      {
+        "name": "Working Boots Grey",
+        "classname": "WorkingBoots_Grey"
+      },
+      {
+        "name": "Working Boots Yellow",
+        "classname": "WorkingBoots_Yellow"
+      },
+      {
+        "name": "Working Gloves Beige",
+        "classname": "WorkingGloves_Beige"
+      },
+      {
+        "name": "Working Gloves Black",
+        "classname": "WorkingGloves_Black"
+      },
+      {
+        "name": "Working Gloves Brown",
+        "classname": "WorkingGloves_Brown"
+      },
+      {
+        "name": "Working Gloves Yellow",
+        "classname": "WorkingGloves_Yellow"
+      },
+      {
+        "name": "Zmijovka Cap Black",
+        "classname": "ZmijovkaCap_Black"
+      },
+      {
+        "name": "Zmijovka Cap Blue",
+        "classname": "ZmijovkaCap_Blue"
+      },
+      {
+        "name": "Zmijovka Cap Brown",
+        "classname": "ZmijovkaCap_Brown"
+      },
+      {
+        "name": "Zmijovka Cap Green",
+        "classname": "ZmijovkaCap_Green"
+      },
+      {
+        "name": "Zmijovka Cap Red",
+        "classname": "ZmijovkaCap_Red"
+      },
+      {
+        "name": "ZSh3Pilot Helmet",
+        "classname": "ZSh3PilotHelmet"
+      }
+    ],
+    "Building Supplies": [
+      {
+        "name": "Barbed Wire",
+        "classname": "BarbedWire"
+      },
+      {
+        "name": "Barrel Holes Blue",
+        "classname": "BarrelHoles_Blue"
+      },
+      {
+        "name": "Barrel Holes Green",
+        "classname": "BarrelHoles_Green"
+      },
+      {
+        "name": "Barrel Holes Red",
+        "classname": "BarrelHoles_Red"
+      },
+      {
+        "name": "Barrel Holes Yellow",
+        "classname": "BarrelHoles_Yellow"
+      },
+      {
+        "name": "Bonfire",
+        "classname": "Bonfire"
+      },
+      {
+        "name": "Camonet",
+        "classname": "Camonet"
+      },
+      {
+        "name": "Combination Lock",
+        "classname": "CombinationLock"
+      },
+      {
+        "name": "Combination Lock4",
+        "classname": "CombinationLock4"
+      },
+      {
+        "name": "Fence",
+        "classname": "Fence"
+      },
+      {
+        "name": "Fence Kit",
+        "classname": "FenceKit"
+      },
+      {
+        "name": "Field Shovel",
+        "classname": "FieldShovel"
+      },
+      {
+        "name": "Fireplace",
+        "classname": "Fireplace"
+      },
+      {
+        "name": "Fireplace Fire Barrel",
+        "classname": "FireplaceFireBarrel"
+      },
+      {
+        "name": "Fireplace Indoor",
+        "classname": "FireplaceIndoor"
+      },
+      {
+        "name": "Hammer",
+        "classname": "Hammer"
+      },
+      {
+        "name": "Hatchet",
+        "classname": "Hatchet"
+      },
+      {
+        "name": "Long Wooden Stick",
+        "classname": "LongWoodenStick"
+      },
+      {
+        "name": "Metal Plate",
+        "classname": "MetalPlate"
+      },
+      {
+        "name": "Metal Wire",
+        "classname": "MetalWire"
+      },
+      {
+        "name": "Nail",
+        "classname": "Nail"
+      },
+      {
+        "name": "Nail Box",
+        "classname": "NailBox"
+      },
+      {
+        "name": "Nailed Baseball Bat",
+        "classname": "NailedBaseballBat"
+      },
+      {
+        "name": "Oven Indoor",
+        "classname": "OvenIndoor"
+      },
+      {
+        "name": "Pile Of Wooden Planks",
+        "classname": "PileOfWoodenPlanks"
+      },
+      {
+        "name": "Pipe Wrench",
+        "classname": "PipeWrench"
+      },
+      {
+        "name": "Pliers",
+        "classname": "Pliers"
+      },
+      {
+        "name": "Sharp Wooden Stick",
+        "classname": "SharpWoodenStick"
+      },
+      {
+        "name": "Shelter Fabric",
+        "classname": "ShelterFabric"
+      },
+      {
+        "name": "Shelter Kit",
+        "classname": "ShelterKit"
+      },
+      {
+        "name": "Shelter Leather",
+        "classname": "ShelterLeather"
+      },
+      {
+        "name": "Shelter Site",
+        "classname": "ShelterSite"
+      },
+      {
+        "name": "Shelter Stick",
+        "classname": "ShelterStick"
+      },
+      {
+        "name": "Shovel",
+        "classname": "Shovel"
+      },
+      {
+        "name": "Sledge Hammer",
+        "classname": "SledgeHammer"
+      },
+      {
+        "name": "Territory Flag",
+        "classname": "TerritoryFlag"
+      },
+      {
+        "name": "Territory Flag Kit",
+        "classname": "TerritoryFlagKit"
+      },
+      {
+        "name": "Watchtower",
+        "classname": "Watchtower"
+      },
+      {
+        "name": "Watchtower Kit",
+        "classname": "WatchtowerKit"
+      },
+      {
+        "name": "Wooden Crate",
+        "classname": "WoodenCrate"
+      },
+      {
+        "name": "Wooden Log",
+        "classname": "WoodenLog"
+      },
+      {
+        "name": "Wooden Plank",
+        "classname": "WoodenPlank"
+      },
+      {
+        "name": "Wooden Stick",
+        "classname": "WoodenStick"
+      }
+    ],
+    "Medical": [
+      {
+        "name": "Anti Chem Injector",
+        "classname": "AntiChemInjector"
+      },
+      {
+        "name": "Bandage Dressing",
+        "classname": "BandageDressing"
+      },
+      {
+        "name": "Blood Bag Empty",
+        "classname": "BloodBagEmpty"
+      },
+      {
+        "name": "Blood Bag Full",
+        "classname": "BloodBagFull"
+      },
+      {
+        "name": "Blood Bag IV",
+        "classname": "BloodBagIV"
+      },
+      {
+        "name": "Blood Test Kit",
+        "classname": "BloodTestKit"
+      },
+      {
+        "name": "Charcoal Tablets",
+        "classname": "CharcoalTablets"
+      },
+      {
+        "name": "Disinfectant Alcohol",
+        "classname": "DisinfectantAlcohol"
+      },
+      {
+        "name": "Disinfectant Spray",
+        "classname": "DisinfectantSpray"
+      },
+      {
+        "name": "Epinephrine",
+        "classname": "Epinephrine"
+      },
+      {
+        "name": "Morphine",
+        "classname": "Morphine"
+      },
+      {
+        "name": "Morsecode Leaflet blood",
+        "classname": "MorsecodeLeaflet_blood"
+      },
+      {
+        "name": "Painkiller Tablets",
+        "classname": "PainkillerTablets"
+      },
+      {
+        "name": "Saline Bag",
+        "classname": "SalineBag"
+      },
+      {
+        "name": "Saline Bag IV",
+        "classname": "SalineBagIV"
+      },
+      {
+        "name": "Tetracycline Antibiotics",
+        "classname": "TetracyclineAntibiotics"
+      },
+      {
+        "name": "Thermometer",
+        "classname": "Thermometer"
+      },
+      {
+        "name": "Vitamin Bottle",
+        "classname": "VitaminBottle"
+      }
+    ],
+    "Explosives": [
+      {
+        "name": "Claymore Mine",
+        "classname": "ClaymoreMine"
+      },
+      {
+        "name": "Flash Grenade",
+        "classname": "FlashGrenade"
+      },
+      {
+        "name": "Grenade Chem Gas",
+        "classname": "Grenade_ChemGas"
+      },
+      {
+        "name": "Improvised Explosive",
+        "classname": "ImprovisedExplosive"
+      },
+      {
+        "name": "Land Mine Trap",
+        "classname": "LandMineTrap"
+      },
+      {
+        "name": "M18Smoke Grenade Green",
+        "classname": "M18SmokeGrenade_Green"
+      },
+      {
+        "name": "M18Smoke Grenade Purple",
+        "classname": "M18SmokeGrenade_Purple"
+      },
+      {
+        "name": "M18Smoke Grenade Red",
+        "classname": "M18SmokeGrenade_Red"
+      },
+      {
+        "name": "M18Smoke Grenade White",
+        "classname": "M18SmokeGrenade_White"
+      },
+      {
+        "name": "M18Smoke Grenade Yellow",
+        "classname": "M18SmokeGrenade_Yellow"
+      },
+      {
+        "name": "M67Grenade",
+        "classname": "M67Grenade"
+      },
+      {
+        "name": "Plastic Explosive",
+        "classname": "Plastic_Explosive"
+      },
+      {
+        "name": "RDG2Smoke Grenade Black",
+        "classname": "RDG2SmokeGrenade_Black"
+      },
+      {
+        "name": "RDG2Smoke Grenade White",
+        "classname": "RDG2SmokeGrenade_White"
+      },
+      {
+        "name": "Remote Detonator",
+        "classname": "RemoteDetonator"
+      },
+      {
+        "name": "Remote Detonator Receiver",
+        "classname": "RemoteDetonatorReceiver"
+      },
+      {
+        "name": "Remote Detonator Trigger",
+        "classname": "RemoteDetonatorTrigger"
+      },
+      {
+        "name": "RGD5Grenade",
+        "classname": "RGD5Grenade"
+      },
+      {
+        "name": "Tripwire Trap",
+        "classname": "TripwireTrap"
+      }
+    ],
+    "Miscellaneous": [
+      {
+        "name": "Achar",
+        "classname": "Achar"
+      },
+      {
+        "name": "Agaricus Mushroom",
+        "classname": "AgaricusMushroom"
+      },
+      {
+        "name": "Alarm Clock Blue",
+        "classname": "AlarmClock_Blue"
+      },
+      {
+        "name": "Alarm Clock Green",
+        "classname": "AlarmClock_Green"
+      },
+      {
+        "name": "Alarm Clock Red",
+        "classname": "AlarmClock_Red"
+      },
+      {
+        "name": "Anniversary Fireworks Launcher",
+        "classname": "Anniversary_FireworksLauncher"
+      },
+      {
+        "name": "Anti Pests Spray",
+        "classname": "AntiPestsSpray"
+      },
+      {
+        "name": "Apple",
+        "classname": "Apple"
+      },
+      {
+        "name": "Ayran",
+        "classname": "Ayran"
+      },
+      {
+        "name": "Ayran Bottle",
+        "classname": "AyranBottle"
+      },
+      {
+        "name": "Bait",
+        "classname": "Bait"
+      },
+      {
+        "name": "Baked Beans Can",
+        "classname": "BakedBeansCan"
+      },
+      {
+        "name": "Baked Beans Can Opened",
+        "classname": "BakedBeansCan_Opened"
+      },
+      {
+        "name": "Barbed Baseball Bat",
+        "classname": "BarbedBaseballBat"
+      },
+      {
+        "name": "Bark Birch",
+        "classname": "Bark_Birch"
+      },
+      {
+        "name": "Bark Oak",
+        "classname": "Bark_Oak"
+      },
+      {
+        "name": "Bark Palm",
+        "classname": "Bark_Palm"
+      },
+      {
+        "name": "Base Radio",
+        "classname": "BaseRadio"
+      },
+      {
+        "name": "Baseball Bat",
+        "classname": "BaseballBat"
+      },
+      {
+        "name": "Battery Charger",
+        "classname": "BatteryCharger"
+      },
+      {
+        "name": "Battery9V",
+        "classname": "Battery9V"
+      },
+      {
+        "name": "Bear Pelt",
+        "classname": "BearPelt"
+      },
+      {
+        "name": "Bear Steak Meat",
+        "classname": "BearSteakMeat"
+      },
+      {
+        "name": "Bear Trap",
+        "classname": "BearTrap"
+      },
+      {
+        "name": "Binoculars",
+        "classname": "Binoculars"
+      },
+      {
+        "name": "Bitterlings",
+        "classname": "Bitterlings"
+      },
+      {
+        "name": "Blowtorch",
+        "classname": "Blowtorch"
+      },
+      {
+        "name": "Boar Steak Meat",
+        "classname": "BoarSteakMeat"
+      },
+      {
+        "name": "Bone",
+        "classname": "Bone"
+      },
+      {
+        "name": "Bone Bait",
+        "classname": "BoneBait"
+      },
+      {
+        "name": "Bone Hook",
+        "classname": "BoneHook"
+      },
+      {
+        "name": "Bone Knife",
+        "classname": "BoneKnife"
+      },
+      {
+        "name": "Box Cereal Crunchin",
+        "classname": "BoxCerealCrunchin"
+      },
+      {
+        "name": "Brass Knuckles Dull",
+        "classname": "BrassKnuckles_Dull"
+      },
+      {
+        "name": "Brass Knuckles Men At Arms",
+        "classname": "BrassKnuckles_MenAtArms"
+      },
+      {
+        "name": "Brass Knuckles Shiny",
+        "classname": "BrassKnuckles_Shiny"
+      },
+      {
+        "name": "Brick Trowel",
+        "classname": "BrickTrowel"
+      },
+      {
+        "name": "Brisket Spread",
+        "classname": "BrisketSpread"
+      },
+      {
+        "name": "Brisket Spread Opened",
+        "classname": "BrisketSpread_Opened"
+      },
+      {
+        "name": "Broom",
+        "classname": "Broom"
+      },
+      {
+        "name": "Broom Birch",
+        "classname": "Broom_Birch"
+      },
+      {
+        "name": "Burlap Sack",
+        "classname": "BurlapSack"
+      },
+      {
+        "name": "Burlap Sack Cover",
+        "classname": "BurlapSackCover"
+      },
+      {
+        "name": "Burlap Strip",
+        "classname": "BurlapStrip"
+      },
+      {
+        "name": "Cable Reel",
+        "classname": "CableReel"
+      },
+      {
+        "name": "Can Opener",
+        "classname": "CanOpener"
+      },
+      {
+        "name": "Candycane Green",
+        "classname": "Candycane_Green"
+      },
+      {
+        "name": "Candycane Red",
+        "classname": "Candycane_Red"
+      },
+      {
+        "name": "Candycane Red Green",
+        "classname": "Candycane_RedGreen"
+      },
+      {
+        "name": "Candycane Yellow",
+        "classname": "Candycane_Yellow"
+      },
+      {
+        "name": "Canina Berry",
+        "classname": "CaninaBerry"
+      },
+      {
+        "name": "Canister Gasoline",
+        "classname": "CanisterGasoline"
+      },
+      {
+        "name": "Canteen",
+        "classname": "Canteen"
+      },
+      {
+        "name": "Car Battery",
+        "classname": "CarBattery"
+      },
+      {
+        "name": "Car Radiator",
+        "classname": "CarRadiator"
+      },
+      {
+        "name": "Carp",
+        "classname": "Carp"
+      },
+      {
+        "name": "Carp Fillet Meat",
+        "classname": "CarpFilletMeat"
+      },
+      {
+        "name": "Cat Food Can",
+        "classname": "CatFoodCan"
+      },
+      {
+        "name": "Cat Food Can Opened",
+        "classname": "CatFoodCan_Opened"
+      },
+      {
+        "name": "Cauldron",
+        "classname": "Cauldron"
+      },
+      {
+        "name": "Chelating Tablets",
+        "classname": "ChelatingTablets"
+      },
+      {
+        "name": "Chemlight Blue",
+        "classname": "Chemlight_Blue"
+      },
+      {
+        "name": "Chemlight Green",
+        "classname": "Chemlight_Green"
+      },
+      {
+        "name": "Chemlight Red",
+        "classname": "Chemlight_Red"
+      },
+      {
+        "name": "Chemlight White",
+        "classname": "Chemlight_White"
+      },
+      {
+        "name": "Chemlight Yellow",
+        "classname": "Chemlight_Yellow"
+      },
+      {
+        "name": "Chernarus Map",
+        "classname": "ChernarusMap"
+      },
+      {
+        "name": "Chernarus Map Open",
+        "classname": "ChernarusMap_Open"
+      },
+      {
+        "name": "Chicken Breast Meat",
+        "classname": "ChickenBreastMeat"
+      },
+      {
+        "name": "Chicken Feather",
+        "classname": "ChickenFeather"
+      },
+      {
+        "name": "Chips",
+        "classname": "Chips"
+      },
+      {
+        "name": "Civ Sedan Doors Back Left",
+        "classname": "CivSedanDoors_BackLeft"
+      },
+      {
+        "name": "Civ Sedan Doors Back Left Black",
+        "classname": "CivSedanDoors_BackLeft_Black"
+      },
+      {
+        "name": "Civ Sedan Doors Back Left Black Rust",
+        "classname": "CivSedanDoors_BackLeft_BlackRust"
+      },
+      {
+        "name": "Civ Sedan Doors Back Left White Rust",
+        "classname": "CivSedanDoors_BackLeft_WhiteRust"
+      },
+      {
+        "name": "Civ Sedan Doors Back Left Wine",
+        "classname": "CivSedanDoors_BackLeft_Wine"
+      },
+      {
+        "name": "Civ Sedan Doors Back Left Wine Rust",
+        "classname": "CivSedanDoors_BackLeft_WineRust"
+      },
+      {
+        "name": "Civ Sedan Doors Back Right",
+        "classname": "CivSedanDoors_BackRight"
+      },
+      {
+        "name": "Civ Sedan Doors Back Right Black",
+        "classname": "CivSedanDoors_BackRight_Black"
+      },
+      {
+        "name": "Civ Sedan Doors Back Right Black Rust",
+        "classname": "CivSedanDoors_BackRight_BlackRust"
+      },
+      {
+        "name": "Civ Sedan Doors Back Right White Rust",
+        "classname": "CivSedanDoors_BackRight_WhiteRust"
+      },
+      {
+        "name": "Civ Sedan Doors Back Right Wine",
+        "classname": "CivSedanDoors_BackRight_Wine"
+      },
+      {
+        "name": "Civ Sedan Doors Back Right Wine Rust",
+        "classname": "CivSedanDoors_BackRight_WineRust"
+      },
+      {
+        "name": "Civ Sedan Doors Co Driver",
+        "classname": "CivSedanDoors_CoDriver"
+      },
+      {
+        "name": "Civ Sedan Doors Co Driver Black",
+        "classname": "CivSedanDoors_CoDriver_Black"
+      },
+      {
+        "name": "Civ Sedan Doors Co Driver Black Rust",
+        "classname": "CivSedanDoors_CoDriver_BlackRust"
+      },
+      {
+        "name": "Civ Sedan Doors Co Driver White Rust",
+        "classname": "CivSedanDoors_CoDriver_WhiteRust"
+      },
+      {
+        "name": "Civ Sedan Doors Co Driver Wine",
+        "classname": "CivSedanDoors_CoDriver_Wine"
+      },
+      {
+        "name": "Civ Sedan Doors Co Driver Wine Rust",
+        "classname": "CivSedanDoors_CoDriver_WineRust"
+      },
+      {
+        "name": "Civ Sedan Doors Driver",
+        "classname": "CivSedanDoors_Driver"
+      },
+      {
+        "name": "Civ Sedan Doors Driver Black",
+        "classname": "CivSedanDoors_Driver_Black"
+      },
+      {
+        "name": "Civ Sedan Doors Driver Black Rust",
+        "classname": "CivSedanDoors_Driver_BlackRust"
+      },
+      {
+        "name": "Civ Sedan Doors Driver White Rust",
+        "classname": "CivSedanDoors_Driver_WhiteRust"
+      },
+      {
+        "name": "Civ Sedan Doors Driver Wine",
+        "classname": "CivSedanDoors_Driver_Wine"
+      },
+      {
+        "name": "Civ Sedan Doors Driver Wine Rust",
+        "classname": "CivSedanDoors_Driver_WineRust"
+      },
+      {
+        "name": "Civ Sedan Hood",
+        "classname": "CivSedanHood"
+      },
+      {
+        "name": "Civ Sedan Hood Black",
+        "classname": "CivSedanHood_Black"
+      },
+      {
+        "name": "Civ Sedan Hood Black Rust",
+        "classname": "CivSedanHood_BlackRust"
+      },
+      {
+        "name": "Civ Sedan Hood White Rust",
+        "classname": "CivSedanHood_WhiteRust"
+      },
+      {
+        "name": "Civ Sedan Hood Wine",
+        "classname": "CivSedanHood_Wine"
+      },
+      {
+        "name": "Civ Sedan Hood Wine Rust",
+        "classname": "CivSedanHood_WineRust"
+      },
+      {
+        "name": "Civ Sedan Trunk",
+        "classname": "CivSedanTrunk"
+      },
+      {
+        "name": "Civ Sedan Trunk Black",
+        "classname": "CivSedanTrunk_Black"
+      },
+      {
+        "name": "Civ Sedan Trunk Black Rust",
+        "classname": "CivSedanTrunk_BlackRust"
+      },
+      {
+        "name": "Civ Sedan Trunk White Rust",
+        "classname": "CivSedanTrunk_WhiteRust"
+      },
+      {
+        "name": "Civ Sedan Trunk Wine",
+        "classname": "CivSedanTrunk_Wine"
+      },
+      {
+        "name": "Civ Sedan Trunk Wine Rust",
+        "classname": "CivSedanTrunk_WineRust"
+      },
+      {
+        "name": "Civ Sedan Wheel",
+        "classname": "CivSedanWheel"
+      },
+      {
+        "name": "Civ Sedan Wheel Ruined",
+        "classname": "CivSedanWheel_Ruined"
+      },
+      {
+        "name": "Cleaver",
+        "classname": "Cleaver"
+      },
+      {
+        "name": "Combat Knife",
+        "classname": "CombatKnife"
+      },
+      {
+        "name": "Common Brick",
+        "classname": "CommonBrick"
+      },
+      {
+        "name": "Compass",
+        "classname": "Compass"
+      },
+      {
+        "name": "Cooking Stand",
+        "classname": "CookingStand"
+      },
+      {
+        "name": "Cow Pelt",
+        "classname": "CowPelt"
+      },
+      {
+        "name": "Cow Steak Meat",
+        "classname": "CowSteakMeat"
+      },
+      {
+        "name": "Crab Can",
+        "classname": "CrabCan"
+      },
+      {
+        "name": "Crab Can Opened",
+        "classname": "CrabCan_Opened"
+      },
+      {
+        "name": "Crackers",
+        "classname": "Crackers"
+      },
+      {
+        "name": "Craterellus Mushroom",
+        "classname": "CraterellusMushroom"
+      },
+      {
+        "name": "Crowbar",
+        "classname": "Crowbar"
+      },
+      {
+        "name": "Crude Machete",
+        "classname": "CrudeMachete"
+      },
+      {
+        "name": "Dead Chicken Brown",
+        "classname": "DeadChicken_Brown"
+      },
+      {
+        "name": "Dead Chicken Spotted",
+        "classname": "DeadChicken_Spotted"
+      },
+      {
+        "name": "Dead Chicken White",
+        "classname": "DeadChicken_White"
+      },
+      {
+        "name": "Dead Rabbit",
+        "classname": "DeadRabbit"
+      },
+      {
+        "name": "Dead Rooster",
+        "classname": "DeadRooster"
+      },
+      {
+        "name": "Deer Pelt",
+        "classname": "DeerPelt"
+      },
+      {
+        "name": "Deer Steak Meat",
+        "classname": "DeerSteakMeat"
+      },
+      {
+        "name": "Digital Code Lock",
+        "classname": "DigitalCodeLock"
+      },
+      {
+        "name": "Dog Food Can",
+        "classname": "DogFoodCan"
+      },
+      {
+        "name": "Dog Food Can Opened",
+        "classname": "DogFoodCan_Opened"
+      },
+      {
+        "name": "Doner Knife",
+        "classname": "DonerKnife"
+      },
+      {
+        "name": "Duct Tape",
+        "classname": "DuctTape"
+      },
+      {
+        "name": "Electronic Repair Kit",
+        "classname": "ElectronicRepairKit"
+      },
+      {
+        "name": "Epoxy Putty",
+        "classname": "EpoxyPutty"
+      },
+      {
+        "name": "Fabric",
+        "classname": "Fabric"
+      },
+      {
+        "name": "Fange Knife",
+        "classname": "FangeKnife"
+      },
+      {
+        "name": "Farming Hoe",
+        "classname": "FarmingHoe"
+      },
+      {
+        "name": "Figs",
+        "classname": "Figs"
+      },
+      {
+        "name": "Filtering Bottle",
+        "classname": "FilteringBottle"
+      },
+      {
+        "name": "Firefighter Axe",
+        "classname": "FirefighterAxe"
+      },
+      {
+        "name": "Firefighter Axe Black",
+        "classname": "FirefighterAxe_Black"
+      },
+      {
+        "name": "Firefighter Axe Green",
+        "classname": "FirefighterAxe_Green"
+      },
+      {
+        "name": "Fireworks Launcher",
+        "classname": "FireworksLauncher"
+      },
+      {
+        "name": "Fish Net Trap",
+        "classname": "FishNetTrap"
+      },
+      {
+        "name": "Fishing Rod",
+        "classname": "FishingRod"
+      },
+      {
+        "name": "Flag Altis",
+        "classname": "Flag_Altis"
+      },
+      {
+        "name": "Flag APA",
+        "classname": "Flag_APA"
+      },
+      {
+        "name": "Flag Baby Deer",
+        "classname": "Flag_BabyDeer"
+      },
+      {
+        "name": "Flag Bear",
+        "classname": "Flag_Bear"
+      },
+      {
+        "name": "Flag Bohemia",
+        "classname": "Flag_Bohemia"
+      },
+      {
+        "name": "Flag Brain Z",
+        "classname": "Flag_BrainZ"
+      },
+      {
+        "name": "Flag Cannibals",
+        "classname": "Flag_Cannibals"
+      },
+      {
+        "name": "Flag CDF",
+        "classname": "Flag_CDF"
+      },
+      {
+        "name": "Flag Chedaki",
+        "classname": "Flag_Chedaki"
+      },
+      {
+        "name": "Flag CHEL",
+        "classname": "Flag_CHEL"
+      },
+      {
+        "name": "Flag Chernarus",
+        "classname": "Flag_Chernarus"
+      },
+      {
+        "name": "Flag CMC",
+        "classname": "Flag_CMC"
+      },
+      {
+        "name": "Flag Crook",
+        "classname": "Flag_Crook"
+      },
+      {
+        "name": "Flag Day Z",
+        "classname": "Flag_DayZ"
+      },
+      {
+        "name": "Flag Hunter Z",
+        "classname": "Flag_HunterZ"
+      },
+      {
+        "name": "Flag Livonia",
+        "classname": "Flag_Livonia"
+      },
+      {
+        "name": "Flag Livonia Army",
+        "classname": "Flag_LivoniaArmy"
+      },
+      {
+        "name": "Flag Livonia Police",
+        "classname": "Flag_LivoniaPolice"
+      },
+      {
+        "name": "Flag NAPA",
+        "classname": "Flag_NAPA"
+      },
+      {
+        "name": "Flag NSahrani",
+        "classname": "Flag_NSahrani"
+      },
+      {
+        "name": "Flag Pirates",
+        "classname": "Flag_Pirates"
+      },
+      {
+        "name": "Flag Refuge",
+        "classname": "Flag_Refuge"
+      },
+      {
+        "name": "Flag Rex",
+        "classname": "Flag_Rex"
+      },
+      {
+        "name": "Flag Rooster",
+        "classname": "Flag_Rooster"
+      },
+      {
+        "name": "Flag RSTA",
+        "classname": "Flag_RSTA"
+      },
+      {
+        "name": "Flag Sakhal",
+        "classname": "Flag_Sakhal"
+      },
+      {
+        "name": "Flag Snake",
+        "classname": "Flag_Snake"
+      },
+      {
+        "name": "Flag SSahrani",
+        "classname": "Flag_SSahrani"
+      },
+      {
+        "name": "Flag TEC",
+        "classname": "Flag_TEC"
+      },
+      {
+        "name": "Flag UEC",
+        "classname": "Flag_UEC"
+      },
+      {
+        "name": "Flag White",
+        "classname": "Flag_White"
+      },
+      {
+        "name": "Flag Wolf",
+        "classname": "Flag_Wolf"
+      },
+      {
+        "name": "Flag Zagorky",
+        "classname": "Flag_Zagorky"
+      },
+      {
+        "name": "Flag Zenit",
+        "classname": "Flag_Zenit"
+      },
+      {
+        "name": "Flashlight",
+        "classname": "Flashlight"
+      },
+      {
+        "name": "Fox Steak Meat",
+        "classname": "FoxSteakMeat"
+      },
+      {
+        "name": "Foxpelt",
+        "classname": "Foxpelt"
+      },
+      {
+        "name": "Frying Pan",
+        "classname": "FryingPan"
+      },
+      {
+        "name": "Garden Lime",
+        "classname": "GardenLime"
+      },
+      {
+        "name": "Garden Plot",
+        "classname": "GardenPlot"
+      },
+      {
+        "name": "Garden Plot Greenhouse",
+        "classname": "GardenPlotGreenhouse"
+      },
+      {
+        "name": "Garden Plot Polytunnel",
+        "classname": "GardenPlotPolytunnel"
+      },
+      {
+        "name": "Gift Wrap Paper",
+        "classname": "GiftWrapPaper"
+      },
+      {
+        "name": "Glow Plug",
+        "classname": "GlowPlug"
+      },
+      {
+        "name": "Goat Pelt",
+        "classname": "GoatPelt"
+      },
+      {
+        "name": "Goat Steak Meat",
+        "classname": "GoatSteakMeat"
+      },
+      {
+        "name": "GPSReceiver",
+        "classname": "GPSReceiver"
+      },
+      {
+        "name": "Green Bell Pepper",
+        "classname": "GreenBellPepper"
+      },
+      {
+        "name": "Guts",
+        "classname": "Guts"
+      },
+      {
+        "name": "Hacksaw",
+        "classname": "Hacksaw"
+      },
+      {
+        "name": "Halva Can",
+        "classname": "HalvaCan"
+      },
+      {
+        "name": "Halva Can Opened",
+        "classname": "HalvaCan_Opened"
+      },
+      {
+        "name": "Hand Drill Kit",
+        "classname": "HandDrillKit"
+      },
+      {
+        "name": "Hand Drill Kit Palm",
+        "classname": "HandDrillKitPalm"
+      },
+      {
+        "name": "Hand Saw",
+        "classname": "HandSaw"
+      },
+      {
+        "name": "Handcuff Keys",
+        "classname": "HandcuffKeys"
+      },
+      {
+        "name": "Handcuffs",
+        "classname": "Handcuffs"
+      },
+      {
+        "name": "Handcuffs Locked",
+        "classname": "HandcuffsLocked"
+      },
+      {
+        "name": "Hatchback Doors Co Driver",
+        "classname": "HatchbackDoors_CoDriver"
+      },
+      {
+        "name": "Hatchback Doors Co Driver Blue",
+        "classname": "HatchbackDoors_CoDriver_Blue"
+      },
+      {
+        "name": "Hatchback Doors Co Driver Blue Rust",
+        "classname": "HatchbackDoors_CoDriver_BlueRust"
+      },
+      {
+        "name": "Hatchback Doors Co Driver Green Rust",
+        "classname": "HatchbackDoors_CoDriver_GreenRust"
+      },
+      {
+        "name": "Hatchback Doors Co Driver White",
+        "classname": "HatchbackDoors_CoDriver_White"
+      },
+      {
+        "name": "Hatchback Doors Co Driver White Rust",
+        "classname": "HatchbackDoors_CoDriver_WhiteRust"
+      },
+      {
+        "name": "Hatchback Doors Driver",
+        "classname": "HatchbackDoors_Driver"
+      },
+      {
+        "name": "Hatchback Doors Driver Blue",
+        "classname": "HatchbackDoors_Driver_Blue"
+      },
+      {
+        "name": "Hatchback Doors Driver Blue Rust",
+        "classname": "HatchbackDoors_Driver_BlueRust"
+      },
+      {
+        "name": "Hatchback Doors Driver Green Rust",
+        "classname": "HatchbackDoors_Driver_GreenRust"
+      },
+      {
+        "name": "Hatchback Doors Driver White",
+        "classname": "HatchbackDoors_Driver_White"
+      },
+      {
+        "name": "Hatchback Doors Driver White Rust",
+        "classname": "HatchbackDoors_Driver_WhiteRust"
+      },
+      {
+        "name": "Hatchback Hood",
+        "classname": "HatchbackHood"
+      },
+      {
+        "name": "Hatchback Hood Blue",
+        "classname": "HatchbackHood_Blue"
+      },
+      {
+        "name": "Hatchback Hood Blue Rust",
+        "classname": "HatchbackHood_BlueRust"
+      },
+      {
+        "name": "Hatchback Hood Green Rust",
+        "classname": "HatchbackHood_GreenRust"
+      },
+      {
+        "name": "Hatchback Hood White",
+        "classname": "HatchbackHood_White"
+      },
+      {
+        "name": "Hatchback Hood White Rust",
+        "classname": "HatchbackHood_WhiteRust"
+      },
+      {
+        "name": "Hatchback Trunk",
+        "classname": "HatchbackTrunk"
+      },
+      {
+        "name": "Hatchback Trunk Blue",
+        "classname": "HatchbackTrunk_Blue"
+      },
+      {
+        "name": "Hatchback Trunk Blue Rust",
+        "classname": "HatchbackTrunk_BlueRust"
+      },
+      {
+        "name": "Hatchback Trunk Green Rust",
+        "classname": "HatchbackTrunk_GreenRust"
+      },
+      {
+        "name": "Hatchback Trunk White",
+        "classname": "HatchbackTrunk_White"
+      },
+      {
+        "name": "Hatchback Trunk White Rust",
+        "classname": "HatchbackTrunk_WhiteRust"
+      },
+      {
+        "name": "Hatchback Wheel",
+        "classname": "HatchbackWheel"
+      },
+      {
+        "name": "Hatchback Wheel Ruined",
+        "classname": "HatchbackWheel_Ruined"
+      },
+      {
+        "name": "Headlight H7",
+        "classname": "HeadlightH7"
+      },
+      {
+        "name": "Headlight H7 Box",
+        "classname": "HeadlightH7_Box"
+      },
+      {
+        "name": "Headtorch Black",
+        "classname": "Headtorch_Black"
+      },
+      {
+        "name": "Headtorch Grey",
+        "classname": "Headtorch_Grey"
+      },
+      {
+        "name": "Heatpack",
+        "classname": "Heatpack"
+      },
+      {
+        "name": "Honey",
+        "classname": "Honey"
+      },
+      {
+        "name": "Hook",
+        "classname": "Hook"
+      },
+      {
+        "name": "Human Steak Meat",
+        "classname": "HumanSteakMeat"
+      },
+      {
+        "name": "Hunting Knife",
+        "classname": "HuntingKnife"
+      },
+      {
+        "name": "Improvised Fishing Rod",
+        "classname": "ImprovisedFishingRod"
+      },
+      {
+        "name": "Iodine Tincture",
+        "classname": "IodineTincture"
+      },
+      {
+        "name": "Jig",
+        "classname": "Jig"
+      },
+      {
+        "name": "Kitchen Knife",
+        "classname": "KitchenKnife"
+      },
+      {
+        "name": "Kitchen Timer",
+        "classname": "KitchenTimer"
+      },
+      {
+        "name": "Kukri Knife",
+        "classname": "KukriKnife"
+      },
+      {
+        "name": "Lard",
+        "classname": "Lard"
+      },
+      {
+        "name": "Large Gas Canister",
+        "classname": "LargeGasCanister"
+      },
+      {
+        "name": "Lassi Mango",
+        "classname": "Lassi_Mango"
+      },
+      {
+        "name": "Lassi Masala",
+        "classname": "Lassi_Masala"
+      },
+      {
+        "name": "Lassi Mint",
+        "classname": "Lassi_Mint"
+      },
+      {
+        "name": "Leather Knife Sheath",
+        "classname": "LeatherKnifeSheath"
+      },
+      {
+        "name": "Leather Sewing Kit",
+        "classname": "LeatherSewingKit"
+      },
+      {
+        "name": "Leather Shirt Natural",
+        "classname": "LeatherShirt_Natural"
+      },
+      {
+        "name": "Leather Shoes Beige",
+        "classname": "LeatherShoes_Beige"
+      },
+      {
+        "name": "Leather Shoes Black",
+        "classname": "LeatherShoes_Black"
+      },
+      {
+        "name": "Leather Shoes Brown",
+        "classname": "LeatherShoes_Brown"
+      },
+      {
+        "name": "Leather Shoes Natural",
+        "classname": "LeatherShoes_Natural"
+      },
+      {
+        "name": "Leather Storage Vest Beige",
+        "classname": "LeatherStorageVest_Beige"
+      },
+      {
+        "name": "Leather Storage Vest Black",
+        "classname": "LeatherStorageVest_Black"
+      },
+      {
+        "name": "Leather Storage Vest Brown",
+        "classname": "LeatherStorageVest_Brown"
+      },
+      {
+        "name": "Leather Storage Vest Natural",
+        "classname": "LeatherStorageVest_Natural"
+      },
+      {
+        "name": "Lockpick",
+        "classname": "Lockpick"
+      },
+      {
+        "name": "Long Torch",
+        "classname": "LongTorch"
+      },
+      {
+        "name": "Lug Wrench",
+        "classname": "LugWrench"
+      },
+      {
+        "name": "Lunchmeat",
+        "classname": "Lunchmeat"
+      },
+      {
+        "name": "Lunchmeat Opened",
+        "classname": "Lunchmeat_Opened"
+      },
+      {
+        "name": "Machete",
+        "classname": "Machete"
+      },
+      {
+        "name": "Mackerel",
+        "classname": "Mackerel"
+      },
+      {
+        "name": "Mackerel Fillet Meat",
+        "classname": "MackerelFilletMeat"
+      },
+      {
+        "name": "Macrolepiota Mushroom",
+        "classname": "MacrolepiotaMushroom"
+      },
+      {
+        "name": "Marmalade",
+        "classname": "Marmalade"
+      },
+      {
+        "name": "Matchbox",
+        "classname": "Matchbox"
+      },
+      {
+        "name": "Meat Tenderizer",
+        "classname": "MeatTenderizer"
+      },
+      {
+        "name": "Medium Gas Canister",
+        "classname": "MediumGasCanister"
+      },
+      {
+        "name": "Megaphone",
+        "classname": "Megaphone"
+      },
+      {
+        "name": "Morsecode Leaflet coffee",
+        "classname": "MorsecodeLeaflet_coffee"
+      },
+      {
+        "name": "Morsecode Leaflet fire",
+        "classname": "MorsecodeLeaflet_fire"
+      },
+      {
+        "name": "Mortar Mix",
+        "classname": "MortarMix"
+      },
+      {
+        "name": "Mortar Mix Opened",
+        "classname": "MortarMix_Opened"
+      },
+      {
+        "name": "Mouflon Pelt",
+        "classname": "MouflonPelt"
+      },
+      {
+        "name": "Mouflon Steak Meat",
+        "classname": "MouflonSteakMeat"
+      },
+      {
+        "name": "Mouth Rag",
+        "classname": "MouthRag"
+      },
+      {
+        "name": "Netting",
+        "classname": "Netting"
+      },
+      {
+        "name": "NVGHeadstrap",
+        "classname": "NVGHeadstrap"
+      },
+      {
+        "name": "Nylon Knife Sheath",
+        "classname": "NylonKnifeSheath"
+      },
+      {
+        "name": "Oriental Machete",
+        "classname": "OrientalMachete"
+      },
+      {
+        "name": "Orienteering Compass",
+        "classname": "OrienteeringCompass"
+      },
+      {
+        "name": "Pajka",
+        "classname": "Pajka"
+      },
+      {
+        "name": "Pajka Opened",
+        "classname": "Pajka_Opened"
+      },
+      {
+        "name": "Paper",
+        "classname": "Paper"
+      },
+      {
+        "name": "Pate",
+        "classname": "Pate"
+      },
+      {
+        "name": "Pate Opened",
+        "classname": "Pate_Opened"
+      },
+      {
+        "name": "Peaches Can",
+        "classname": "PeachesCan"
+      },
+      {
+        "name": "Peaches Can Opened",
+        "classname": "PeachesCan_Opened"
+      },
+      {
+        "name": "Pear",
+        "classname": "Pear"
+      },
+      {
+        "name": "Pen Black",
+        "classname": "Pen_Black"
+      },
+      {
+        "name": "Pen Blue",
+        "classname": "Pen_Blue"
+      },
+      {
+        "name": "Pen Green",
+        "classname": "Pen_Green"
+      },
+      {
+        "name": "Pen Red",
+        "classname": "Pen_Red"
+      },
+      {
+        "name": "Pepper Seeds",
+        "classname": "PepperSeeds"
+      },
+      {
+        "name": "Pepper Seeds Pack",
+        "classname": "PepperSeedsPack"
+      },
+      {
+        "name": "Personal Radio",
+        "classname": "PersonalRadio"
+      },
+      {
+        "name": "Petrol Lighter",
+        "classname": "PetrolLighter"
+      },
+      {
+        "name": "Pickaxe",
+        "classname": "Pickaxe"
+      },
+      {
+        "name": "Pig Pelt",
+        "classname": "PigPelt"
+      },
+      {
+        "name": "Pig Steak Meat",
+        "classname": "PigSteakMeat"
+      },
+      {
+        "name": "Pile Of Bricks",
+        "classname": "PileOfBricks"
+      },
+      {
+        "name": "Pipe",
+        "classname": "Pipe"
+      },
+      {
+        "name": "Pitchfork",
+        "classname": "Pitchfork"
+      },
+      {
+        "name": "Plant Material",
+        "classname": "PlantMaterial"
+      },
+      {
+        "name": "Plum",
+        "classname": "Plum"
+      },
+      {
+        "name": "Pork Can",
+        "classname": "PorkCan"
+      },
+      {
+        "name": "Pork Can Opened",
+        "classname": "PorkCan_Opened"
+      },
+      {
+        "name": "Portable Gas Lamp",
+        "classname": "PortableGasLamp"
+      },
+      {
+        "name": "Portable Gas Stove",
+        "classname": "PortableGasStove"
+      },
+      {
+        "name": "Pot",
+        "classname": "Pot"
+      },
+      {
+        "name": "Potato",
+        "classname": "Potato"
+      },
+      {
+        "name": "Potato Seed",
+        "classname": "PotatoSeed"
+      },
+      {
+        "name": "Powdered Milk",
+        "classname": "PowderedMilk"
+      },
+      {
+        "name": "Power Generator",
+        "classname": "PowerGenerator"
+      },
+      {
+        "name": "Pumpkin",
+        "classname": "Pumpkin"
+      },
+      {
+        "name": "Pumpkin Seeds Pack",
+        "classname": "PumpkinSeedsPack"
+      },
+      {
+        "name": "Punched Card",
+        "classname": "PunchedCard"
+      },
+      {
+        "name": "Purification Tablets",
+        "classname": "PurificationTablets"
+      },
+      {
+        "name": "Rabbit Leg Meat",
+        "classname": "RabbitLegMeat"
+      },
+      {
+        "name": "Rabbit Pelt",
+        "classname": "RabbitPelt"
+      },
+      {
+        "name": "Rabbit Snare Trap",
+        "classname": "RabbitSnareTrap"
+      },
+      {
+        "name": "Rangefinder",
+        "classname": "Rangefinder"
+      },
+      {
+        "name": "Red Caviar",
+        "classname": "RedCaviar"
+      },
+      {
+        "name": "Reindeer Pelt",
+        "classname": "ReindeerPelt"
+      },
+      {
+        "name": "Reindeer Steak Meat",
+        "classname": "ReindeerSteakMeat"
+      },
+      {
+        "name": "Rice",
+        "classname": "Rice"
+      },
+      {
+        "name": "Roadflare",
+        "classname": "Roadflare"
+      },
+      {
+        "name": "Rope",
+        "classname": "Rope"
+      },
+      {
+        "name": "Round Goby",
+        "classname": "RoundGoby"
+      },
+      {
+        "name": "Salty Mix",
+        "classname": "SaltyMix"
+      },
+      {
+        "name": "Salty Sticks",
+        "classname": "SaltySticks"
+      },
+      {
+        "name": "Sambucus Berry",
+        "classname": "SambucusBerry"
+      },
+      {
+        "name": "Sardines",
+        "classname": "Sardines"
+      },
+      {
+        "name": "Sardines Can",
+        "classname": "SardinesCan"
+      },
+      {
+        "name": "Sardines Can Opened",
+        "classname": "SardinesCan_Opened"
+      },
+      {
+        "name": "Sarma Can",
+        "classname": "SarmaCan"
+      },
+      {
+        "name": "Sarma Can Opened",
+        "classname": "SarmaCan_Opened"
+      },
+      {
+        "name": "Sawedoff Izh18",
+        "classname": "SawedoffIzh18"
+      },
+      {
+        "name": "Sawedoff Mosin9130",
+        "classname": "SawedoffMosin9130"
+      },
+      {
+        "name": "Sawedoff Mosin9130 Black",
+        "classname": "SawedoffMosin9130_Black"
+      },
+      {
+        "name": "Sawedoff Mosin9130 Camo",
+        "classname": "SawedoffMosin9130_Camo"
+      },
+      {
+        "name": "Sawedoff Mosin9130 Green",
+        "classname": "SawedoffMosin9130_Green"
+      },
+      {
+        "name": "Scientific Briefcase Keys",
+        "classname": "ScientificBriefcaseKeys"
+      },
+      {
+        "name": "Scimitar",
+        "classname": "Scimitar"
+      },
+      {
+        "name": "Screwdriver",
+        "classname": "Screwdriver"
+      },
+      {
+        "name": "Sea Chest",
+        "classname": "SeaChest"
+      },
+      {
+        "name": "Sewing Kit",
+        "classname": "SewingKit"
+      },
+      {
+        "name": "Sheep Pelt",
+        "classname": "SheepPelt"
+      },
+      {
+        "name": "Sheep Steak Meat",
+        "classname": "SheepSteakMeat"
+      },
+      {
+        "name": "Shipping Container Keys Blue",
+        "classname": "ShippingContainerKeys_Blue"
+      },
+      {
+        "name": "Shipping Container Keys Green",
+        "classname": "ShippingContainerKeys_Green"
+      },
+      {
+        "name": "Shipping Container Keys Orange",
+        "classname": "ShippingContainerKeys_Orange"
+      },
+      {
+        "name": "Shipping Container Keys Red",
+        "classname": "ShippingContainerKeys_Red"
+      },
+      {
+        "name": "Shipping Container Keys Yellow",
+        "classname": "ShippingContainerKeys_Yellow"
+      },
+      {
+        "name": "Shrimp",
+        "classname": "Shrimp"
+      },
+      {
+        "name": "Sickle",
+        "classname": "Sickle"
+      },
+      {
+        "name": "Sliced Pumpkin",
+        "classname": "SlicedPumpkin"
+      },
+      {
+        "name": "Small Fish Trap",
+        "classname": "SmallFishTrap"
+      },
+      {
+        "name": "Small Gas Canister",
+        "classname": "SmallGasCanister"
+      },
+      {
+        "name": "Small Glass Bottle Afza",
+        "classname": "SmallGlassBottle_Afza"
+      },
+      {
+        "name": "Small Glass Bottle Jallab",
+        "classname": "SmallGlassBottle_Jallab"
+      },
+      {
+        "name": "Small Guts",
+        "classname": "SmallGuts"
+      },
+      {
+        "name": "Small Stone",
+        "classname": "SmallStone"
+      },
+      {
+        "name": "Soda Can Cola",
+        "classname": "SodaCan_Cola"
+      },
+      {
+        "name": "Soda Can Fronta",
+        "classname": "SodaCan_Fronta"
+      },
+      {
+        "name": "Soda Can Kvass",
+        "classname": "SodaCan_Kvass"
+      },
+      {
+        "name": "Soda Can Pipsi",
+        "classname": "SodaCan_Pipsi"
+      },
+      {
+        "name": "Soda Can Spite",
+        "classname": "SodaCan_Spite"
+      },
+      {
+        "name": "Soda Can Takola",
+        "classname": "SodaCan_Takola"
+      },
+      {
+        "name": "Soda Can Zum Zam",
+        "classname": "SodaCan_ZumZam"
+      },
+      {
+        "name": "Spaghetti Can",
+        "classname": "SpaghettiCan"
+      },
+      {
+        "name": "Spaghetti Can Opened",
+        "classname": "SpaghettiCan_Opened"
+      },
+      {
+        "name": "Spark Plug",
+        "classname": "SparkPlug"
+      },
+      {
+        "name": "Spear Bone",
+        "classname": "SpearBone"
+      },
+      {
+        "name": "Spear Stone",
+        "classname": "SpearStone"
+      },
+      {
+        "name": "Spicy Crackers",
+        "classname": "SpicyCrackers"
+      },
+      {
+        "name": "Spotlight",
+        "classname": "Spotlight"
+      },
+      {
+        "name": "Start Kit IV",
+        "classname": "StartKitIV"
+      },
+      {
+        "name": "Steak Knife",
+        "classname": "SteakKnife"
+      },
+      {
+        "name": "Steelhead Trout",
+        "classname": "SteelheadTrout"
+      },
+      {
+        "name": "Steelhead Trout Fillet Meat",
+        "classname": "SteelheadTroutFilletMeat"
+      },
+      {
+        "name": "Stone",
+        "classname": "Stone"
+      },
+      {
+        "name": "Stone Knife",
+        "classname": "StoneKnife"
+      },
+      {
+        "name": "Tactical Bacon Can",
+        "classname": "TacticalBaconCan"
+      },
+      {
+        "name": "Tactical Bacon Can Opened",
+        "classname": "TacticalBaconCan_Opened"
+      },
+      {
+        "name": "Tire Repair Kit",
+        "classname": "TireRepairKit"
+      },
+      {
+        "name": "Tomato",
+        "classname": "Tomato"
+      },
+      {
+        "name": "Tomato Seeds",
+        "classname": "TomatoSeeds"
+      },
+      {
+        "name": "Tomato Seeds Pack",
+        "classname": "TomatoSeedsPack"
+      },
+      {
+        "name": "Torch",
+        "classname": "Torch"
+      },
+      {
+        "name": "Tripod",
+        "classname": "Tripod"
+      },
+      {
+        "name": "Truck Battery",
+        "classname": "TruckBattery"
+      },
+      {
+        "name": "Tuna Can",
+        "classname": "TunaCan"
+      },
+      {
+        "name": "Tuna Can Opened",
+        "classname": "TunaCan_Opened"
+      },
+      {
+        "name": "Unknown Food Can",
+        "classname": "UnknownFoodCan"
+      },
+      {
+        "name": "Unknown Food Can Opened",
+        "classname": "UnknownFoodCan_Opened"
+      },
+      {
+        "name": "Walleye Pollock",
+        "classname": "WalleyePollock"
+      },
+      {
+        "name": "Walleye Pollock Fillet Meat",
+        "classname": "WalleyePollockFilletMeat"
+      },
+      {
+        "name": "Water Bottle",
+        "classname": "WaterBottle"
+      },
+      {
+        "name": "Weapon Cleaning Kit",
+        "classname": "WeaponCleaningKit"
+      },
+      {
+        "name": "Whetstone",
+        "classname": "Whetstone"
+      },
+      {
+        "name": "Wildboar Pelt",
+        "classname": "WildboarPelt"
+      },
+      {
+        "name": "Wolf Pelt",
+        "classname": "WolfPelt"
+      },
+      {
+        "name": "Wolf Steak Meat",
+        "classname": "WolfSteakMeat"
+      },
+      {
+        "name": "Wood Axe",
+        "classname": "WoodAxe"
+      },
+      {
+        "name": "Wooden Hook",
+        "classname": "WoodenHook"
+      },
+      {
+        "name": "Worm",
+        "classname": "Worm"
+      },
+      {
+        "name": "Wrench",
+        "classname": "Wrench"
+      },
+      {
+        "name": "Xmas Lights",
+        "classname": "XmasLights"
+      },
+      {
+        "name": "Zagorky",
+        "classname": "Zagorky"
+      },
+      {
+        "name": "Zagorky Chocolate",
+        "classname": "ZagorkyChocolate"
+      },
+      {
+        "name": "Zagorky Peanuts",
+        "classname": "ZagorkyPeanuts"
+      },
+      {
+        "name": "Zucchini",
+        "classname": "Zucchini"
+      },
+      {
+        "name": "Zucchini Seeds",
+        "classname": "ZucchiniSeeds"
+      },
+      {
+        "name": "Zucchini Seeds Pack",
+        "classname": "ZucchiniSeedsPack"
+      }
+    ]
+  }
+}
