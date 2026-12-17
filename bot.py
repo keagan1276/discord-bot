@@ -1337,15 +1337,128 @@ async def _dz_post(config, event, stats=None, guild_id=None):
     embed.set_footer(text=str(config.get("server_name", "DayZ Server"))[:2048])
     await ch.send(embed=embed)
 
-async def _dz_economy(gid,config,event):
-    if event.get("type")!="kill": return
-    killer_id,_=_dz_link(gid,guid=event.get("killer_guid"),gamertag=event.get("killer"))
-    if killer_id and config.get("pay_per_kill_enabled",False): _dz_add_money(gid,killer_id,int(config.get("pay_per_kill",0) or 0))
-    root=_dz_bounties(); guild=root["guilds"].setdefault(str(gid),{"items":[]}); target=str(event.get("victim","")).casefold(); claimed=[b for b in guild.setdefault("items",[]) if b.get("status")=="active" and str(b.get("target_gamertag","")).casefold()==target]
-    if killer_id and claimed:
-        total=sum(int(b.get("amount",0)) for b in claimed); _dz_add_money(gid,killer_id,total)
-        for b in claimed: b.update(status="claimed",claimed_by=str(killer_id),claimed_at=time.time())
-        _write_config(DAYZ_BOUNTIES_FILE,root)
+async def _dz_economy(gid, config, event):
+    if event.get("type") != "kill":
+        return
+
+    killer_name = str(event.get("killer", "")).strip()
+    killer_id, _ = _dz_link(gid, guid=event.get("killer_guid"), gamertag=killer_name)
+    linked_players = dayz_guild_data(gid).get("player_links", {})
+    killer_id = killer_id or linked_players.get(killer_name.casefold())
+
+    if killer_id and config.get("pay_per_kill_enabled", False):
+        _dz_add_money(gid, killer_id, int(config.get("pay_per_kill", 0) or 0))
+
+    root = _dz_bounties()
+    guild = root["guilds"].setdefault(str(gid), {"items": []})
+    target = str(event.get("victim", "")).strip().casefold()
+    active = [
+        item for item in guild.setdefault("items", [])
+        if item.get("status") == "active"
+        and str(item.get("target_gamertag", "")).casefold() == target
+    ]
+    eligible = [
+        item for item in active
+        if killer_id and str(item.get("placed_by")) != str(killer_id)
+    ]
+    if eligible:
+        total = sum(max(0, int(item.get("amount", 0))) for item in eligible)
+        if total:
+            _dz_add_money(gid, killer_id, total)
+        for item in eligible:
+            item.update(
+                status="claimed",
+                claimed_by=str(killer_id),
+                claimed_by_gamertag=killer_name[:64],
+                claimed_at=time.time(),
+            )
+        _write_config(DAYZ_BOUNTIES_FILE, root)
+
+
+@tree.command(name="bounty", description="Place a cash bounty on a linked DayZ player")
+@app_commands.describe(gamertag="Exact gamertag of the linked DayZ player", amount="Cash to put into the bounty")
+async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: app_commands.Range[int, 1, 2000000000]):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
+    target_name = gamertag.strip()
+    if not target_name or len(target_name) > 64:
+        return await interaction.response.send_message("Enter a valid DayZ gamertag (1–64 characters).", ephemeral=True)
+    links = dayz_guild_data(interaction.guild_id).get("player_links", {})
+    target_owner = links.get(target_name.casefold())
+    if not target_owner:
+        return await interaction.response.send_message("That gamertag is not linked. The target must link their character with /link-player first.", ephemeral=True)
+    if str(target_owner) == str(interaction.user.id):
+        return await interaction.response.send_message("You cannot place a bounty on your own linked character.", ephemeral=True)
+    if not _dz_take_money(interaction.guild_id, interaction.user.id, amount):
+        return await interaction.response.send_message("You do not have enough cash in your wallet to fund that bounty.", ephemeral=True)
+
+    root = _dz_bounties()
+    guild_bounties = root["guilds"].setdefault(str(interaction.guild_id), {"items": []})
+    bounty_id = secrets.token_hex(4).upper()
+    record = {
+        "id": bounty_id,
+        "target_gamertag": target_name,
+        "target_discord_id": str(target_owner),
+        "placed_by": str(interaction.user.id),
+        "amount": int(amount),
+        "status": "active",
+        "created_at": time.time(),
+    }
+    guild_bounties.setdefault("items", []).append(record)
+    try:
+        _write_config(DAYZ_BOUNTIES_FILE, root)
+    except Exception:
+        _dz_add_money(interaction.guild_id, interaction.user.id, amount)
+        raise
+    await interaction.response.send_message(
+        f"☠️ **Bounty #${bounty_id} placed**\n"
+        f"Target: **{discord.utils.escape_markdown(target_name)}**\n"
+        f"Reward: **${amount:,}**\n"
+        "The reward is paid automatically to the linked hunter when the killfeed confirms the elimination."
+    )
+
+
+@tree.command(name="bounties", description="View active DayZ player bounties")
+async def bounty_list(interaction: discord.Interaction):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
+    records = _dz_bounties().get("guilds", {}).get(str(interaction.guild_id), {}).get("items", [])
+    active = [item for item in records if item.get("status") == "active"]
+    if not active:
+        return await interaction.response.send_message("There are no active DayZ bounties right now.")
+    lines = [
+        f"**#{item.get('id', '????')}** — {discord.utils.escape_markdown(str(item.get('target_gamertag', 'Unknown')))} "
+        f"• **${int(item.get('amount', 0)):,}** (placed by <@{item.get('placed_by')}> )"
+        for item in active[:25]
+    ]
+    await interaction.response.send_message("☠️ **Active DayZ Bounties**\n" + "\n".join(lines))
+
+
+@tree.command(name="bounty-cancel", description="Cancel and refund your active DayZ bounty")
+@app_commands.describe(bounty_id="The ID shown by /bounties")
+async def bounty_cancel(interaction: discord.Interaction, bounty_id: str):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
+    records = _dz_bounties().get("guilds", {}).get(str(interaction.guild_id), {}).get("items", [])
+    record = next((item for item in records if str(item.get("id", "")).casefold() == bounty_id.strip().lstrip("#").casefold() and item.get("status") == "active"), None)
+    if not record:
+        return await interaction.response.send_message("That active bounty could not be found.", ephemeral=True)
+    if str(record.get("placed_by")) != str(interaction.user.id):
+        return await interaction.response.send_message("Only the person who funded this bounty can cancel it.", ephemeral=True)
+    record["status"] = "cancelled"
+    record["cancelled_at"] = time.time()
+    root = _dz_bounties()
+    # Re-read to avoid writing a stale copy after another bounty command.
+    root = _dz_read(DAYZ_BOUNTIES_FILE, {"guilds": {}})
+    stored = root.get("guilds", {}).get(str(interaction.guild_id), {}).get("items", [])
+    stored_record = next((item for item in stored if str(item.get("id")) == str(record.get("id")) and item.get("status") == "active"), None)
+    if not stored_record:
+        return await interaction.response.send_message("That bounty has already been claimed or cancelled.", ephemeral=True)
+    stored_record["status"] = "cancelled"
+    stored_record["cancelled_at"] = time.time()
+    _write_config(DAYZ_BOUNTIES_FILE, root)
+    _dz_add_money(interaction.guild_id, interaction.user.id, int(stored_record.get("amount", 0)))
+    await interaction.response.send_message(f"↩️ Bounty **#{stored_record.get('id')}** cancelled. **${int(stored_record.get('amount', 0)):,}** has been refunded to your wallet.")
 
 def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
 
