@@ -45,7 +45,7 @@ def selected_group_files(group, available_files):
 
 
 def choose_rotation_files(group, available_files, state=None, rng=None):
-    """Pick the configured number without repeating until the selected pool is exhausted."""
+    """Pick the configured number without repeats until a group's cycle is exhausted."""
     state = state if isinstance(state, dict) else {}
     rng = rng or random.SystemRandom()
     selected = selected_group_files(group, available_files)
@@ -58,26 +58,12 @@ def choose_rotation_files(group, available_files, state=None, rng=None):
     count = max(1, min(count, len(selected)))
     remaining = [name for name in state.get("remaining", []) if name in selected]
     remaining = list(dict.fromkeys(remaining))
-    cycle_completed = False
-    if not remaining:
+    cycle_completed = not remaining
+    if cycle_completed:
         remaining = list(selected)
         rng.shuffle(remaining)
-        cycle_completed = True
-
-    # Finish the current cycle first. If fewer than active_count remain,
-    # begin the next cycle with files not already chosen for this reset so
-    # the configured number of active files is maintained.
     chosen = remaining[:count]
-    remaining = remaining[count:]
-    if len(chosen) < count:
-        cycle_completed = True
-        refill = [name for name in selected if name not in chosen]
-        rng.shuffle(refill)
-        needed = count - len(chosen)
-        chosen.extend(refill[:needed])
-        remaining = refill[needed:]
-
-    state["remaining"] = remaining
+    state["remaining"] = remaining[count:]
     state["last_selected"] = list(chosen)
     state["cycle"] = int(state.get("cycle", 0) or 0) + (1 if cycle_completed else 0)
     return chosen, state
