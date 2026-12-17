@@ -113,6 +113,11 @@ class DayZShopTests(unittest.TestCase):
             )
         self.assertEqual(result["spawner_path"], "custom/dpp_shop_order_" + order["id"] + ".json")
         self.assertEqual(len(writes), 2)
+        self.assertEqual(
+            writes[0][0],
+            "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/dpp_shop_order_" + order["id"] + ".json",
+        )
+        self.assertEqual(writes[1][0], "/games/test/ftproot/mission/cfggameplay.json")
         spawner = json.loads(writes[0][1])
         self.assertEqual(spawner["Objects"][0]["name"], "PlateCarrierVest")
         updated_gameplay = json.loads(writes[1][1])
@@ -147,6 +152,7 @@ class DayZShopTests(unittest.TestCase):
             )
         self.assertEqual([o["id"] for o in result["delivered"]], [order["id"]])
         self.assertEqual(result["removed_paths"], [path])
+        self.assertEqual(writes[0][0], "/games/test/ftproot/mission/cfggameplay.json")
         self.assertEqual(json.loads(writes[0][1])["WorldsData"]["objectSpawnersArr"], ["custom/admin.json"])
         self.assertEqual(dayz_shop.list_orders(self.queue_path, 123)[0]["status"], "delivered")
 
