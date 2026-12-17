@@ -336,7 +336,7 @@ def finalize_deliveries(config, queue_path, guild_id):
     if not queued: return {"delivered": [], "removed_paths": []}
     settings = config.get("json_rotator", {}) if isinstance(config, dict) else {}
     if not isinstance(settings, dict): settings = {}
-    config_path = dayz_rotator.safe_remote_path(settings.get("config_file", "dayzxb/config/cfggameplay.json"))
+    config_path, _custom_directory = _resolve_remote_delivery_paths(config, settings)
     gameplay = dayz_rotator.validate_json_text(dayz_sources._api_download_file(config, config_path), "cfggameplay.json")
     if not isinstance(gameplay, dict): raise ValueError("cfggameplay.json must contain a JSON object.")
     worlds = gameplay.setdefault("WorldsData", {})
