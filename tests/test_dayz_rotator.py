@@ -5,6 +5,28 @@ import dayz_rotator
 
 
 class DayZRotatorTests(unittest.TestCase):
+    def test_detects_nitrado_restart_from_stopped_or_restarted_status(self):
+        self.assertTrue(dayz_rotator.nitrado_restart_detected(
+            {"status": "stopped", "last_status_change": "100"},
+            {"status": "started", "last_status_change": "200"},
+        ))
+        self.assertTrue(dayz_rotator.nitrado_restart_detected(
+            {"status": "started", "last_status_change": "100"},
+            {"status": "started", "last_status_change": "200"},
+        ))
+        self.assertFalse(dayz_rotator.nitrado_restart_detected(
+            {"status": "started", "last_status_change": "100"},
+            {"status": "started", "last_status_change": "100"},
+        ))
+        self.assertFalse(dayz_rotator.nitrado_restart_detected(
+            {"status": "started", "last_status_change": "100"},
+            {"status": "stopping", "last_status_change": "200"},
+        ))
+        self.assertFalse(dayz_rotator.nitrado_restart_detected(
+            {},
+            {"status": "started", "last_status_change": "200"},
+        ))
+
     def test_rejects_unsafe_remote_paths(self):
         for value in ("../outside.json", "/absolute/file.json", "custom/../../file.json"):
             with self.subTest(value=value), self.assertRaises(ValueError):
