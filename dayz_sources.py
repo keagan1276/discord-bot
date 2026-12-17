@@ -416,6 +416,24 @@ def fetch_dayz_logs(config):
     raise RuntimeError("All Nitrado log sources failed (" + "; ".join(errors) + ").")
 
 
+
+def _api_file_bookmarks(config):
+    """Read Nitrado's file-server navigation bookmarks without changing files."""
+    response = _api_json(config, "file_server/bookmarks")
+    bookmarks = response.get("bookmarks")
+    return bookmarks if isinstance(bookmarks, list) else []
+
+
+def _api_search_files(config, directory, pattern="*.json"):
+    """Recursively search one Nitrado file-server directory."""
+    query = urllib.parse.urlencode({"dir": directory, "search": pattern})
+    response = _api_json(config, f"file_server/list?{query}")
+    entries = response.get("entries")
+    if not isinstance(entries, list):
+        raise RuntimeError("Nitrado API file search did not contain an entries list.")
+    return entries
+
+
 def _api_list_files(config, directory):
     """List one Nitrado File Server API directory."""
     directory = str(directory or "").strip()
