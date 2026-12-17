@@ -287,7 +287,7 @@ def register_music_commands(bot):
         if state["current"]:
             lines.append("🎶 Now playing: **" + _title(state["current"].title) + "**")
         lines.extend(f"{index}. {_title(track.title)}" for index, track in enumerate(state["queue"], 1))
-        await reply(interaction, "\\n".join(lines) if lines else "The music queue is empty.")
+        await reply(interaction, "\n".join(lines) if lines else "The music queue is empty.")
 
     @bot.tree.command(name="nowplaying", description="Show the song currently playing")
     async def music_nowplaying(interaction: discord.Interaction):
