@@ -283,13 +283,35 @@ def register_music_commands(bot):
             return
         try:
             tone = discord.FFmpegPCMAudio(
-                "sine=frequency=440:duration=5",
+                "sine=frequency=440:duration=5:sample_rate=48000",
                 before_options="-f lavfi",
+                options="-af volume=6",
                 executable=imageio_ffmpeg.get_ffmpeg_exe(),
             )
-            voice.play(tone, after=lambda error: log.info(
-                "Voice test tone finished in guild %s (error=%s)", interaction.guild_id, error
-            ))
+            # Count successful send_audio_packet calls so Railway logs tell us
+            # whether FFmpeg frames are actually reaching Discord's UDP sender.
+            original_send = voice.send_audio_packet
+            sent_packets = [0]
+
+            def tracked_send(data, *, encode=True):
+                result = original_send(data, encode=encode)
+                sent_packets[0] += 1
+                return result
+
+            voice.send_audio_packet = tracked_send
+
+            def test_finished(error):
+                voice.send_audio_packet = original_send
+                log.info(
+                    "Voice test finished guild=%s packets_sent=%s error=%s "
+                    "udp_endpoint=%s:%s encryption_mode=%s",
+                    interaction.guild_id, sent_packets[0], error,
+                    getattr(voice, "endpoint_ip", None),
+                    getattr(voice, "voice_port", None),
+                    getattr(voice, "mode", None),
+                )
+
+            voice.play(tone, after=test_finished)
             await reply(interaction, "🔊 Playing a 5-second test tone. Can everyone hear it?")
         except Exception as exc:
             log.exception("Voice test tone failed in guild %s", interaction.guild_id)
