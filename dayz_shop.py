@@ -52,7 +52,8 @@ CATALOG = {
         ("Water Bottle", "WaterBottle"), ("Canteen", "Canteen"),
     ],
     "Clothing & Gear": [
-        ("Plate Carrier", "PlateCarrierVest"), ("Ballistic Helmet", "BallisticHelmet_Black"),
+        ("Plate Carrier", "PlateCarrierVest"), ("Plate Carrier Pouches", "PlateCarrierPouches"),
+        ("Plate Carrier Holster", "PlateCarrierHolster"), ("Ballistic Helmet", "BallisticHelmet_Black"),
         ("Tactical Helmet", "TacticalHelmet"), ("Combat Boots", "CombatBoots_Black"),
         ("Tactical Gloves", "TacticalGloves_Black"), ("Assault Backpack", "AssaultBag_Black"),
         ("Mountain Backpack", "MountainBag_Blue"), ("Hunting Backpack", "HuntingBag"),
@@ -124,6 +125,28 @@ def save_shop(path, guild_id, settings, items):
         classname = str(item.get("classname", "")).strip()
         if not key or not classname:
             raise ValueError("Every shop item needs an item key and DayZ class name.")
+        item_type = "pack" if str(item.get("type", "single")).lower() == "pack" else "single"
+        components = []
+        if item_type == "pack":
+            raw_components = item.get("components", [])
+            if not isinstance(raw_components, list) or not raw_components:
+                raise ValueError(f"Pack '{key}' needs at least one component.")
+            for component in raw_components:
+                component = dict(component or {})
+                component_class = str(component.get("classname", "")).strip()
+                component_name = str(component.get("name", component_class)).strip()
+                try:
+                    quantity = int(component.get("quantity", 1))
+                except (TypeError, ValueError):
+                    raise ValueError("Pack component quantities must be whole numbers.")
+                if not component_class or not component_name or quantity < 1 or quantity > 99:
+                    raise ValueError("Each pack component needs a catalogue item and quantity from 1 to 99.")
+                components.append({"classname": component_class[:120], "name": component_name[:100], "quantity": quantity})
+            classname = "PACK"
+        elif not classname:
+            raise ValueError("Every shop item needs an item key and DayZ class name.")
+        item["type"] = item_type
+        item["components"] = components
         item["key"] = key[:100]
         item["classname"] = classname[:120]
         item["name"] = str(item.get("name", key)).strip()[:100]
@@ -188,6 +211,8 @@ def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z, user_i
             "classname": str(current.get("classname", current.get("class_name", ""))),
             "item_name": str(current.get("name", current.get("display_name", "Item"))),
             "category": str(current.get("category", "General")),
+            "type": str(current.get("type", "single")),
+            "components": [dict(component) for component in current.get("components", [])],
             "price": int(current["price"]),
             "position": [round(x, 2), round(y, 2), round(z, 2)],
             "status": "queued",
@@ -246,11 +271,14 @@ def build_spawner_payload(orders):
         pos = order.get("position")
         if not isinstance(pos, list) or len(pos) != 3:
             raise ValueError("A queued order has invalid coordinates.")
-        objects.append({
-            "name": order["classname"], "pos": [float(v) for v in pos],
-            "ypr": [0.0, 0.0, 0.0], "scale": 1.0,
-            "enableCEPersistency": True,
-        })
+        contents = order.get("components") or [{"classname": order["classname"], "quantity": 1}]
+        for component in contents:
+            for _ in range(max(1, min(int(component.get("quantity", 1)), 99))):
+                objects.append({
+                    "name": component["classname"], "pos": [float(v) for v in pos],
+                    "ypr": [0.0, 0.0, 0.0], "scale": 1.0,
+                    "enableCEPersistency": True,
+                })
     return {"Objects": objects}
 
 
@@ -382,7 +410,10 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
         orders = [o for o in list_orders(queue_path, interaction.guild_id) if o.get("user_id") == str(interaction.user.id)]
         if not orders:
             return await interaction.response.send_message("You have no DayZ shop orders.", ephemeral=True)
-        lines = [f"**{o['id']}** · {o['item_name']} · {o['price']:,} coins · {o['status']}" for o in orders[-15:]]
+        lines = []
+        for order in orders[-15:]:
+            contents = ", ".join(f"{c.get('quantity', 1)}× {c.get('name', c.get('classname', 'Item'))}" for c in order.get("components", []))
+            lines.append(f"**{order['id']}** · {order['item_name']} · {order['price']:,} coins · {order['status']}" + (f"\n  {contents}" if contents else ""))
         await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
 
     @bot.tree.command(name="shop-orders", description="View pending DayZ shop orders (admin)")
@@ -393,7 +424,10 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
         orders = list_orders(queue_path, interaction.guild_id, "queued")
         if not orders:
             return await interaction.response.send_message("There are no pending shop orders.", ephemeral=True)
-        lines = [f"**{o['id']}** · <@{o['user_id']}> · {o['item_name']} · {o['price']:,} coins · X {o['position'][0]:g}, Y {o['position'][1]:g}, Z {o['position'][2]:g}" for o in orders[-15:]]
+        lines = []
+        for order in orders[-15:]:
+            contents = ", ".join(f"{c.get('quantity', 1)}× {c.get('name', c.get('classname', 'Item'))}" for c in order.get("components", []))
+            lines.append(f"**{order['id']}** · <@{order['user_id']}> · {order['item_name']} · {order['price']:,} coins · X {order['position'][0]:g}, Y {order['position'][1]:g}, Z {order['position'][2]:g}" + (f"\n  {contents}" if contents else ""))
         await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
 
     @bot.tree.command(name="shop-delivered", description="Mark a DayZ shop order as delivered")
