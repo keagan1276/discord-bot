@@ -729,7 +729,7 @@ def register_dayz_commands(bot):
 
     @faction.command(name="create", description="Create a faction using any DayZ flag name")
     @app_commands.autocomplete(flag=faction_flag_autocomplete)
-    async def faction_create(interaction: discord.Interaction, name: str, flag: str, colour_code: str = "#5865F2", role: discord.Role = None, motto: str = ""):
+    async def faction_create(interaction: discord.Interaction, name: str, flag: str, colour_code: str = "#5865F2", role: discord.Role = None, motto: str = "", leader: discord.Member = None):
         if not interaction.guild:
             return await reply(interaction, "Use this command in a server.")
         key = name.strip().casefold()
@@ -739,8 +739,13 @@ def register_dayz_commands(bot):
         if len(hex_colour) != 6 or any(char not in "0123456789abcdefABCDEF" for char in hex_colour):
             return await reply(interaction, "Enter a valid hex colour code, such as #FF5733.")
         faction_colour = discord.Colour(int(hex_colour, 16))
+        faction_leader = leader or interaction.user
+        if leader and leader.id != interaction.user.id and not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can assign another member as the faction leader.")
         if _faction_for(guild_data(interaction.guild_id), interaction.user.id)[0]:
             return await reply(interaction, "You already belong to a faction.")
+        if _faction_for(guild_data(interaction.guild_id), faction_leader.id)[0]:
+            return await reply(interaction, "The selected leader already belongs to a faction.")
         if key in guild_data(interaction.guild_id).get("factions", {}):
             return await reply(interaction, "That faction name already exists.")
 
@@ -778,7 +783,7 @@ def register_dayz_commands(bot):
             if key in g.setdefault("factions", {}):
                 return "That faction name already exists."
             g["factions"][key] = {
-                "name": name.strip(), "leader_id": str(interaction.user.id), "co_leader_id": None,
+                "name": name.strip(), "leader_id": str(faction_leader.id), "co_leader_id": None,
                 "members": [], "flag": flag, "role_id": str(role.id), "role_managed": managed_role,
                 "radar_channel_id": str(radar_channel.id), "motto": motto[:120], "balance": 0,
                 "permissions": {}, "wins": [],
@@ -793,10 +798,55 @@ def register_dayz_commands(bot):
                 except discord.HTTPException: pass
             return await reply(interaction, error)
         try:
-            await interaction.user.add_roles(role, reason="Faction creator")
+            await faction_leader.add_roles(role, reason="Assigned as DayZ faction leader")
         except discord.HTTPException:
             pass
-        await reply(interaction, f"Created faction {flag} **{name}** ({role.mention}) and private radar channel {radar_channel.mention}. You are its leader.")
+        await reply(interaction, f"Created faction {flag} **{name}** ({role.mention}) and private radar channel {radar_channel.mention}. Leader: {faction_leader.mention}.")
+
+    @faction.command(name="set-leader", description="Admin: assign a new leader to an existing faction")
+    async def faction_set_leader(interaction: discord.Interaction, faction_name: str, member: discord.Member):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can reassign a faction leader.")
+        key = faction_name.strip().casefold()
+        current = guild_data(interaction.guild_id)
+        faction_record = current.get("factions", {}).get(key)
+        if not faction_record:
+            return await reply(interaction, "Faction not found.")
+        other_key, _ = _faction_for(current, member.id)
+        if other_key and other_key != key:
+            return await reply(interaction, "That member already belongs to another faction.")
+        old_leader_id = str(faction_record.get("leader_id", ""))
+        role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
+
+        def apply(g):
+            f = g.setdefault("factions", {}).get(key)
+            if not f:
+                return "Faction not found."
+            old_leader = str(f.get("leader_id", ""))
+            new_id = str(member.id)
+            if new_id != old_leader:
+                members = f.setdefault("members", [])
+                if new_id in members:
+                    members.remove(new_id)
+                if old_leader and old_leader not in members:
+                    members.append(old_leader)
+                f["leader_id"] = new_id
+                f.setdefault("permissions", {}).pop(new_id, None)
+                if str(f.get("co_leader_id") or "") == new_id:
+                    f["co_leader_id"] = None
+            return None
+
+        error = _mutate(interaction.guild_id, apply)
+        if error:
+            return await reply(interaction, error)
+        if role:
+            old_member = interaction.guild.get_member(int(old_leader_id)) if old_leader_id.isdigit() else None
+            if old_member:
+                try: await old_member.remove_roles(role, reason="Faction leader reassigned")
+                except discord.HTTPException: pass
+            try: await member.add_roles(role, reason="Assigned as DayZ faction leader")
+            except discord.HTTPException: pass
+        await reply(interaction, f"Assigned {member.mention} as leader of **{faction_record.get('name', faction_name)}**.")
 
     @faction.command(name="remove", description="Admin: remove a faction, its radar channel and its managed role")
     async def faction_remove(interaction: discord.Interaction, name: str):
