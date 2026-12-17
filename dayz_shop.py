@@ -112,7 +112,7 @@ def get_shop(path, guild_id):
     else:
         items = {str(key): _normalise_item(item) for key, item in raw_items.items()}
     guild["items"] = items
-    guild.setdefault("settings", {})
+    guild.setdefault("settings", {}).setdefault("enabled", False)
     return {"settings": dict(guild["settings"]), "items": [dict(item) for item in items.values()]}
 
 
@@ -364,7 +364,7 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
     @app_commands.guild_only()
     async def buy_item(interaction: discord.Interaction):
         shop = get_shop(shop_path, interaction.guild_id)
-        if not shop["settings"].get("enabled", True):
+        if not shop["settings"].get("enabled", False):
             return await interaction.response.send_message("The DayZ shop is currently closed.", ephemeral=True)
         if not list_items(shop_path, interaction.guild_id, user_is_admin=is_admin(interaction)):
             return await interaction.response.send_message("The DayZ shop is empty right now. Check back later.", ephemeral=True)
