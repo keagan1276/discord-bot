@@ -211,6 +211,7 @@ def register_music_commands(bot):
             await player.skip()
         except Exception:
             log.exception("Could not skip stuck track in guild %s", guild_id)
+        finally:
             await start_next(guild_id)
 
     async def node_disconnected(payload):
