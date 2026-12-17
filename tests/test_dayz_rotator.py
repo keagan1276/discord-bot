@@ -27,21 +27,27 @@ class DayZRotatorTests(unittest.TestCase):
             {"status": "started", "last_status_change": "200"},
         ))
 
-    def test_rotation_is_due_immediately_then_every_ninety_minutes(self):
+    def test_rotation_is_queued_ninety_minutes_after_each_reset(self):
         state = {}
         self.assertTrue(dayz_rotator.rotation_due(state, 1000))
         dayz_rotator.record_rotation_success(state, 1000)
-        self.assertEqual(state["next_rotation_at"], 6400)
-        self.assertFalse(dayz_rotator.rotation_due(state, 6399))
-        self.assertTrue(dayz_rotator.rotation_due(state, 6400))
+        self.assertFalse(dayz_rotator.rotation_due(state, 2000))
+        due_at = dayz_rotator.queue_rotation_after_reset(state, 2000)
+        self.assertEqual(due_at, 7400)
+        self.assertFalse(dayz_rotator.rotation_due(state, 7399))
+        self.assertTrue(dayz_rotator.rotation_due(state, 7400))
 
-    def test_rotation_schedule_survives_restart_and_legacy_state(self):
-        state = {"initialized": True, "last_run_at": 5000}
-        self.assertFalse(dayz_rotator.rotation_due(state, 10399))
-        self.assertTrue(dayz_rotator.rotation_due(state, 10400))
-        persisted = {"initialized": True, "next_rotation_at": 12000}
+    def test_pending_rotation_schedule_survives_bot_restart(self):
+        persisted = {
+            "initialized": True,
+            "pending_rotation": True,
+            "pending_rotation_at": 12000,
+        }
         self.assertFalse(dayz_rotator.rotation_due(persisted, 11999))
         self.assertTrue(dayz_rotator.rotation_due(persisted, 12000))
+        dayz_rotator.record_rotation_success(persisted, 12000)
+        self.assertFalse(dayz_rotator.rotation_due(persisted, 20000))
+        self.assertNotIn("pending_rotation_at", persisted)
 
     def test_rejects_unsafe_remote_paths(self):
         for value in ("../outside.json", "/absolute/file.json", "custom/../../file.json"):
