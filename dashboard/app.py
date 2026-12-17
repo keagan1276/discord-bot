@@ -355,6 +355,7 @@ def protect_dashboard():
         "role_manager",
         "logs",
         "dayz_rotator",
+        "ai_roast",
     }
 
     if endpoint in selected_required_endpoints:
@@ -1087,6 +1088,43 @@ def commands_page():
     )
     
     
+@app.route("/ai-roast", methods=["GET", "POST"])
+def ai_roast():
+    guild_id = str(session.get("selected_guild_id", "")).strip()
+    if not guild_id:
+        return redirect(url_for("servers"))
+    if request.method == "POST":
+        payload = {
+            "enabled": request.form.get("enabled") == "on",
+            "channel_id": request.form.get("channel_id", "").strip(),
+            "tone": request.form.get("tone", "savage"),
+            "cooldown": request.form.get("cooldown", "30"),
+            "chance": request.form.get("chance", "25"),
+            "excluded_user_ids": request.form.get("excluded_user_ids", ""),
+        }
+        result = bot_api_post(f"/api/dashboard/roast-settings/{guild_id}", payload)
+        if isinstance(result, dict) and result.get("ok"):
+            flash("AI Roast Mode settings saved for this server.", "success")
+        else:
+            flash("Could not save AI Roast Mode: " + str((result or {}).get("error", "Bot API unavailable")), "error")
+        return redirect(url_for("ai_roast"))
+    result = bot_api_get(f"/api/dashboard/roast-settings/{guild_id}") or {}
+    settings = result.get("settings", {}) if isinstance(result, dict) else {}
+    settings = {
+        "enabled": bool(settings.get("enabled", False)),
+        "channel_id": str(settings.get("channel_id", "")),
+        "tone": settings.get("tone", "savage"),
+        "cooldown": settings.get("cooldown", 30),
+        "chance": settings.get("chance", 25),
+        "excluded_user_ids": settings.get("excluded_user_ids", []),
+    }
+    channels = api_json(f"/api/guild/{guild_id}/channels", [])
+    if not isinstance(channels, list):
+        channels = []
+    return render_template("ai_roast.html", settings=settings, channels=channels,
+        ai_configured=bool(result.get("ai_configured", False)) if isinstance(result, dict) else False)
+
+
 @app.route("/economy", methods=["GET", "POST"])
 def economy():
     guild_id = str(session.get("selected_guild_id", "")).strip()
