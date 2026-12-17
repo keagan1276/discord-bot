@@ -1411,7 +1411,7 @@ async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: 
         _dz_add_money(interaction.guild_id, interaction.user.id, amount)
         raise
     await interaction.response.send_message(
-        f"☠️ **Bounty #${bounty_id} placed**\n"
+        f"☠️ **Bounty #{bounty_id} placed**\n"
         f"Target: **{discord.utils.escape_markdown(target_name)}**\n"
         f"Reward: **${amount:,}**\n"
         "The reward is paid automatically to the linked hunter when the killfeed confirms the elimination."
