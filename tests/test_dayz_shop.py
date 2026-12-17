@@ -24,7 +24,8 @@ class DayZShopTests(unittest.TestCase):
         )
 
     def test_dashboard_catalogue_contains_common_categories(self):
-        self.assertIn("Clothing & Gear", dayz_shop.CATALOG)
+        self.assertIn("Clothing", dayz_shop.CATALOG)
+        self.assertIn("Gun Attachments", dayz_shop.CATALOG)
         self.assertIn("Weapons", dayz_shop.CATALOG)
         self.assertTrue(any(code == "M4A1" for _, code in dayz_shop.CATALOG["Weapons"]))
 
