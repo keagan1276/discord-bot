@@ -292,8 +292,56 @@ def _resolve_remote_delivery_paths(config, settings):
     config_relative = dayz_rotator.safe_remote_path(
         settings.get("config_file", "dayzxb/config/cfggameplay.json")
     )
-    remote_config_path = posixpath.join(server_root, config_relative)
-    return remote_config_path, remote_custom_directory
+    configured_path = posixpath.join(server_root, config_relative)
+    configured_directory = posixpath.dirname(configured_path)
+    config_name = posixpath.basename(config_relative)
+
+    # Verify the configured cfggameplay path against Nitrado's actual directory
+    # listings. The mission JSON folder and cfggameplay folder are not always
+    # under the same branch of ftproot on Xbox servers.
+    candidate_directories = [
+        configured_directory,
+        posixpath.join(server_root, "dayzxb", "config"),
+        posixpath.join(server_root, "dayzxb_missions", "dayzOffline.enoch"),
+        posixpath.dirname(remote_custom_directory),
+    ]
+    try:
+        bookmarks = dayz_sources._api_file_bookmarks(config)
+    except Exception:
+        bookmarks = []
+    for bookmark in bookmarks:
+        if isinstance(bookmark, str):
+            candidate = bookmark
+        elif isinstance(bookmark, dict):
+            candidate = bookmark.get("path") or bookmark.get("directory") or bookmark.get("dir")
+        else:
+            candidate = ""
+        candidate = str(candidate or "").strip().replace("\\\\", "/").rstrip("/")
+        if candidate.startswith(server_root + "/"):
+            candidate_directories.append(candidate)
+
+    checked = []
+    for directory in dict.fromkeys(candidate_directories):
+        if not directory:
+            continue
+        try:
+            entries = dayz_sources._api_list_files(config, directory)
+        except Exception:
+            continue
+        checked.append(directory)
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            entry_name = str(entry.get("name") or posixpath.basename(str(entry.get("path") or "")))
+            if entry_name.casefold() == config_name.casefold():
+                path = dayz_sources._entry_remote_path(entry, directory)
+                if path.startswith(server_root + "/"):
+                    return path, remote_custom_directory
+
+    raise RuntimeError(
+        "Couldn't find cfggameplay.json in the configured Nitrado folders. "
+        "Checked: " + ", ".join(checked[:8])
+    )
 
 
 def prepare_delivery(config, queue_path, guild_id, order):
