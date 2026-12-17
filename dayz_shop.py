@@ -1,12 +1,16 @@
 """DayZ Xbox shop catalogue and persistent order queue."""
+import asyncio
 import json
 import os
+import posixpath
 import secrets
 import threading
 from pathlib import Path
 
 import discord
 from discord import app_commands
+import dayz_sources
+import dayz_rotator
 
 _LOCK = threading.RLock()
 
@@ -263,6 +267,59 @@ def restock_item(path, guild_id, item_key):
             _write(path, data)
 
 
+def prepare_delivery(config, queue_path, guild_id, order):
+    """Upload a one-time shop object-spawner file and register it for the next restart."""
+    settings = config.get("json_rotator", {}) if isinstance(config, dict) else {}
+    if not isinstance(settings, dict): settings = {}
+    config_path = dayz_rotator.safe_remote_path(settings.get("config_file", "dayzxb/config/cfggameplay.json"))
+    custom_directory = dayz_rotator.safe_remote_path(settings.get("custom_directory", "dayzxb_missions/dayzOffline.enoch/custom"))
+    order_id = str(order.get("id", "")).strip()
+    if not order_id or not order_id.isalnum(): raise ValueError("The order has an invalid ID.")
+    filename = "dpp_shop_order_" + order_id + ".json"
+    remote_path = posixpath.join(custom_directory, filename)
+    mission_path = "custom/" + filename
+    raw = dayz_sources._api_download_file(config, config_path)
+    gameplay = dayz_rotator.validate_json_text(raw, "cfggameplay.json")
+    if not isinstance(gameplay, dict): raise ValueError("cfggameplay.json must contain a JSON object.")
+    worlds = gameplay.setdefault("WorldsData", {})
+    if not isinstance(worlds, dict): raise ValueError("cfggameplay.json WorldsData must be an object.")
+    spawners = worlds.setdefault("objectSpawnersArr", [])
+    if not isinstance(spawners, list): raise ValueError("WorldsData.objectSpawnersArr must be an array.")
+    if mission_path in [str(value) for value in spawners]: raise ValueError("This order is already registered for spawning.")
+    payload = build_spawner_payload([order])
+    if not payload["Objects"]: raise ValueError("This order contains no spawnable objects.")
+    dayz_sources._api_write_file(config, remote_path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    worlds["objectSpawnersArr"] = list(spawners) + [mission_path]
+    dayz_sources._api_write_file(config, config_path, json.dumps(gameplay, ensure_ascii=False, indent=4) + "\n")
+    with _LOCK:
+        queue_data = _read(queue_path)
+        orders = _guild(queue_data, guild_id).setdefault("orders", [])
+        saved = next((entry for entry in orders if str(entry.get("id")) == order_id), None)
+        if not saved or saved.get("status") != "queued": raise ValueError("Queued order could not be found.")
+        saved["spawner_path"] = mission_path
+        saved["remote_spawner_path"] = remote_path
+        saved["prepared_at"] = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        _write(queue_path, queue_data)
+    return {"spawner_path": mission_path, "remote_spawner_path": remote_path}
+
+def finalize_deliveries(config, queue_path, guild_id):
+    """Unregister queued shop JSONs after a detected restart and mark orders delivered."""
+    queued = [o for o in list_orders(queue_path, guild_id, status="queued") if o.get("spawner_path")]
+    if not queued: return {"delivered": [], "removed_paths": []}
+    settings = config.get("json_rotator", {}) if isinstance(config, dict) else {}
+    if not isinstance(settings, dict): settings = {}
+    config_path = dayz_rotator.safe_remote_path(settings.get("config_file", "dayzxb/config/cfggameplay.json"))
+    gameplay = dayz_rotator.validate_json_text(dayz_sources._api_download_file(config, config_path), "cfggameplay.json")
+    if not isinstance(gameplay, dict): raise ValueError("cfggameplay.json must contain a JSON object.")
+    worlds = gameplay.setdefault("WorldsData", {})
+    if not isinstance(worlds, dict): raise ValueError("cfggameplay.json WorldsData must be an object.")
+    spawners = worlds.setdefault("objectSpawnersArr", [])
+    if not isinstance(spawners, list): raise ValueError("WorldsData.objectSpawnersArr must be an array.")
+    paths = {str(o["spawner_path"]) for o in queued}
+    worlds["objectSpawnersArr"] = [str(v) for v in spawners if str(v) not in paths]
+    dayz_sources._api_write_file(config, config_path, json.dumps(gameplay, ensure_ascii=False, indent=4) + "\n")
+    delivered = [update_order(queue_path, guild_id, o["id"], "delivered") for o in queued]
+    return {"delivered": delivered, "removed_paths": sorted(paths)}
 def build_spawner_payload(orders):
     objects = []
     for order in orders:
