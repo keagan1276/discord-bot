@@ -7444,13 +7444,15 @@ async def setwelcome(
     if not interaction.user.guild_permissions.administrator:
         return await interaction.response.send_message("Admin only", ephemeral=True)
 
-    data = get_welcome_settings()
-    data[str(interaction.guild.id)] = {
-        "channel": channel.id,
+    data = _guild_feature_read(WELCOME_FILE, interaction.guild.id, {})
+    data.update({
+        "guild_id": str(interaction.guild.id),
+        "enabled": True,
+        "channel": str(channel.id),
         "message": message,
         "image": image_url
-    }
-    update_welcome_settings(data)
+    })
+    _guild_feature_write(WELCOME_FILE, interaction.guild.id, data)
     await interaction.response.send_message("✅ Welcome message set")
 
 @tree.command(name="removewelcome")
@@ -7458,9 +7460,7 @@ async def removewelcome(interaction: discord.Interaction):
     if not interaction.user.guild_permissions.administrator:
         return await interaction.response.send_message("Admin only", ephemeral=True)
 
-    data = get_welcome_settings()
-    data.pop(str(interaction.guild.id), None)
-    update_welcome_settings(data)
+    _guild_feature_write(WELCOME_FILE, interaction.guild.id, {})
     await interaction.response.send_message("✅ Welcome removed")
 
 # ------------------- REMOVE ALL MESSAGES -------------------
@@ -7517,9 +7517,10 @@ async def on_member_join(member):
         }
     )
 
-    # Existing welcome system
-    all_welcome = get_welcome_settings()
-    welcome_data = all_welcome.get(str(member.guild.id)) if str(member.guild.id) in all_welcome else all_welcome
+    # Welcome settings are stored in the per-guild {"guilds": {guild_id: ...}}
+    # structure. Read this guild's entry explicitly; treating the wrapper as
+    # the settings made channel/message lookups empty and silently skipped joins.
+    welcome_data = _guild_feature_read(WELCOME_FILE, member.guild.id, {})
     if welcome_data and welcome_data.get("enabled", True):
         channel_value = welcome_data.get("channel", welcome_data.get("channel_id", ""))
         channel = member.guild.get_channel(int(channel_value)) if str(channel_value).isdigit() else None
