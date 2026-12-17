@@ -132,6 +132,43 @@ def list_json_files(config, directory):
         posixpath.join(instance_root, config_directory, directory)
         if config_directory else "",
     ))
+
+    # Ask Nitrado for its own file-browser bookmarks. These are the server's
+    # authoritative navigation roots and can differ from the FTP/noftp path.
+    bookmark_paths = []
+    try:
+        bookmarks = dayz_sources._api_file_bookmarks(config)
+        for bookmark in bookmarks:
+            if isinstance(bookmark, str):
+                value = bookmark
+            elif isinstance(bookmark, dict):
+                value = (
+                    bookmark.get("path") or bookmark.get("directory")
+                    or bookmark.get("dir") or bookmark.get("remote_path")
+                )
+            else:
+                value = None
+            value = str(value or "").strip().replace("\\", "/").rstrip("/")
+            if value:
+                bookmark_paths.append(value)
+        print(
+            "DayZ Nitrado file-server bookmarks: "
+            f"count={len(bookmark_paths)}; paths={bookmark_paths[:20]!r}"
+        )
+    except Exception as exc:
+        print(f"DayZ Nitrado file-server bookmarks unavailable: {exc}")
+
+    # Probe the configured folder and its parents, plus the API's filesystem
+    # roots. All operations here are GET/list requests only.
+    parent = directory
+    while "/" in parent:
+        parent = posixpath.dirname(parent)
+        if parent:
+            candidates.append(parent)
+    candidates.extend(("/", ".", instance_root))
+    candidates.extend(bookmark_paths)
+    for bookmark_path in bookmark_paths:
+        candidates.append(posixpath.join(bookmark_path, directory.lstrip("/")))
     candidates = list(dict.fromkeys(
         item.strip("/") if item and not item.startswith("/") else item
         for item in candidates if item
@@ -168,6 +205,32 @@ def list_json_files(config, directory):
             name = posixpath.basename(path)
             if not name.lower().startswith("dpp_rotator_"):
                 files[name] = path
+
+        # Some Nitrado servers return an empty normal listing for a folder
+        # while the recursive search endpoint still finds its contents.
+        try:
+            search_entries = dayz_sources._api_search_files(config, candidate, "*.json")
+            search_hits = []
+            for entry in search_entries:
+                path = dayz_sources._entry_remote_path(entry, candidate)
+                if not path or not path.lower().endswith(".json"):
+                    continue
+                if posixpath.normpath(posixpath.dirname(path)) != posixpath.normpath(candidate):
+                    continue
+                name = posixpath.basename(path)
+                if not name.lower().startswith("dpp_rotator_"):
+                    files[name] = path
+                    search_hits.append(name)
+            print(
+                "DayZ JSON rotator recursive search: "
+                f"candidate={candidate!r}; hit_count={len(search_hits)}; "
+                f"sample={search_hits[:10]!r}"
+            )
+        except Exception as exc:
+            print(
+                "DayZ JSON rotator recursive search unavailable: "
+                f"candidate={candidate!r}; error={str(exc)[:240]}"
+            )
 
     if not files and errors and len(errors) == len(candidates):
         raise RuntimeError(
