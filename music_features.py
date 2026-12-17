@@ -322,10 +322,11 @@ def register_music_commands(bot):
             tracks = list(result or [])
             return "direct", tracks[:1]
 
-        sources = (
-            ("YouTube", wavelink.TrackSource.YouTube),
-            ("YouTube Music", wavelink.TrackSource.YouTubeMusic),
-        )
+        # The Lavalink plugin's regular YouTube search is backed by several
+        # playback-capable clients. Avoid ytmsearch here: it requires a
+        # separate MUSIC search client, which this Lavalink instance does not
+        # currently initialise reliably.
+        sources = (("YouTube", wavelink.TrackSource.YouTube),)
         results = await asyncio.gather(
             *(
                 asyncio.wait_for(
