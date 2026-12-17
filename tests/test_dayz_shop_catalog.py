@@ -16,14 +16,14 @@ class DayZShopCatalogTests(unittest.TestCase):
 
     def test_catalogue_contains_union_of_all_four_vanilla_maps(self):
         payload = json.loads(Path("dayz_shop_catalog.json").read_text(encoding="utf-8"))
-        total = sum(len(items) for items in dayz_shop.CATALOG.values())
-        self.assertEqual(total, 2466)
         self.assertEqual(len(dayz_shop.CATALOG_META), 2466)
         self.assertEqual(payload["map_totals"], {
             "Chernarus": 2389, "Livonia": 2398, "Sakhal": 2410, "Nasdara": 2427
         })
+        self.assertEqual(set(payload["source_files"]), {"Chernarus", "Livonia", "Sakhal", "Nasdara"})
         classnames = [classname for items in dayz_shop.CATALOG.values() for _, classname in items]
         self.assertEqual(len(classnames), len(set(classnames)))
+        self.assertTrue(set(classnames).issubset(dayz_shop.PURCHASABLE_CLASSNAMES))
 
     def test_every_catalogue_entry_records_its_map_availability(self):
         expected_maps = {"Chernarus", "Livonia", "Sakhal", "Nasdara"}
@@ -39,6 +39,10 @@ class DayZShopCatalogTests(unittest.TestCase):
             self.assertIn(classname, dayz_shop.CATALOG_META)
         self.assertIn("Nasdara", dayz_shop.CATALOG_META["Land_House_1M1"]["maps"])
         self.assertIn("Sakhal", dayz_shop.CATALOG_META["MK4Optic_black"]["maps"])
+        self.assertIn("MK4Optic_black", dayz_shop.PURCHASABLE_CLASSNAMES)
+        self.assertIn("MorseCodeLeaflet_Blood", dayz_shop.PURCHASABLE_CLASSNAMES)
+        self.assertIn("FoxPelt", dayz_shop.PURCHASABLE_CLASSNAMES)
+        self.assertNotIn("Land_House_1M1", dayz_shop.PURCHASABLE_CLASSNAMES)
 
     def test_exact_colour_variants_are_available(self):
         clothing = {classname for _, classname in dayz_shop.CATALOG["Clothing"]}
@@ -64,7 +68,6 @@ class DayZShopCatalogTests(unittest.TestCase):
         self.assertNotIn("Animal_BosTaurusF_Brown", dayz_shop.PURCHASABLE_CLASSNAMES)
         self.assertNotIn("Land_Container_1Aoh_DE", dayz_shop.PURCHASABLE_CLASSNAMES)
         self.assertNotIn("Land_House_1M1", dayz_shop.PURCHASABLE_CLASSNAMES)
-        self.assertIn("FoxPelt", dayz_shop.PURCHASABLE_CLASSNAMES)
 
 
 if __name__ == "__main__":
