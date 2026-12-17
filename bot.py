@@ -1144,6 +1144,27 @@ def _dz_wallet_balance(guild_id, uid):
     return int(record.get("wallet", 0) or 0)
 
 
+def _dz_shop_position(guild_id, user_id):
+    guild_dayz = dayz_guild_data(guild_id)
+    linked_names = {str(name).casefold() for name, discord_id in guild_dayz.get("player_links", {}).items() if str(discord_id) == str(user_id)}
+    server = _dz_stats().get("servers", {}).get(str(guild_id), {})
+    positions = server.get("positions", {})
+    matches = []
+    for guid, record in guild_dayz.get("playtime", {}).items():
+        if str(record.get("discord_id", "")) == str(user_id):
+            position = positions.get(str(guid))
+            if position:
+                matches.append((float(position.get("updated_at", 0)), position))
+    for name, record in server.get("players", {}).items():
+        if str(name).casefold() in linked_names:
+            position = positions.get(str(record.get("guid", "")))
+            if position:
+                matches.append((float(position.get("updated_at", 0)), position))
+    if not matches:
+        return None
+    return dict(max(matches, key=lambda item: item[0])[1])
+
+
 dayz_shop.register_commands(
     bot,
     shop_path=DAYZ_SHOP_FILE,
@@ -1151,6 +1172,8 @@ dayz_shop.register_commands(
     balance_fn=_dz_wallet_balance,
     debit_fn=_dz_take_money,
     credit_fn=_dz_add_money,
+    config_fn=_dz_config,
+    position_fn=_dz_shop_position,
 )
 
 def _dz_update_stats(root,gid,event):
@@ -1374,6 +1397,11 @@ async def dayz_log_loop():
                                 rotator_state["pending_reset_file"] = filename
                                 rotator_state["pending_rotation_at"] = time.time() + 180
                                 rotator_state["pending_rotation"] = True
+                            queued_shop_orders = dayz_shop.list_orders(
+                                DAYZ_SPAWN_QUEUE_FILE, gid, status="queued"
+                            )
+                            if any(order.get("spawner_path") for order in queued_shop_orders):
+                                server_state["pending_shop_finalize_at"] = time.time() + 180
                             await _dz_post(config, {
                                 "type": "server_reset",
                                 "log_file": filename,
@@ -1562,6 +1590,25 @@ async def dayz_log_loop():
                 rotator_state["active"] = False
                 rotator_state["pending_rotation"] = False
                 changed = True
+
+            shop_finalize_at = float(server_state.get("pending_shop_finalize_at", 0) or 0)
+            if shop_finalize_at and now >= shop_finalize_at:
+                try:
+                    shop_result = await asyncio.to_thread(
+                        dayz_shop.finalize_deliveries, config, DAYZ_SPAWN_QUEUE_FILE, gid
+                    )
+                    server_state.pop("pending_shop_finalize_at", None)
+                    changed = True
+                    if shop_result.get("delivered"):
+                        print(
+                            f"DayZ JSON shop delivered {len(shop_result['delivered'])} order(s) "
+                            f"after restart for guild {gid}."
+                        )
+                except Exception as shop_error:
+                    server_state["pending_shop_finalize_at"] = now + 60
+                    server_state["shop_delivery_error"] = str(shop_error)[:500]
+                    changed = True
+                    print(f"DayZ JSON shop delivery finalization error for guild {gid}: {shop_error}")
 
             known_positions = stats["servers"].setdefault(
                 str(gid), {"players": {}, "positions": {}}
