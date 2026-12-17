@@ -10,16 +10,35 @@ class DayZShopCatalogTests(unittest.TestCase):
         expected = {
             "Weapons", "Gun Attachments", "Storage", "Magazines",
             "Ammunition", "Clothing", "Building Supplies", "Medical",
-            "Explosives", "Miscellaneous",
+            "Explosives", "Miscellaneous", "Vehicle Parts", "Other CE Entries",
         }
         self.assertTrue(expected.issubset(set(dayz_shop.CATALOG)))
 
-    def test_catalogue_contains_every_vanilla_livonia_ce_type(self):
+    def test_catalogue_contains_union_of_all_four_vanilla_maps(self):
+        payload = json.loads(Path("dayz_shop_catalog.json").read_text(encoding="utf-8"))
         total = sum(len(items) for items in dayz_shop.CATALOG.values())
-        self.assertEqual(total, 2398)
-        self.assertEqual(len(dayz_shop.CATALOG_META), 2398)
+        self.assertEqual(total, 2466)
+        self.assertEqual(len(dayz_shop.CATALOG_META), 2466)
+        self.assertEqual(payload["map_totals"], {
+            "Chernarus": 2389, "Livonia": 2398, "Sakhal": 2410, "Nasdara": 2427
+        })
         classnames = [classname for items in dayz_shop.CATALOG.values() for _, classname in items]
         self.assertEqual(len(classnames), len(set(classnames)))
+
+    def test_every_catalogue_entry_records_its_map_availability(self):
+        expected_maps = {"Chernarus", "Livonia", "Sakhal", "Nasdara"}
+        for meta in dayz_shop.CATALOG_META.values():
+            self.assertTrue(meta["maps"])
+            self.assertTrue(set(meta["maps"]).issubset(expected_maps))
+
+    def test_new_map_specific_items_are_available(self):
+        for classname in (
+            "MK4Optic_black", "MorseCodeLeaflet_Blood", "Land_House_1M1",
+            "Land_ContainerLocked_Blue_DE", "Ammo_40mm_Chemgas", "FoxPelt",
+        ):
+            self.assertIn(classname, dayz_shop.CATALOG_META)
+        self.assertIn("Nasdara", dayz_shop.CATALOG_META["Land_House_1M1"]["maps"])
+        self.assertIn("Sakhal", dayz_shop.CATALOG_META["MK4Optic_black"]["maps"])
 
     def test_exact_colour_variants_are_available(self):
         clothing = {classname for _, classname in dayz_shop.CATALOG["Clothing"]}
@@ -44,6 +63,8 @@ class DayZShopCatalogTests(unittest.TestCase):
     def test_non_item_ce_entities_are_not_purchasable(self):
         self.assertNotIn("Animal_BosTaurusF_Brown", dayz_shop.PURCHASABLE_CLASSNAMES)
         self.assertNotIn("Land_Container_1Aoh_DE", dayz_shop.PURCHASABLE_CLASSNAMES)
+        self.assertNotIn("Land_House_1M1", dayz_shop.PURCHASABLE_CLASSNAMES)
+        self.assertIn("FoxPelt", dayz_shop.PURCHASABLE_CLASSNAMES)
 
 
 if __name__ == "__main__":
