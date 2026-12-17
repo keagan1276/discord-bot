@@ -5923,21 +5923,12 @@ async def on_message(message):
         and not re.match(r"(?is)^(?:dayz|pirate)\b", message.content)
         and str(message.author.id) not in set(map(str, roast_settings.get("excluded_user_ids", [])))
     ):
-        now = time.monotonic()
-        cooldown = max(10, min(600, int(roast_settings.get("cooldown", 30) or 30)))
-        user_key = (guild_id, str(message.author.id))
-        last_user = _roast_ai_last_used.get(user_key, 0.0)
-        last_guild = _roast_ai_guild_last_used.get(guild_id, 0.0)
         chance = max(5, min(100, int(roast_settings.get("chance", 25) or 25)))
         if (
             GEMINI_API_KEY
             and len(message.content.strip()) >= 3
-            and now - last_user >= cooldown
-            and now - last_guild >= 4
             and random.randint(1, 100) <= chance
         ):
-            _roast_ai_last_used[user_key] = now
-            _roast_ai_guild_last_used[guild_id] = now
             try:
                 async with message.channel.typing():
                     roast = await asyncio.to_thread(
