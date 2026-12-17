@@ -259,6 +259,28 @@ def register_music_commands(bot):
             log.exception("SoundCloud search failed")
             await interaction.followup.send("Song search failed. Please try again in a moment.", ephemeral=True)
 
+    @bot.tree.command(name="testaudio", description="Play a short test tone to check voice audio")
+    async def music_testaudio(interaction: discord.Interaction):
+        voice = await connect_member(interaction)
+        if voice is None:
+            return
+        if voice.is_playing() or voice.is_paused():
+            await reply(interaction, "Stop the current track with /stop before running the audio test.")
+            return
+        try:
+            tone = discord.FFmpegPCMAudio(
+                "sine=frequency=440:duration=5",
+                before_options="-f lavfi",
+                executable=imageio_ffmpeg.get_ffmpeg_exe(),
+            )
+            voice.play(tone, after=lambda error: log.info(
+                "Voice test tone finished in guild %s (error=%s)", interaction.guild_id, error
+            ))
+            await reply(interaction, "🔊 Playing a 5-second test tone. Can everyone hear it?")
+        except Exception as exc:
+            log.exception("Voice test tone failed in guild %s", interaction.guild_id)
+            await reply(interaction, "⚠️ The voice audio test failed to start: " + _title(exc, 180))
+
     @bot.tree.command(name="pause", description="Pause the current song")
     async def music_pause(interaction: discord.Interaction):
         if not await in_guild(interaction):
@@ -340,4 +362,4 @@ def register_music_commands(bot):
         else:
             await reply(interaction, "Queue cleared. I'm not in a voice channel.")
 
-    log.info("Registered Pirates Music commands: join, play, pause, resume, skip, queue, nowplaying, volume, stop")
+    log.info("Registered Pirates Music commands: join, play, testaudio, pause, resume, skip, queue, nowplaying, volume, stop")
