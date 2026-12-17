@@ -1428,12 +1428,12 @@ async def dayz_log_loop():
                         filename == latest_filename
                         and len(lines) < int(previous_count or 0)
                         and server_state.get("last_reset_signature") != (
-                            filename, len(lines), hashlib.sha256("\\n".join(lines[-3:]).encode()).hexdigest()
+                            filename, len(lines), hashlib.sha256("\n".join(lines[-3:]).encode()).hexdigest()
                         )
                     ):
                         server_state["last_reset_file"] = filename
                         server_state["last_reset_signature"] = (
-                            filename, len(lines), hashlib.sha256("\\n".join(lines[-3:]).encode()).hexdigest()
+                            filename, len(lines), hashlib.sha256("\n".join(lines[-3:]).encode()).hexdigest()
                         )
                         rotator_settings = config.get("json_rotator", {})
                         if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
