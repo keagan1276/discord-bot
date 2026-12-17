@@ -1749,7 +1749,7 @@ def dashboard_dayz_rotator_files(guild_id):
     directory = str(rotator.get("custom_directory", "dayzxb_missions/dayzOffline.enoch/custom") or "dayzxb_missions/dayzOffline.enoch/custom")
     # Migrate the old generic default at read time; do not require the user
     # to find and resave a setting that predates the confirmed Nitrado path.
-    if directory == "custom":
+    if directory in {"custom", "dayzxb/config/custom"}:
         directory = "dayzxb_missions/dayzOffline.enoch/custom"
     try:
         files = dayz_rotator.list_json_files(config, directory)
