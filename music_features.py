@@ -1,4 +1,4 @@
-"""Pirates Music: searchable SoundCloud playback and per-server voice controls."""
+"""Pirates Music: YouTube playback and per-server voice controls."""
 import asyncio
 import ctypes.util
 import logging
@@ -137,28 +137,11 @@ def register_music_commands(bot):
             generation = state["generation"]
 
         try:
-            try:
-                info = await asyncio.to_thread(_extract, track["url"], STREAM_OPTIONS)
-                if info and info.get("entries"):
-                    info = next((entry for entry in info["entries"] if entry), None)
-                if not info or not info.get("url"):
-                    raise RuntimeError("No playable audio stream was returned.")
-            except Exception as source_error:
-                # SoundCloud results can be DRM-protected. Automatically try
-                # the same title on YouTube instead of silently skipping it.
-                log.warning(
-                    "Primary music source failed for %r; trying YouTube fallback: %s",
-                    track["title"], source_error,
-                )
-                fallback = await asyncio.to_thread(
-                    _extract, "ytsearch1:" + track["title"], STREAM_OPTIONS
-                )
-                candidates = (fallback or {}).get("entries") or []
-                info = next((entry for entry in candidates if entry and entry.get("url")), None)
-                if not info:
-                    raise RuntimeError(
-                        "The selected source was unavailable and no playable YouTube result was found."
-                    ) from source_error
+            info = await asyncio.to_thread(_extract, track["url"], STREAM_OPTIONS)
+            if info and info.get("entries"):
+                info = next((entry for entry in info["entries"] if entry and entry.get("url")), None)
+            if not info or not info.get("url"):
+                raise RuntimeError("YouTube did not return a playable audio stream.")
             audio = discord.FFmpegPCMAudio(
                 info["url"], before_options=FFMPEG_BEFORE_OPTIONS, options="-vn",
                 executable=imageio_ffmpeg.get_ffmpeg_exe()
@@ -207,7 +190,7 @@ def register_music_commands(bot):
             for index, track in enumerate(tracks[:5]):
                 options.append(discord.SelectOption(
                     label=_title(track.get("title"), 95),
-                    description=_title(track.get("uploader") or track.get("artist") or "SoundCloud", 90),
+                    description=_title(track.get("uploader") or track.get("channel") or "YouTube", 90),
                     value=str(index),
                 ))
             super().__init__(placeholder="Choose a song to add to the queue…", options=options)
@@ -247,7 +230,7 @@ def register_music_commands(bot):
         _state(interaction.guild_id)["text_channel"] = interaction.channel
         await reply(interaction, f"🏴‍☠️ Joined {voice.channel.name}. Use /play to search for music.")
 
-    @bot.tree.command(name="play", description="Search SoundCloud and choose a song to play")
+    @bot.tree.command(name="play", description="Search YouTube and choose a song to play")
     @app_commands.describe(song="Song title, artist, or search phrase")
     async def music_play(interaction: discord.Interaction, song: str):
         if not await in_guild(interaction):
@@ -257,7 +240,7 @@ def register_music_commands(bot):
             return await reply(interaction, "Join a voice channel first, then use /play.")
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            result = await asyncio.to_thread(_extract, "scsearch5:" + song, SEARCH_OPTIONS)
+            result = await asyncio.to_thread(_extract, "ytsearch5:" + song, SEARCH_OPTIONS)
             tracks = [
                 item for item in (result or {}).get("entries", [])
                 if item and (item.get("webpage_url") or item.get("original_url") or item.get("url"))
@@ -270,7 +253,7 @@ def register_music_commands(bot):
                 ephemeral=True,
             )
         except Exception:
-            log.exception("SoundCloud search failed")
+            log.exception("YouTube search failed")
             await interaction.followup.send("Song search failed. Please try again in a moment.", ephemeral=True)
 
     @bot.tree.command(name="testaudio", description="Play a short test tone to check voice audio")
@@ -288,40 +271,11 @@ def register_music_commands(bot):
                 options="-af volume=6",
                 executable=imageio_ffmpeg.get_ffmpeg_exe(),
             )
-            # discord.py catches OSError inside send_audio_packet, so count at
-            # the lower UDP send_packet layer to distinguish real sends from drops.
-            connection = voice._connection
-            original_send_packet = connection.send_packet
-            sent_packets = [0]
-            send_errors = [0]
-
-            def tracked_send_packet(packet):
-                try:
-                    result = original_send_packet(packet)
-                    sent_packets[0] += 1
-                    return result
-                except OSError:
-                    send_errors[0] += 1
-                    log.exception(
-                        "Discord voice UDP send failed guild=%s endpoint=%s:%s",
-                        interaction.guild_id,
-                        getattr(voice, "endpoint_ip", None),
-                        getattr(voice, "voice_port", None),
-                    )
-                    raise
-
-            connection.send_packet = tracked_send_packet
-
             def test_finished(error):
-                connection.send_packet = original_send_packet
-                log.info(
-                    "Voice test finished guild=%s udp_packets_sent=%s udp_send_errors=%s "
-                    "error=%s udp_endpoint=%s:%s encryption_mode=%s",
-                    interaction.guild_id, sent_packets[0], send_errors[0], error,
-                    getattr(voice, "endpoint_ip", None),
-                    getattr(voice, "voice_port", None),
-                    getattr(voice, "mode", None),
-                )
+                if error:
+                    log.error("Voice test tone failed in guild %s: %s", interaction.guild_id, error)
+                else:
+                    log.info("Voice test tone completed in guild %s", interaction.guild_id)
 
             voice.play(tone, after=test_finished)
             await reply(interaction, "🔊 Playing a 5-second test tone. Can everyone hear it?")
