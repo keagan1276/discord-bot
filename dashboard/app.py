@@ -735,7 +735,13 @@ def _migrate_dashboard_tree(source, destination):
 if os.path.abspath(DASHBOARD_DATA_DIR) != os.path.abspath(LEGACY_BASE_DIR):
     for _filename in os.listdir(LEGACY_BASE_DIR):
         if _filename.endswith(".json"):
-            _migrate_dashboard_tree(os.path.join(LEGACY_BASE_DIR, _filename), os.path.join(DASHBOARD_DATA_DIR, _filename))
+            _legacy_file = os.path.join(LEGACY_BASE_DIR, _filename)
+            _persistent_file = os.path.join(DASHBOARD_DATA_DIR, _filename)
+            if os.path.isfile(_legacy_file) and not os.path.exists(_persistent_file):
+                _tmp_file = _persistent_file + ".migrating"
+                import shutil
+                shutil.copy2(_legacy_file, _tmp_file)
+                os.replace(_tmp_file, _persistent_file)
     for _folder in ("guild_data", "ticket_transcripts"):
         _migrate_dashboard_tree(os.path.join(LEGACY_BASE_DIR, _folder), os.path.join(DASHBOARD_DATA_DIR, _folder))
 
