@@ -3593,7 +3593,7 @@ def dayz_rotator():
 
     defaults = {
         "enabled": False,
-        "custom_directory": "dayzxb/config/custom",
+        "custom_directory": "dayzxb_missions/dayzOffline.enoch/custom",
         "config_file": "dayzxb/config/cfggameplay.json",
         "random_without_repeats": False,
         "backup_enabled": False,
@@ -3605,6 +3605,10 @@ def dayz_rotator():
         "groups": [],
     }
     rotator = {**defaults, **(settings.get("json_rotator") or {})}
+    # Older dashboard builds defaulted to dayzxb/config/custom, but this
+    # Xbox server's actual custom JSON folder is under its mission directory.
+    if rotator.get("custom_directory") in {"custom", "dayzxb/config/custom"}:
+        rotator["custom_directory"] = "dayzxb_missions/dayzOffline.enoch/custom"
     channels = bot_api_get(f"/api/guild/{gid}/channels") or []
     channels = [channel for channel in channels if channel.get("type") in {"text", "news"}]
     file_result = _bot_api_request("GET", f"/api/dashboard/dayz/{gid}/rotator/files", timeout=35) or {}
@@ -3650,7 +3654,11 @@ def dayz_rotator():
 
             rotator.update({
                 "enabled": "rotator_enabled" in request.form,
-                "custom_directory": request.form.get("custom_directory", "custom").strip() or "custom",
+                "custom_directory": (
+                    "dayzxb_missions/dayzOffline.enoch/custom"
+                    if request.form.get("custom_directory", "").strip() in {"", "custom", "dayzxb/config/custom"}
+                    else request.form.get("custom_directory", "").strip()
+                ),
                 "config_file": request.form.get("config_file", "dayzxb/config/cfggameplay.json").strip(),
                 "random_without_repeats": "random_without_repeats" in request.form,
                 "backup_enabled": ("backup_enabled" in request.form or "restore_on_disable" in request.form),
