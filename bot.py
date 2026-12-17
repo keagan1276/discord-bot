@@ -5559,7 +5559,12 @@ _roast_ai_guild_last_used = {}
 
 
 def _pirate_roast_gif_url():
-    """Find a reaction GIF from Tenor's public search without an API key."""
+    """Find a reaction GIF without requiring an external API key.
+
+    Tenor's public HTML changes frequently, so retain a known direct GIF as
+    a fallback instead of silently omitting the reaction when scraping fails.
+    """
+    fallback_gif = "https://media.giphy.com/media/3o6ZsXjFZqROc7t3xy/giphy.gif"
     req = urllib.request.Request(
         "https://tenor.com/search/gaming-funny-reaction-meme-gifs",
         headers={"User-Agent": "Mozilla/5.0 (compatible; PiratesBot/1.0)"},
@@ -5567,13 +5572,20 @@ def _pirate_roast_gif_url():
     try:
         with urllib.request.urlopen(req, timeout=8) as response:
             page = response.read().decode("utf-8", errors="replace")
-        matches = re.findall(r'https://media\.tenor\.com/[^"\s]+?\.gif', page, flags=re.IGNORECASE)
+        # Tenor may HTML/JSON-escape slashes and may serve WebP as well as GIF.
+        page = page.replace("\\/", "/").replace("\\\\", "\\")
+        matches = re.findall(
+            r'https?://media\.tenor\.com/[^"\\\s<>]+?\.(?:gif|webp|png)',
+            page,
+            flags=re.IGNORECASE,
+        )
         urls = list(dict.fromkeys(matches))
-        random.shuffle(urls)
-        return urls[0] if urls else None
+        if urls:
+            return random.choice(urls)
+        print("Pirates AI Roast GIF lookup returned no image URLs; using fallback GIF.")
     except Exception as error:
-        print(f"Pirates AI Roast GIF lookup error: {error}")
-    return None
+        print(f"Pirates AI Roast GIF lookup error; using fallback GIF: {error}")
+    return fallback_gif
 def _pirate_roast_gemini_request(message_text, tone="savage"):
     if not GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY is not configured")
