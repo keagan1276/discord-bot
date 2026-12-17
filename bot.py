@@ -1454,6 +1454,7 @@ async def bounty_payoff(interaction: discord.Interaction):
 
 @tree.command(name="bounty-channel", description="Admin: choose where live bounty location alerts are posted")
 @app_commands.checks.has_permissions(manage_guild=True)
+@app_commands.guild_only()
 async def bounty_channel(interaction: discord.Interaction, channel: discord.TextChannel):
     data = _read_config(DAYZ_FILE, {"servers": {}})
     if not isinstance(data, dict):
@@ -1584,21 +1585,21 @@ async def dayz_log_loop():
                                 continue
                             current_pos = {"x": round(float(logged_player["x"]), 1), "z": round(float(logged_player["z"]), 1), "y": round(float(logged_player.get("y", 0) or 0), 1)}
                             total_for_target = sum(max(0, int(item.get("amount", 0) or 0)) for item in wanted)
-                            for bounty in wanted:
-                                if bounty.get("last_alerted_position") == current_pos:
-                                    continue
-                                alert = (
-                                    "🚨 **BOUNTY LOCATION — " + discord.utils.escape_markdown(player_name) + "**\n"
-                                    + "Active bounty: **$" + format(total_for_target, ",") + "**\n"
-                                    + "Latest logged position: **X " + str(current_pos["x"]) + ", Z " + str(current_pos["z"]) + ", Y " + str(current_pos["y"]) + "**"
-                                )
-                                try:
-                                    await bounty_channel_obj.send(alert, allowed_mentions=discord.AllowedMentions.none())
+                            if all(bounty.get("last_alerted_position") == current_pos for bounty in wanted):
+                                continue
+                            alert = (
+                                "🚨 **BOUNTY LOCATION — " + discord.utils.escape_markdown(player_name) + "**\n"
+                                + "Active bounty: **$" + format(total_for_target, ",") + "**\n"
+                                + "Latest logged position: **X " + str(current_pos["x"]) + ", Z " + str(current_pos["z"]) + ", Y " + str(current_pos["y"]) + "**"
+                            )
+                            try:
+                                await bounty_channel_obj.send(alert, allowed_mentions=discord.AllowedMentions.none())
+                                for bounty in wanted:
                                     bounty["last_alerted_position"] = current_pos
                                     bounty["last_alerted_at"] = time.time()
-                                    bounty_changed = True
-                                except discord.HTTPException as alert_error:
-                                    print("DayZ bounty location alert failed for " + player_name + ": " + str(alert_error))
+                                bounty_changed = True
+                            except discord.HTTPException as alert_error:
+                                print("DayZ bounty location alert failed for " + player_name + ": " + str(alert_error))
                         if bounty_changed:
                             _write_config(DAYZ_BOUNTIES_FILE, bounty_root)
 
