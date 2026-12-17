@@ -41,6 +41,7 @@ from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
 DASHBOARD_API_KEY = os.getenv("DASHBOARD_API_KEY", "")
+TENOR_API_KEY = os.getenv("TENOR_API_KEY", "").strip()
 
 
 def dashboard_authorized():
@@ -468,9 +469,11 @@ def api_roast_settings(guild_id):
                 "tone": str(settings.get("tone", "savage")),
                 "cooldown": int(settings.get("cooldown", 30) or 30),
                 "chance": int(settings.get("chance", 25) or 25),
+                "include_gif": bool(settings.get("include_gif", False)),
                 "excluded_user_ids": list(settings.get("excluded_user_ids", [])),
             },
             "ai_configured": bool(GEMINI_API_KEY),
+            "gif_configured": bool(TENOR_API_KEY),
         })
 
     payload = request.get_json(silent=True) or {}
@@ -509,6 +512,7 @@ def api_roast_settings(guild_id):
         "tone": tone,
         "cooldown": cooldown,
         "chance": chance,
+        "include_gif": bool(payload.get("include_gif", False)),
         "excluded_user_ids": excluded,
     }
     _write_config(ROAST_AI_FILE, root)
@@ -5555,6 +5559,36 @@ _roast_ai_last_used = {}
 _roast_ai_guild_last_used = {}
 
 
+def _pirate_roast_gif_url():
+    """Return a suitable reaction GIF from Tenor, or None when not configured/available."""
+    if not TENOR_API_KEY:
+        return None
+    params = urllib.parse.urlencode({
+        "key": TENOR_API_KEY,
+        "q": "gaming funny reaction meme",
+        "limit": 8,
+        "media_filter": "gif",
+        "contentfilter": "medium",
+    })
+    req = urllib.request.Request(
+        "https://tenor.googleapis.com/v2/search?" + params,
+        headers={"User-Agent": "PiratesBot/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as response:
+            payload = json.loads(response.read().decode("utf-8", errors="replace"))
+        results = payload.get("results", [])
+        random.shuffle(results)
+        for item in results:
+            media = item.get("media_formats", {})
+            gif = media.get("gif", {}).get("url")
+            if gif and str(gif).startswith("https://"):
+                return gif
+    except Exception as error:
+        print(f"Pirates AI Roast GIF lookup error: {error}")
+    return None
+
+
 def _pirate_roast_gemini_request(message_text, tone="savage"):
     if not GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY is not configured")
@@ -5939,11 +5973,21 @@ async def on_message(message):
                 roast = re.sub(r"@(everyone|here)", lambda match: "@" + chr(8203) + match.group(1), roast, flags=re.IGNORECASE)
                 roast = re.sub(r"<@!?\d+>", "[user]", roast)
                 if roast.strip():
-                    await message.reply(
+                    roast_message = await message.reply(
                         roast[:450],
                         mention_author=False,
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
+                    if roast_settings.get("include_gif") and TENOR_API_KEY:
+                        gif_url = await asyncio.to_thread(_pirate_roast_gif_url)
+                        if gif_url:
+                            gif_embed = discord.Embed()
+                            gif_embed.set_image(url=gif_url)
+                            await roast_message.reply(
+                                embed=gif_embed,
+                                mention_author=False,
+                                allowed_mentions=discord.AllowedMentions.none(),
+                            )
             except Exception as error:
                 print(f"Pirates AI Roast error: {error}")
 
