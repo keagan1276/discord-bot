@@ -641,7 +641,7 @@ intents.members = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 tree = bot.tree
 register_dayz_commands(bot)
-from music_features import register_music_commands
+from music_features import register_music_commands, _connect_lavalink
 register_music_commands(bot)
 
 TICKET_CATEGORY_NAME = "Tickets"
@@ -9284,6 +9284,10 @@ async def warn_member_command_error(
 
 @bot.event
 async def on_ready():
+    # Start Lavalink from the bot's primary ready hook so the connection
+    # cannot be missed by a separately registered listener.
+    await _connect_lavalink(bot)
+
     if not getattr(
         bot,
         "_persistent_views_registered",
