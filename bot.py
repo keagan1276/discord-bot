@@ -1378,6 +1378,31 @@ async def dayz_log_loop():
         server_state["last_poll"] = now
         changed = True
         try:
+            # Detect each Nitrado reset, but schedule the JSON change 90 minutes
+            # later so it is uploaded 30 minutes before the next two-hour reset.
+            if now - float(server_state.get("nitrado_status_checked_at", 0) or 0) >= 25:
+                try:
+                    current_status = await asyncio.to_thread(_dz_nitrado_status_snapshot, config)
+                    previous_status = server_state.get("nitrado_status_snapshot", {})
+                    if dayz_rotator.nitrado_restart_detected(previous_status, current_status):
+                        rotator_settings = config.get("json_rotator", {})
+                        if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
+                            rotator_state = server_state.setdefault("json_rotator", {})
+                            marker = current_status.get("last_status_change") or f"{previous_status.get('status')}->{current_status.get('status')}:{int(now)}"
+                            if rotator_state.get("last_nitrado_restart_marker") != marker:
+                                rotator_state["last_nitrado_restart_marker"] = marker
+                                dayz_rotator.queue_rotation_after_reset(rotator_state, now)
+                                rotator_state["pending_reset_file"] = "nitrado-status:" + marker
+                                changed = True
+                                print(
+                                    "DayZ JSON rotator: reset detected; next rotation scheduled "
+                                    "90 minutes later, 30 minutes before the next two-hour reset."
+                                )
+                    server_state["nitrado_status_snapshot"] = current_status
+                    server_state["nitrado_status_checked_at"] = now
+                    changed = True
+                except Exception as status_error:
+                    print(f"DayZ Nitrado status check unavailable for guild {gid}: {status_error}")
             logs = await asyncio.to_thread(_dz_fetch_logs, config)
             seen_by_file = server_state.setdefault("seen_by_file", {})
             # On the first-ever poll, baseline existing archives to avoid
@@ -1436,6 +1461,12 @@ async def dayz_log_loop():
                         new_lines = lines
                         if filename == latest_filename and server_state.get("last_reset_file") != filename:
                             server_state["last_reset_file"] = filename
+                            rotator_settings = config.get("json_rotator", {})
+                            if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
+                                rotator_state = server_state.setdefault("json_rotator", {})
+                                dayz_rotator.queue_rotation_after_reset(rotator_state, time.time())
+                                rotator_state["pending_reset_file"] = filename
+                                changed = True
                             queued_shop_orders = dayz_shop.list_orders(
                                 DAYZ_SPAWN_QUEUE_FILE, gid, status="queued"
                             )
@@ -1474,6 +1505,12 @@ async def dayz_log_loop():
                         server_state["last_reset_signature"] = (
                             filename, len(lines), hashlib.sha256("\n".join(lines[-3:]).encode()).hexdigest()
                         )
+                        rotator_settings = config.get("json_rotator", {})
+                        if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
+                            rotator_state = server_state.setdefault("json_rotator", {})
+                            dayz_rotator.queue_rotation_after_reset(rotator_state, time.time())
+                            rotator_state["pending_reset_file"] = filename
+                            changed = True
                         await _dz_post(config, {
                             "type": "server_reset",
                             "log_file": filename,
@@ -1566,15 +1603,19 @@ async def dayz_log_loop():
                         f"processed {len(new_events)} new event(s)."
                     )
 
-            # Rotate proactively every 90 minutes, giving the two-hour server
-            # reset a 30-minute window to load the new JSON. Schedule state lives
-            # in persistent per-guild storage, so bot redeploys do not reset it.
+            # Initialize once, then rotate 90 minutes after each reset is detected.
+            # This puts verified JSON files in place 30 minutes before the next
+            # two-hour reset. The pending timestamp is persisted across redeploys.
             rotator_settings = config.get("json_rotator", {})
             rotator_state = server_state.setdefault("json_rotator", {})
             if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
                 retry_after = float(rotator_state.get("retry_after", 0) or 0)
-                should_rotate = dayz_rotator.rotation_due(rotator_state, now)
-                if should_rotate and now >= retry_after:
+                should_prepare = not rotator_state.get("initialized")
+                should_rotate = (
+                    rotator_state.get("initialized")
+                    and dayz_rotator.rotation_due(rotator_state, now)
+                )
+                if (should_prepare or should_rotate) and now >= retry_after:
                     previous_paths = list(rotator_state.get("managed_paths", []))
                     try:
                         result = await asyncio.to_thread(
@@ -1640,7 +1681,6 @@ async def dayz_log_loop():
                         continue
                 rotator_state["active"] = False
                 rotator_state["pending_rotation"] = False
-                rotator_state.pop("next_rotation_at", None)
                 changed = True
 
             shop_finalize_at = float(server_state.get("pending_shop_finalize_at", 0) or 0)
