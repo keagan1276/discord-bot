@@ -123,11 +123,28 @@ def register_music_commands(bot):
             generation = state["generation"]
 
         try:
-            info = await asyncio.to_thread(_extract, track["url"], STREAM_OPTIONS)
-            if info and info.get("entries"):
-                info = next((entry for entry in info["entries"] if entry), None)
-            if not info or not info.get("url"):
-                raise RuntimeError("No playable audio stream was returned.")
+            try:
+                info = await asyncio.to_thread(_extract, track["url"], STREAM_OPTIONS)
+                if info and info.get("entries"):
+                    info = next((entry for entry in info["entries"] if entry), None)
+                if not info or not info.get("url"):
+                    raise RuntimeError("No playable audio stream was returned.")
+            except Exception as source_error:
+                # SoundCloud results can be DRM-protected. Automatically try
+                # the same title on YouTube instead of silently skipping it.
+                log.warning(
+                    "Primary music source failed for %r; trying YouTube fallback: %s",
+                    track["title"], source_error,
+                )
+                fallback = await asyncio.to_thread(
+                    _extract, "ytsearch1:" + track["title"], STREAM_OPTIONS
+                )
+                candidates = (fallback or {}).get("entries") or []
+                info = next((entry for entry in candidates if entry and entry.get("url")), None)
+                if not info:
+                    raise RuntimeError(
+                        "The selected source was unavailable and no playable YouTube result was found."
+                    ) from source_error
             audio = discord.FFmpegPCMAudio(
                 info["url"], before_options=FFMPEG_BEFORE_OPTIONS, options="-vn",
                 executable=imageio_ffmpeg.get_ffmpeg_exe()
