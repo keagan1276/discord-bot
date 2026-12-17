@@ -39,6 +39,20 @@ class DayZShopTests(unittest.TestCase):
             {"m4", "apple"},
         )
 
+    def test_admin_only_purchase_is_rechecked_when_order_is_confirmed(self):
+        self.save([
+            {"key": "m4", "classname": "M4A1", "name": "M4-A1", "category": "Weapons",
+             "price": 500, "stock": -1, "who_can_buy": "admin"},
+        ])
+        item = dayz_shop.get_shop(self.shop_path, 123)["items"][0]
+        with self.assertRaises(ValueError):
+            dayz_shop.create_order(self.shop_path, self.queue_path, 123, 456, item, 100, 5, 200)
+        order = dayz_shop.create_order(
+            self.shop_path, self.queue_path, 123, 456, item, 100, 5, 200,
+            user_is_admin=True,
+        )
+        self.assertEqual(order["status"], "queued")
+
     def test_new_shop_is_closed_until_dashboard_enables_it(self):
         shop = dayz_shop.get_shop(self.shop_path, 123)
         self.assertFalse(shop["settings"]["enabled"])
