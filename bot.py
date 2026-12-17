@@ -698,6 +698,21 @@ def _dz_fetch_logs(config):
     """Read logs from the Nitrado File Server API, then FTPS backup."""
     return fetch_dayz_logs(config)
 
+def _dz_nitrado_status_snapshot(config):
+    """Read Nitrado's status and last-status-change marker (read-only)."""
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not service_id.isdigit():
+        raise RuntimeError("Nitrado service ID is missing or invalid.")
+    payload = _dz_api(config, f"/services/{service_id}/gameservers")
+    data = payload.get("data", payload) if isinstance(payload, dict) else {}
+    gameserver = data.get("gameserver", {}) if isinstance(data, dict) else {}
+    if not isinstance(gameserver, dict):
+        raise RuntimeError("Nitrado response did not contain gameserver status.")
+    return {
+        "status": str(gameserver.get("status") or "").strip().casefold(),
+        "last_status_change": str(gameserver.get("last_status_change") or "").strip(),
+    }
+
 def _dz_read(path, default):
     data = _read_config(path, default)
     return data if isinstance(data, dict) else default.copy()
@@ -1333,6 +1348,33 @@ async def dayz_log_loop():
         server_state["last_poll"] = now
         changed = True
         try:
+            # Nitrado's status marker catches restarts even when it reuses the
+            # same .ADM filename and the file is not truncated.
+            if now - float(server_state.get("nitrado_status_checked_at", 0) or 0) >= 25:
+                try:
+                    current_status = await asyncio.to_thread(_dz_nitrado_status_snapshot, config)
+                    previous_status = server_state.get("nitrado_status_snapshot", {})
+                    if dayz_rotator.nitrado_restart_detected(previous_status, current_status):
+                        rotator_settings = config.get("json_rotator", {})
+                        if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
+                            rotator_state = server_state.setdefault("json_rotator", {})
+                            marker = current_status.get("last_status_change") or f"{previous_status.get('status')}->{current_status.get('status')}:{int(now)}"
+                            if rotator_state.get("last_nitrado_restart_marker") != marker:
+                                rotator_state["last_nitrado_restart_marker"] = marker
+                                rotator_state["pending_reset_file"] = "nitrado-status:" + marker
+                                rotator_state["pending_rotation_at"] = now + 180
+                                rotator_state["pending_rotation"] = True
+                                changed = True
+                                print(
+                                    "DayZ JSON rotator: Nitrado restart detected from "
+                                    f"status transition {previous_status.get('status')} -> "
+                                    f"{current_status.get('status')}; rotation queued."
+                                )
+                    server_state["nitrado_status_snapshot"] = current_status
+                    server_state["nitrado_status_checked_at"] = now
+                    changed = True
+                except Exception as status_error:
+                    print(f"DayZ Nitrado status check unavailable for guild {gid}: {status_error}")
             logs = await asyncio.to_thread(_dz_fetch_logs, config)
             seen_by_file = server_state.setdefault("seen_by_file", {})
             # On the first-ever poll, baseline existing archives to avoid
