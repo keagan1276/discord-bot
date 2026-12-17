@@ -34,8 +34,8 @@
       <div class="rotator-config-fields">
       <div class="form-grid two">
         <label>Custom JSON folder
-          <input name="custom_directory" value="{{ rotator.custom_directory }}" placeholder="dayzxb/config/custom" required>
-          <small class="rotator-help">Folder containing your event JSON files. Usually <code>dayzxb/config/custom</code>.</small>
+          <input name="custom_directory" value="{{ rotator.custom_directory }}" placeholder="dayzxb_missions/dayzOffline.enoch/custom" required>
+          <small class="rotator-help">Folder containing your event JSON files. Usually <code>dayzxb_missions/dayzOffline.enoch/custom</code>.</small>
         </label>
         <label>Gameplay config file
           <input name="config_file" value="{{ rotator.config_file }}" placeholder="dayzxb/config/cfggameplay.json" required>
@@ -111,7 +111,7 @@
             <p>We connected to the folder, but it didn't return any <code>.json</code> files.</p>
             <ol>
               <li>Open your Nitrado File Browser.</li>
-              <li>Go to <code>{{ rotator.custom_directory }}</code> (usually <code>dayzxb/config/custom</code>).</li>
+              <li>Go to <code>{{ rotator.custom_directory }}</code> (usually <code>dayzxb_missions/dayzOffline.enoch/custom</code>).</li>
               <li>Upload your event JSON files into that folder.</li>
               <li>Come back here and press <strong>Refresh</strong>.</li>
             </ol>
