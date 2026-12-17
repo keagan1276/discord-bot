@@ -5546,14 +5546,36 @@ async def roleremove(
             "❌ I do not have permission to remove that role.",
             ephemeral=True
         )
+# ------------------- ECONOMY EMBEDS -------------------
+def economy_embed(interaction: discord.Interaction, title: str, description: str = "", colour=None):
+    """Consistent Pirates Bot styling for economy and casino responses."""
+    embed = discord.Embed(
+        title=f"🏴‍☠️ {title}",
+        description=description or None,
+        colour=colour or discord.Color.from_rgb(151, 35, 35)
+    )
+    if interaction.guild:
+        embed.set_author(
+            name=interaction.guild.name,
+            icon_url=interaction.guild.icon.url if interaction.guild.icon else None
+        )
+    embed.set_footer(
+        text=f"Pirates Bot • {interaction.user.display_name}",
+        icon_url=interaction.user.display_avatar.url
+    )
+    return embed
+
+
 # ------------------- ECONOMY -------------------
 @tree.command(name="balance", description="Check balance")
 async def balance(interaction: discord.Interaction):
     users = get_bank(interaction.guild_id)
     u = users.get(str(interaction.user.id), {"wallet": 0, "bank": 0})
-    await interaction.response.send_message(
-        f"💰 Wallet: ${u['wallet']} | 🏦 Bank: ${u['bank']}"
-    )
+    await interaction.response.send_message(embed=economy_embed(
+        interaction, "Your Balance",
+        f"💵 **Wallet**\n` ${u['wallet']:,} `\n\n🏦 **Bank**\n` ${u['bank']:,} `\n\n💰 **Total**\n` ${u['wallet'] + u['bank']:,} `",
+        discord.Color.gold()
+    ))
 
 @tree.command(name="work", description="Work to earn money")
 @app_commands.checks.cooldown(1, 600)
@@ -5564,9 +5586,7 @@ async def work(interaction: discord.Interaction):
     maximum = max(minimum, int(work_config.get("max_reward", 100) or 100))
     earn = random.randint(minimum, maximum)
     update_bank(interaction.guild_id, interaction.user.id, earn)
-    await interaction.response.send_message(
-        f"🛠 You earned ${earn}"
-    )
+    await interaction.response.send_message(embed=economy_embed(interaction, "Work Complete", f"🛠 You earned **${earn:,}**."))
 
 @tree.command(name="daily", description="Claim daily reward")
 @app_commands.checks.cooldown(1, 86400)
@@ -5581,9 +5601,7 @@ async def daily(interaction: discord.Interaction):
         interaction.user.id,
         reward
     )
-    await interaction.response.send_message(
-        f"🎁 You received ${reward}"
-    )
+    await interaction.response.send_message(embed=economy_embed(interaction, "Daily Reward", f"🎁 You received **${reward:,}**.", discord.Color.green()))
 
 @tree.command(name="deposit")
 async def deposit(interaction: discord.Interaction, amount: int):
@@ -5593,7 +5611,7 @@ async def deposit(interaction: discord.Interaction, amount: int):
         return await interaction.response.send_message("❌ Not enough money")
     update_bank(interaction.guild_id, interaction.user.id, -amount)
     update_bank(interaction.guild_id, interaction.user.id, amount, bank=True)
-    await interaction.response.send_message(f"🏦 Deposited ${amount}")
+    await interaction.response.send_message(embed=economy_embed(interaction, "Deposit Successful", f"🏦 Deposited **${amount:,}** into your bank."))
 
 @tree.command(name="withdraw")
 async def withdraw(interaction: discord.Interaction, amount: int):
@@ -5603,7 +5621,7 @@ async def withdraw(interaction: discord.Interaction, amount: int):
         return await interaction.response.send_message("❌ Not enough in bank")
     update_bank(interaction.guild_id, interaction.user.id, -amount, bank=True)
     update_bank(interaction.guild_id, interaction.user.id, amount)
-    await interaction.response.send_message(f"💸 Withdrew ${amount}")
+    await interaction.response.send_message(embed=economy_embed(interaction, "Withdrawal Successful", f"💸 Withdrew **${amount:,}** from your bank."))
 
 @tree.command(name="slots")
 @app_commands.checks.cooldown(1, 30)
@@ -5627,7 +5645,7 @@ async def slots(interaction: discord.Interaction, bet: int):
     else:
         msg = f"{''.join(result)} ❌ Lost ${bet}"
 
-    await interaction.response.send_message(msg)
+    await interaction.response.send_message(embed=economy_embed(interaction, "Slots", msg, discord.Color.gold()))
     
     # =========================================================
 # ADMIN ECONOMY COMMANDS
@@ -6137,9 +6155,7 @@ async def pay(interaction: discord.Interaction, member: discord.Member, amount: 
     update_bank(interaction.guild_id, interaction.user.id, -amount)
     update_bank(interaction.guild_id, member.id, amount)
 
-    await interaction.response.send_message(
-        f"💸 {interaction.user.mention} paid {member.mention} ${amount}"
-    )
+    await interaction.response.send_message(embed=economy_embed(interaction, "Payment Sent", f"💸 {interaction.user.mention} paid {member.mention} **${amount:,}**."))
 
 # ------------------- ROB -------------------
 @tree.command(name="rob", description="Rob another member")
@@ -6159,9 +6175,7 @@ async def rob(interaction: discord.Interaction, member: discord.Member):
     update_bank(interaction.guild_id, member.id, -robbed)
     update_bank(interaction.guild_id, interaction.user.id, robbed)
 
-    await interaction.response.send_message(
-        f"🦹 {interaction.user.mention} robbed {member.mention} for ${robbed}"
-    )
+    await interaction.response.send_message(embed=economy_embed(interaction, "Successful Heist", f"🦹 {interaction.user.mention} robbed {member.mention} for **${robbed:,}**.", discord.Color.orange()))
 
 # ------------------- LEADERBOARD -------------------
 @tree.command(name="leaderboard", description="Top balances")
@@ -6180,7 +6194,7 @@ async def leaderboard(interaction: discord.Interaction):
         total = data["wallet"] + data["bank"]
         msg += f"**{i}.** {name} — ${total}\n"
 
-    await interaction.response.send_message(msg)
+    await interaction.response.send_message(embed=economy_embed(interaction, "Top Balances", msg.replace("🏆 **Leaderboard**\n", ""), discord.Color.gold()))
 
 # ------------------- BLACKJACK -------------------
 class BlackjackView(discord.ui.View):
@@ -6197,10 +6211,7 @@ class BlackjackView(discord.ui.View):
 
     async def update(self, interaction):
         await interaction.response.edit_message(
-            content=(
-                f"🃏 Your hand: {self.player} ({self.value(self.player)})\n"
-                f"Dealer shows: {self.dealer[0]}"
-            ),
+            embed=economy_embed(interaction, "Blackjack", f"🃏 **Your hand:** {self.player} ({self.value(self.player)})\n🂠 **Dealer shows:** {self.dealer[0]}\n\nChoose **Hit** or **Stand**."),
             view=self
         )
 
@@ -6212,7 +6223,7 @@ class BlackjackView(discord.ui.View):
         if self.value(self.player) > 21:
             update_bank(self.guild_id, self.user.id, -self.bet)
             await interaction.response.edit_message(
-                content=f"💥 Bust! Lost ${self.bet}\nHand: {self.player}",
+                embed=economy_embed(interaction, "Blackjack • Bust", f"💥 You went over 21 and lost **${self.bet:,}**.\n**Final hand:** {self.player} ({self.value(self.player)})", discord.Color.red()),
                 view=None
             )
             self.stop()
@@ -6237,7 +6248,7 @@ class BlackjackView(discord.ui.View):
             update_bank(self.guild_id, self.user.id, -self.bet)
             msg = f"❌ You lost ${self.bet}\nDealer: {self.dealer} ({d})"
 
-        await interaction.response.edit_message(content=msg, view=None)
+        await interaction.response.edit_message(embed=economy_embed(interaction, "Blackjack • Result", msg, discord.Color.gold()), view=None)
         self.stop()
 
 @tree.command(name="blackjack", description="Play blackjack")
@@ -6261,7 +6272,7 @@ async def blackjack(interaction: discord.Interaction, bet: int):
 
     view = BlackjackView(interaction.user, bet, interaction.guild_id)
     await interaction.response.send_message(
-        f"🃏 Your hand: {view.player} ({sum(view.player)})\nDealer shows: {view.dealer[0]}",
+        embed=economy_embed(interaction, "Blackjack", f"🃏 **Your hand:** {view.player} ({sum(view.player)})\n🂠 **Dealer shows:** {view.dealer[0]}\n\nChoose **Hit** or **Stand**."),
         view=view
     )
 
@@ -6302,7 +6313,7 @@ async def roulette(interaction: discord.Interaction, amount: int, choice: str):
     else:
         msg = f"🎡 {winning} ({colors[winning]}) — Lost ${amount}"
 
-    await interaction.response.send_message(msg)
+    await interaction.response.send_message(embed=economy_embed(interaction, "Roulette", msg, discord.Color.gold()))
 
 # ------------------- WELCOME COMMANDS -------------------
 @tree.command(name="setwelcome")
