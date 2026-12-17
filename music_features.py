@@ -234,7 +234,7 @@ def register_music_commands(bot):
             return await reply(interaction, "Join a voice channel first, then use /play.")
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            result = await wavelink.Playable.search("scsearch:" + song)
+            result = await wavelink.Playable.search(song, source=wavelink.TrackSource.SoundCloud)
             tracks = list(result.tracks) if isinstance(result, wavelink.Playlist) else list(result or [])
             tracks = tracks[:5]
             if not tracks:
@@ -245,7 +245,7 @@ def register_music_commands(bot):
                 ephemeral=True,
             )
         except Exception:
-            log.exception("Lavalink YouTube search failed")
+            log.exception("Lavalink SoundCloud search failed")
             await interaction.followup.send("SoundCloud search is temporarily unavailable. Please try again shortly.", ephemeral=True)
 
     @bot.tree.command(name="testaudio", description="Play a short SoundCloud test tone to check voice audio")
@@ -258,7 +258,7 @@ def register_music_commands(bot):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            results = await wavelink.Playable.search("scsearch:440 Hz test tone")
+            results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.SoundCloud)
             if not results:
                 return await interaction.followup.send("I couldn't find a SoundCloud test tone.", ephemeral=True)
             state = _state(interaction.guild_id)
