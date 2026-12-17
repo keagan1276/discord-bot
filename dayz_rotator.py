@@ -6,6 +6,21 @@ import re
 import dayz_sources
 
 
+def nitrado_restart_detected(previous, current):
+    """Detect a Nitrado server returning to started after a status change."""
+    previous = previous if isinstance(previous, dict) else {}
+    current = current if isinstance(current, dict) else {}
+    previous_status = str(previous.get("status") or "").strip().casefold()
+    current_status = str(current.get("status") or "").strip().casefold()
+    if not previous_status or current_status != "started":
+        return False
+    if previous_status != "started":
+        return True
+    previous_change = str(previous.get("last_status_change") or "").strip()
+    current_change = str(current.get("last_status_change") or "").strip()
+    return bool(previous_change and current_change and previous_change != current_change)
+
+
 def safe_remote_path(value):
     """Normalize a server path and reject traversal or control characters."""
     raw = str(value or "").strip().replace("\\", "/")
