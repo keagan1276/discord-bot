@@ -23,7 +23,7 @@ def _load_catalog():
         str(category): [
             (str(item.get("name", item.get("classname", "Item"))), str(item["classname"]))
             for item in entries
-            if isinstance(item, dict) and str(item.get("classname", "")).strip()
+            if isinstance(item, dict) and item.get("purchasable", True) and str(item.get("classname", "")).strip()
         ]
         for category, entries in categories.items()
         if isinstance(entries, list)
