@@ -14,68 +14,23 @@ import dayz_rotator
 
 _LOCK = threading.RLock()
 
-CATALOG = {
-    "Weapons": [
-        ("M4-A1", "M4A1"), ("AKM", "AKM"), ("AK-74", "AK74"),
-        ("AKS-74U", "AKS74U"), ("SKS", "SKS"), ("Mosin 91/30", "Mosin9130"),
-        ("SVD", "SVD"), ("VSS", "VSS"), ("FAL", "FAL"),
-        ("MP5-K", "MP5K"), ("UMP-45", "UMP45"), ("Vaiga", "Vaiga"),
-        ("MP-133", "MP133Shotgun"), ("Mlock-91", "Mlock19"),
-        ("FNX-45", "FNX45"), ("Colt 1911", "Colt1911"),
-        ("CR-75", "CR75"), ("IJ-70", "IJ70"), ("MK II", "MKII"),
-        ("Magnum", "Magnum"), ("Desert Eagle", "Deagle"),
-        ("Repeater", "Repeater"), ("BK-18", "Izh18"),
-    ],
-    "Ammunition": [
-        ("5.56x45mm", "Ammo_556x45"), ("7.62x39mm", "Ammo_762x39"),
-        ("7.62x54mmR", "Ammo_762x54"), (".308 Winchester", "Ammo_308Win"),
-        ("9x19mm", "Ammo_9x19"), (".45 ACP", "Ammo_45ACP"),
-        ("12ga Buckshot", "Ammo_12gaPellets"), ("12ga Slug", "Ammo_12gaSlug"),
-        (".22 LR", "Ammo_22"), (".357 Magnum", "Ammo_357"),
-        ("5.45x39mm", "Ammo_545x39"), ("7.62x51mm", "Ammo_762x51"),
-    ],
-    "Medical": [
-        ("Bandage Dressing", "BandageDressing"), ("Saline Bag IV", "SalineBagIV"),
-        ("Morphine Auto-Injector", "Morphine"), ("Epinephrine Auto-Injector", "Epinephrine"),
-        ("Tetracycline Antibiotics", "TetracyclineAntibiotics"),
-        ("Charcoal Tablets", "CharcoalTablets"), ("Painkiller Tablets", "PainkillerTablets"),
-        ("Disinfectant Alcohol", "DisinfectantAlcohol"), ("Blood Test Kit", "BloodTestKit"),
-        ("Blood Bag", "BloodBagFull"), ("IV Start Kit", "IVStartKit"),
-        ("First Aid Kit", "FirstAidKit"), ("Vitamin Bottle", "VitaminBottle"),
-        ("Splint", "Splint"),
-    ],
-    "Food & Drink": [
-        ("Apple", "Apple"), ("Pear", "Pear"), ("Plum", "Plum"),
-        ("Tomato", "Tomato"), ("Green Pepper", "GreenBellPepper"),
-        ("Zucchini", "Zucchini"), ("Pumpkin", "Pumpkin"),
-        ("Baked Beans", "BakedBeansCan"), ("Spaghetti", "SpaghettiCan"),
-        ("Tactical Bacon", "TacticalBaconCan"), ("Sardines", "SardinesCan"),
-        ("Tuna", "TunaCan"), ("Peaches", "PeachesCan"),
-        ("Cola", "SodaCan_Cola"), ("Pipsi", "SodaCan_Pipsi"),
-        ("Spite", "SodaCan_Spite"), ("Kvass", "SodaCan_Kvass"),
-        ("Water Bottle", "WaterBottle"), ("Canteen", "Canteen"),
-    ],
-    "Clothing & Gear": [
-        ("Plate Carrier", "PlateCarrierVest"), ("Plate Carrier Pouches", "PlateCarrierPouches"),
-        ("Plate Carrier Holster", "PlateCarrierHolster"), ("Ballistic Helmet", "BallisticHelmet_Black"),
-        ("Tactical Helmet", "TacticalHelmet"), ("Combat Boots", "CombatBoots_Black"),
-        ("Tactical Gloves", "TacticalGloves_Black"), ("Assault Backpack", "AssaultBag_Black"),
-        ("Mountain Backpack", "MountainBag_Blue"), ("Hunting Backpack", "HuntingBag"),
-        ("Field Backpack", "FieldBackpack_Black"), ("M65 Jacket", "M65Jacket_Black"),
-        ("Cargo Pants", "CargoPants_Black"), ("Gorka Jacket", "GorkaEJacket_Black"),
-        ("Gorka Pants", "GorkaPants_Black"),
-    ],
-    "Building Supplies": [
-        ("Fence Kit", "FenceKit"), ("Watchtower Kit", "WatchtowerKit"),
-        ("Territory Flag Kit", "TerritoryFlagKit"), ("Wooden Crate", "WoodenCrate"),
-        ("Blue Barrel", "Barrel_Blue"), ("Green Barrel", "Barrel_Green"),
-        ("Sea Chest", "SeaChest"), ("Metal Wire", "MetalWire"),
-        ("Nails", "Nail"), ("Planks", "Plank"), ("Pliers", "Pliers"),
-        ("Shovel", "Shovel"), ("Hatchet", "Hatchet"),
-        ("Combination Lock", "CombinationLock"), ("4-Digit Lock", "CombinationLock4"),
-    ],
-}
+def _load_catalog():
+    """Load the complete, versioned vanilla Livonia item catalogue."""
+    catalog_path = Path(__file__).with_name("dayz_shop_catalog.json")
+    payload = json.loads(catalog_path.read_text(encoding="utf-8"))
+    categories = payload.get("categories", {})
+    return {
+        str(category): [
+            (str(item.get("name", item.get("classname", "Item"))), str(item["classname"]))
+            for item in entries
+            if isinstance(item, dict) and str(item.get("classname", "")).strip()
+        ]
+        for category, entries in categories.items()
+        if isinstance(entries, list)
+    }
 
+
+CATALOG = _load_catalog()
 def _read(path):
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
