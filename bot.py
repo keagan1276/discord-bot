@@ -5567,7 +5567,7 @@ def _pirate_roast_gif_url():
     try:
         with urllib.request.urlopen(req, timeout=8) as response:
             page = response.read().decode("utf-8", errors="replace")
-        matches = re.findall(r"https://media\.tenor\.com/[^\\" ]+?\.gif", page, flags=re.IGNORECASE)
+        matches = re.findall(r'https://media\.tenor\.com/[^"\s]+?\.gif', page, flags=re.IGNORECASE)
         urls = list(dict.fromkeys(matches))
         random.shuffle(urls)
         return urls[0] if urls else None
