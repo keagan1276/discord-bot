@@ -477,15 +477,15 @@ def api_roast_settings(guild_id):
     enabled = bool(payload.get("enabled", False))
     if enabled and not GEMINI_API_KEY:
         return jsonify({"ok": False, "error": "Configure GEMINI_API_KEY on the bot service before enabling AI Roast Mode."}), 400
-    channel_id = str(payload.get("channel_id", "")).strip()
-    if enabled and not channel_id.isdigit():
-        return jsonify({"ok": False, "error": "Choose a valid channel before enabling Roast Mode."}), 400
-    if channel_id:
-        channel = guild.get_channel(int(channel_id)) if channel_id.isdigit() else None
+    channel_id = str(payload.get("channel_id", "*")).strip() or "*"
+    if channel_id.lower() in {"all", "*"}:
+        channel_id = "*"
+    else:
+        if not channel_id.isdigit():
+            return jsonify({"ok": False, "error": "Choose All Channels or a valid text channel."}), 400
+        channel = guild.get_channel(int(channel_id))
         if not isinstance(channel, discord.TextChannel):
-            if enabled:
-                return jsonify({"ok": False, "error": "That channel does not belong to this server."}), 400
-            channel_id = ""
+            return jsonify({"ok": False, "error": "That channel does not belong to this server."}), 400
 
     tone = str(payload.get("tone", "savage")).lower()
     if tone not in {"light", "savage", "chaotic"}:
@@ -5916,7 +5916,7 @@ async def on_message(message):
     if (
         isinstance(roast_settings, dict)
         and roast_settings.get("enabled")
-        and str(message.channel.id) == str(roast_settings.get("channel_id", ""))
+        and (str(roast_settings.get("channel_id", "*")).lower() in {"*", "all", ""} or str(message.channel.id) == str(roast_settings.get("channel_id", "")))
         and not message.author.bot
         and not message.webhook_id
         and not message.content.startswith(("!", "/"))
