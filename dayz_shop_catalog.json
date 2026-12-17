@@ -18991,17 +18991,6 @@
         "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
       },
       {
-        "name": "Bonfire",
-        "classname": "Bonfire",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": false,
-        "deloot": false,
-        "purchasable": false,
-        "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
-      },
-      {
         "name": "Christmas Tree",
         "classname": "ChristmasTree",
         "ce_categories": [],
@@ -19079,45 +19068,6 @@
         "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
       },
       {
-        "name": "Dead Chicken Brown",
-        "classname": "DeadChicken_Brown",
-        "ce_categories": [
-          "food"
-        ],
-        "nominal": null,
-        "min": null,
-        "crafted": true,
-        "deloot": false,
-        "purchasable": false,
-        "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
-      },
-      {
-        "name": "Dead Chicken Spotted",
-        "classname": "DeadChicken_Spotted",
-        "ce_categories": [
-          "food"
-        ],
-        "nominal": null,
-        "min": null,
-        "crafted": true,
-        "deloot": false,
-        "purchasable": false,
-        "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
-      },
-      {
-        "name": "Dead Chicken White",
-        "classname": "DeadChicken_White",
-        "ce_categories": [
-          "food"
-        ],
-        "nominal": null,
-        "min": null,
-        "crafted": true,
-        "deloot": false,
-        "purchasable": false,
-        "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
-      },
-      {
         "name": "Dead Fox",
         "classname": "DeadFox",
         "ce_categories": [],
@@ -19131,39 +19081,6 @@
       {
         "name": "Dead Lizard",
         "classname": "DeadLizard",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": true,
-        "deloot": false,
-        "purchasable": false,
-        "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
-      },
-      {
-        "name": "Fireplace",
-        "classname": "Fireplace",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": true,
-        "deloot": false,
-        "purchasable": false,
-        "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
-      },
-      {
-        "name": "Fireplace Fire Barrel",
-        "classname": "FireplaceFireBarrel",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": true,
-        "deloot": false,
-        "purchasable": false,
-        "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
-      },
-      {
-        "name": "Fireplace Indoor",
-        "classname": "FireplaceIndoor",
         "ce_categories": [],
         "nominal": null,
         "min": null,
@@ -21233,17 +21150,6 @@
         "nominal": null,
         "min": null,
         "crafted": false,
-        "deloot": false,
-        "purchasable": false,
-        "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
-      },
-      {
-        "name": "Oven Indoor",
-        "classname": "OvenIndoor",
-        "ce_categories": [],
-        "nominal": null,
-        "min": null,
-        "crafted": true,
         "deloot": false,
         "purchasable": false,
         "purchase_note": "CE entity or world object; listed for completeness but not offered for player purchase."
