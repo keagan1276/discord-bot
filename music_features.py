@@ -1,4 +1,4 @@
-"""Pirates Music: YouTube-only playback through a dedicated Lavalink node."""
+"""Pirates Music: SoundCloud playback through a dedicated Lavalink node."""
 import asyncio
 import logging
 import os
@@ -31,7 +31,7 @@ async def _connect_lavalink(bot):
     uri = os.getenv("LAVALINK_URI", "http://lavalink.railway.internal:2333")
     password = os.getenv("LAVALINK_PASSWORD")
     if not password:
-        log.error("LAVALINK_PASSWORD is missing; YouTube music is unavailable.")
+        log.error("LAVALINK_PASSWORD is missing; SoundCloud music is unavailable.")
         return
     async with _node_lock:
         if getattr(bot, "_pirates_lavalink_ready", False):
@@ -168,7 +168,7 @@ def register_music_commands(bot):
             state["current"] = None
         await announce(
             guild_id,
-            "⚠️ YouTube couldn't provide audio for that video. I'll try the next queued song; choose another search result if the queue is empty.",
+            "⚠️ SoundCloud couldn't provide audio for that track. I'll try the next queued song; choose another search result if the queue is empty.",
         )
         await start_next(guild_id)
 
@@ -186,7 +186,7 @@ def register_music_commands(bot):
             options = [
                 discord.SelectOption(
                     label=_title(track.title, 95),
-                    description=_title(getattr(track, "author", None) or "YouTube", 90),
+                    description=_title(getattr(track, "author", None) or "SoundCloud", 90),
                     value=str(index),
                 )
                 for index, track in enumerate(tracks[:5])
@@ -222,9 +222,9 @@ def register_music_commands(bot):
         if player is None:
             return
         _state(interaction.guild_id)["text_channel"] = interaction.channel
-        await reply(interaction, f"🏴‍☠️ Joined {player.channel.name}. Use /play to search YouTube.")
+        await reply(interaction, f"🏴‍☠️ Joined {player.channel.name}. Use /play to search SoundCloud.")
 
-    @bot.tree.command(name="play", description="Search YouTube and choose a song to play")
+    @bot.tree.command(name="play", description="Search SoundCloud and choose a song to play")
     @app_commands.describe(song="Song title, artist, or search phrase")
     async def music_play(interaction: discord.Interaction, song: str):
         if not await in_guild(interaction):
@@ -234,21 +234,21 @@ def register_music_commands(bot):
             return await reply(interaction, "Join a voice channel first, then use /play.")
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            result = await wavelink.Playable.search(song, source=wavelink.TrackSource.YouTube)
+            result = await wavelink.Playable.search("scsearch:" + song)
             tracks = list(result.tracks) if isinstance(result, wavelink.Playlist) else list(result or [])
             tracks = tracks[:5]
             if not tracks:
-                return await interaction.followup.send("I couldn't find matching YouTube songs. Try another search.", ephemeral=True)
+                return await interaction.followup.send("I couldn't find matching SoundCloud tracks. Try another search.", ephemeral=True)
             await interaction.followup.send(
-                f"YouTube results for **{_title(song, 150)}** — choose one:",
+                f"SoundCloud results for **{_title(song, 150)}** — choose one:",
                 view=SearchResultsView(tracks, interaction.user.id),
                 ephemeral=True,
             )
         except Exception:
             log.exception("Lavalink YouTube search failed")
-            await interaction.followup.send("YouTube search is temporarily unavailable. Please try again shortly.", ephemeral=True)
+            await interaction.followup.send("SoundCloud search is temporarily unavailable. Please try again shortly.", ephemeral=True)
 
-    @bot.tree.command(name="testaudio", description="Play a short YouTube test tone to check voice audio")
+    @bot.tree.command(name="testaudio", description="Play a short SoundCloud test tone to check voice audio")
     async def music_testaudio(interaction: discord.Interaction):
         player = await connect_member(interaction)
         if player is None:
@@ -258,18 +258,18 @@ def register_music_commands(bot):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.YouTube)
+            results = await wavelink.Playable.search("scsearch:440 Hz test tone")
             if not results:
-                return await interaction.followup.send("I couldn't find a YouTube test tone.", ephemeral=True)
+                return await interaction.followup.send("I couldn't find a SoundCloud test tone.", ephemeral=True)
             state = _state(interaction.guild_id)
             state["text_channel"] = interaction.channel
             async with _locks[interaction.guild_id]:
                 state["queue"].append(results[0])
-            await interaction.followup.send("🔊 Queued a YouTube test tone.", ephemeral=True)
+            await interaction.followup.send("🔊 Queued a SoundCloud test tone.", ephemeral=True)
             await start_next(interaction.guild_id)
         except Exception:
-            log.exception("YouTube test tone failed")
-            await interaction.followup.send("The YouTube audio test could not start.", ephemeral=True)
+            log.exception("SoundCloud test tone failed")
+            await interaction.followup.send("The SoundCloud audio test could not start.", ephemeral=True)
 
     @bot.tree.command(name="pause", description="Pause the current song")
     async def music_pause(interaction: discord.Interaction):
