@@ -3493,6 +3493,37 @@ def dayz_rotator():
 
     if request.method == "POST":
         action = request.form.get("action", "save")
+        if action == "upload_json":
+            uploads = request.files.getlist("json_files")
+            if not uploads or not any(item and item.filename for item in uploads):
+                flash("Choose at least one JSON file to upload.", "warning")
+                return redirect(url_for("dayz_rotator"))
+            import base64
+            uploaded_count = 0
+            for item in uploads:
+                if not item or not item.filename:
+                    continue
+                filename = os.path.basename(item.filename)
+                raw_bytes = item.read(5 * 1024 * 1024 + 1)
+                if len(raw_bytes) > 5 * 1024 * 1024:
+                    flash(f"{filename}: files must be 5 MB or smaller.", "warning")
+                    continue
+                try:
+                    encoded = base64.b64encode(raw_bytes).decode("ascii")
+                    result = _bot_api_request(
+                        "POST", f"/api/dashboard/dayz/{gid}/rotator/files",
+                        payload={"filename": filename, "content_base64": encoded},
+                        timeout=45,
+                    )
+                    if not result or not result.get("ok"):
+                        flash(f"{filename}: {((result or {}).get('error') or 'Upload failed')[:180]}", "warning")
+                    else:
+                        uploaded_count += 1
+                except Exception as error:
+                    flash(f"{filename}: {str(error)[:180]}", "warning")
+            if uploaded_count:
+                flash(f"Uploaded {uploaded_count} JSON file(s) to your dashboard library.", "success")
+            return redirect(url_for("dayz_rotator"))
         if action == "save":
             group_name = request.form.get("group_name", "").strip()[:64]
             selected_files = [
