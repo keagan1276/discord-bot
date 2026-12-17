@@ -2063,232 +2063,76 @@ def moderation():
         ),
         selected_guild_id=guild_id
     )
-@app.route(
-    "/command-settings",
-    methods=["GET", "POST"]
-)
+@app.route("/command-settings", methods=["GET", "POST"])
 def command_settings():
-    guild_id = str(
-        session.get("selected_guild_id", "")
-    ).strip()
-
+    guild_id = str(session.get("selected_guild_id", "")).strip()
     if not guild_id:
         return redirect(url_for("servers"))
-
-    commands_data = bot_api_get(
-        "/api/commands"
-    ) or {
-        "prefix_commands": [],
-        "slash_commands": []
-    }
-
-    default_data = {
-        "guilds": {}
-    }
-
-    command_permissions = load_or_create_json(
-        COMMAND_PERMISSIONS_FILE,
-        default_data
-    )
-
-    guilds = command_permissions.setdefault(
-        "guilds",
-        {}
-    )
-
-    guild_settings = guilds.setdefault(
-        guild_id,
-        {
-            "commands": {}
-        }
-    )
-
-    command_rules = guild_settings.setdefault(
-        "commands",
-        {}
-    )
-
-    all_commands = []
-
-    for command in commands_data.get(
-        "slash_commands",
-        []
-    ):
-        all_commands.append({
-            "name": command.get("name", ""),
-            "description": command.get(
-                "description",
-                "No description"
-            ),
-            "type": "slash"
-        })
-
-    for command in commands_data.get(
-        "prefix_commands",
-        []
-    ):
-        command_name = command.get(
-            "name",
-            ""
-        )
-
-        if not any(
-            existing["name"] == command_name
-            for existing in all_commands
-        ):
-            all_commands.append({
-                "name": command_name,
-                "description": command.get(
-                    "description",
-                    "No description"
-                ),
-                "type": "prefix"
-            })
-
+    commands_data = bot_api_get("/api/commands") or {"prefix_commands": [], "slash_commands": []}
+    api_rules = bot_api_get(f"/api/command-permissions/{guild_id}") or {}
+    saved_rules = api_rules.get("commands", {}) if isinstance(api_rules, dict) else {}
+    channels = api_json(f"/api/guild/{guild_id}/channels", [])
+    roles = api_json(f"/api/guild/{guild_id}/roles", [])
+    channels = [c for c in channels if c.get("type") in {"text", "news", "public_thread", "private_thread", "forum", "media"}]
+    roles = [r for r in roles if str(r.get("id", "")).isdigit()]
+    all_commands, seen = [], set()
+    for command_type in ("slash_commands", "prefix_commands"):
+        for item in commands_data.get(command_type, []):
+            name = str(item.get("name", "")).strip()
+            key = name.lower()
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            all_commands.append({"name": name, "key": key,
+                "description": item.get("description", "No description"),
+                "type": "slash" if command_type == "slash_commands" else "prefix"})
     protected_staff_commands = {
-        "ban",
-        "kick",
-        "mute",
-        "unmute",
-        "timeout",
-        "untimeout",
-        "purge",
-        "clear",
-        "warn",
-        "warnings",
-        "clearwarnings",
-        "announce",
-        "announcement",
-        "giveaway",
-        "reroll",
-        "embed",
-        "setup",
-        "config",
-        "settings",
-        "reactionrole",
-        "reactionroles",
-        "ticketpanel",
-        "sync",
-        "reload",
-        "shutdown",
-        "addmoney",
-        "removemoney",
-        "economywipe",
-        "roleadd",
-        "roleremove",
+        "ban", "kick", "mute", "unmute", "timeout", "untimeout", "purge", "clear",
+        "warn", "warnings", "clearwarnings", "announce", "announcement", "giveaway",
+        "reroll", "embed", "setup", "config", "settings", "reactionrole", "reactionroles",
+        "ticketpanel", "sync", "reload", "shutdown", "addmoney", "removemoney",
+        "economywipe", "roleadd", "roleremove",
     }
-
-    for command in all_commands:
-        command_name = command["name"].lower()
-
-        default_access = (
-            "staff"
-            if command_name
-            in protected_staff_commands
-            else "everyone"
-        )
-
-        command_rules.setdefault(
-            command_name,
-            default_access
-        )
-
     if request.method == "POST":
+        new_rules = {}
         for command in all_commands:
-            command_name = command[
-                "name"
-            ].lower()
-
-            selected_access = request.form.get(
-                f"command_{command_name}",
-                command_rules.get(
-                    command_name,
-                    "everyone"
-                )
-            )
-
-            if command_name in protected_staff_commands:
-                if selected_access == "everyone":
-                    selected_access = "staff"
-
-            if selected_access not in {
-                "everyone",
-                "staff",
-                "disabled"
-            }:
-                selected_access = "everyone"
-
-            command_rules[
-                command_name
-            ] = selected_access
-
-        guild_settings[
-            "commands"
-        ] = command_rules
-
-        guilds[
-            guild_id
-        ] = guild_settings
-
-        with open(
-            COMMAND_PERMISSIONS_FILE,
-            "w",
-            encoding="utf-8"
-        ) as file:
-            json.dump(
-                command_permissions,
-                file,
-                indent=4,
-                ensure_ascii=False
-            )
-
-        flash(
-            "Command permissions saved for this server.",
-            "success"
-        )
-
-        return redirect(
-            url_for("command_settings")
-        )
-
-    member_commands = []
-    admin_commands = []
-
-    for command in all_commands:
-        command_name = command[
-            "name"
-        ].lower()
-
-        command["access"] = command_rules.get(
-            command_name,
-            "everyone"
-        )
-
-        command["protected"] = (
-            command_name
-            in protected_staff_commands
-        )
-
-        if command["protected"]:
-            admin_commands.append(command)
+            key = command["key"]
+            access = request.form.get(f"access_{key}", "everyone")
+            if access not in {"everyone", "staff", "roles"}:
+                access = "everyone"
+            if key in protected_staff_commands and access == "everyone":
+                access = "staff"
+            new_rules[key] = {
+                "enabled": request.form.get(f"enabled_{key}") == "on",
+                "access": access,
+                "role_ids": request.form.getlist(f"roles_{key}"),
+                "channel_ids": request.form.getlist(f"channels_{key}"),
+            }
+        result = bot_api_post(f"/api/command-permissions/{guild_id}", {"commands": new_rules})
+        if result and result.get("ok"):
+            flash("Command settings saved and applied to the bot for this server.", "success")
         else:
-            member_commands.append(command)
+            flash("Could not apply command settings: " + str((result or {}).get("error", "Bot API unavailable")), "error")
+        return redirect(url_for("command_settings"))
+    member_commands, admin_commands = [], []
+    for command in all_commands:
+        raw = saved_rules.get(command["key"], {})
+        if isinstance(raw, str):
+            raw = {"enabled": raw != "disabled", "access": "staff" if raw == "staff" else "everyone"}
+        if not isinstance(raw, dict):
+            raw = {}
+        command["enabled"] = bool(raw.get("enabled", True))
+        command["access"] = raw.get("access", "staff" if command["key"] in protected_staff_commands else "everyone")
+        command["role_ids"] = [str(v) for v in raw.get("role_ids", [])]
+        command["channel_ids"] = [str(v) for v in raw.get("channel_ids", [])]
+        command["protected"] = command["key"] in protected_staff_commands
+        (admin_commands if command["protected"] else member_commands).append(command)
+    member_commands.sort(key=lambda item: item["name"])
+    admin_commands.sort(key=lambda item: item["name"])
+    return render_template("command_settings.html", member_commands=member_commands,
+        admin_commands=admin_commands, channels=channels, roles=roles, selected_guild_id=guild_id)
 
-    member_commands.sort(
-        key=lambda item: item["name"]
-    )
 
-    admin_commands.sort(
-        key=lambda item: item["name"]
-    )
-
-    return render_template(
-        "command_settings.html",
-        member_commands=member_commands,
-        admin_commands=admin_commands,
-        selected_guild_id=guild_id
-    )
-        
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
 
