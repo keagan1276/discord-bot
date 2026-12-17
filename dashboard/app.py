@@ -3752,14 +3752,31 @@ def dayz_shop():
             if not key or price < 1 or stock < -1:
                 flash("Choose an item and enter a valid price and stock (-1 means unlimited).", "warning")
                 return redirect(url_for("dayz_shop"))
-            category = request.form.get("category", "General").strip()[:80]
+            item_type = "pack" if request.form.get("item_type") == "pack" else "single"
             classname = request.form.get("class_name", "").strip()
             display_name = request.form.get("display_name", "").strip()[:100]
-            if not classname or not display_name:
-                flash("Select an item from the DayZ catalogue.", "warning")
+            if not key or not display_name:
+                flash("Choose a catalogue item or enter a pack name.", "warning")
                 return redirect(url_for("dayz_shop"))
+            if item_type == "pack":
+                try:
+                    components = json.loads(request.form.get("components", "[]"))
+                except (TypeError, ValueError):
+                    components = []
+                if not isinstance(components, list) or not components:
+                    flash("A pack must contain at least one catalogue item.", "warning")
+                    return redirect(url_for("dayz_shop"))
+                category = "Kits & Packs"
+                classname = "PACK"
+            else:
+                category = request.form.get("category", "General").strip()[:80]
+                components = []
+                if not classname or classname == "PACK":
+                    flash("Select an item from the DayZ catalogue.", "warning")
+                    return redirect(url_for("dayz_shop"))
             item = {
-                "key": key, "classname": classname, "name": display_name,
+                "key": key, "type": item_type, "classname": classname, "name": display_name,
+                "components": components,
                 "category": category, "description": request.form.get("description", "").strip()[:500],
                 "price": price, "stock": stock, "enabled": "enabled" in request.form,
                 "who_can_buy": "admin" if request.form.get("who_can_buy") == "admin" else "everyone",
