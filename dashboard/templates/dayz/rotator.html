@@ -14,7 +14,7 @@
 </div>
 
 <div class="rotator-steps" aria-label="Setup steps">
-  <div><span>1</span><strong>Find your files</strong><small>Connect to Nitrado and choose your custom folder.</small></div>
+  <div><span>1</span><strong>Upload your files</strong><small>Upload JSON files directly into your dashboard library.</small></div>
   <div><span>2</span><strong>Create event groups</strong><small>Pick JSON files and choose how many should be active.</small></div>
   <div><span>3</span><strong>Enable when ready</strong><small>Nothing changes on your server while the rotator is off.</small></div>
 </div>
@@ -69,6 +69,28 @@
 
   <section class="integration-panel rotator-panel">
     <div class="rotator-section-heading">
+      <div><span class="rotator-kicker">STEP 1 · UPLOAD YOUR FILES</span><h3>Dashboard JSON library</h3></div>
+      <p>Upload valid .json files here. They are stored with the bot and kept between restarts.</p>
+    </div>
+    <form method="post" enctype="multipart/form-data" class="rotator-group-form">
+      <input type="hidden" name="action" value="upload_json">
+      <label>Choose JSON files<input type="file" name="json_files" accept=".json,application/json" multiple required></label>
+      <button class="primary-button" type="submit">Upload JSON files</button>
+    </form>
+    <div class="rotator-file-picker">
+      <div class="rotator-file-heading">
+        <div><span class="rotator-kicker">YOUR UPLOADS</span><strong>Available dashboard files</strong><small>Files are stored on the bot's persistent data volume.</small></div>
+        <div class="rotator-file-actions"><span class="rotator-file-count">{{ available_files|length }} available</span><a class="secondary-button" href="{{ url_for('dayz_rotator') }}">↻ Refresh</a></div>
+      </div>
+      {% if file_error %}<div class="rotator-file-message is-error">{{ file_error }}</div>
+      {% elif available_files %}
+        <ul class="rotator-selected-list">{% for file in available_files %}<li><code>{{ file.name }}</code> · {{ (file.size / 1024)|round(1) }} KB</li>{% endfor %}</ul>
+      {% else %}<div class="rotator-file-message is-empty">No dashboard uploads yet. Upload your event JSON files above.</div>{% endif %}
+    </div>
+  </section>
+
+  <section class="integration-panel rotator-panel">
+    <div class="rotator-section-heading">
       <div><span class="rotator-kicker">STEP 2 · BUILD YOUR ROTATION</span><h3>Create an event group</h3></div>
       <p>For example, group your airdrop files together.</p>
     </div>
@@ -90,9 +112,9 @@
       </div>
 
       <div class="rotator-file-picker">
-        <div class="rotator-library-intro"><span class="rotator-library-icon">▤</span><div><strong>Your Nitrado JSON library</strong><small>Choose the files that belong in this event group. You can create separate groups for different event types.</small></div></div>
+        <div class="rotator-library-intro"><span class="rotator-library-icon">▤</span><div><strong>Your dashboard JSON library</strong><small>Choose uploaded files that belong in this event group.</small></div></div>
         <div class="rotator-file-heading">
-          <div><span class="rotator-kicker">FILE LIBRARY</span><strong>Available JSON files</strong><small>Folder: <code>{{ rotator.custom_directory }}</code></small></div>
+          <div><span class="rotator-kicker">FILE LIBRARY</span><strong>Uploaded JSON files</strong><small>Stored on the bot's persistent volume</small></div>
           <div class="rotator-file-actions"><span class="rotator-file-count">{{ available_files|length }} found</span><a class="secondary-button" href="{{ url_for('dayz_rotator') }}">↻ Refresh</a></div>
         </div>
         {% if file_error %}
@@ -108,13 +130,7 @@
           <div class="rotator-file-message is-empty">
             <span class="rotator-empty-icon">📂</span>
             <strong>No JSON files found yet</strong>
-            <p>We connected to the folder, but it didn't return any <code>.json</code> files.</p>
-            <ol>
-              <li>Open your Nitrado File Browser.</li>
-              <li>Go to <code>{{ rotator.custom_directory }}</code> (usually <code>dayzxb_missions/dayzOffline.enoch/custom</code>).</li>
-              <li>Upload your event JSON files into that folder.</li>
-              <li>Come back here and press <strong>Refresh</strong>.</li>
-            </ol>
+            <p>No dashboard JSON files have been uploaded yet. Use the upload section above, then refresh this page.</p>
             <span>Already uploaded files? Check the folder path above and confirm the files end in <code>.json</code>.</span>
             <a href="{{ url_for('dayz_connection') }}">Check Nitrado connection →</a>
           </div>
