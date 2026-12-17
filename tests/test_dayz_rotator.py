@@ -27,15 +27,21 @@ class DayZRotatorTests(unittest.TestCase):
             {"status": "started", "last_status_change": "200"},
         ))
 
-    def test_rotation_is_queued_ninety_minutes_after_each_reset(self):
+    def test_rotation_runs_every_ninety_minutes_without_reset_events(self):
         state = {}
         self.assertTrue(dayz_rotator.rotation_due(state, 1000))
         dayz_rotator.record_rotation_success(state, 1000)
-        self.assertFalse(dayz_rotator.rotation_due(state, 2000))
-        due_at = dayz_rotator.queue_rotation_after_reset(state, 2000)
-        self.assertEqual(due_at, 7400)
-        self.assertFalse(dayz_rotator.rotation_due(state, 7399))
-        self.assertTrue(dayz_rotator.rotation_due(state, 7400))
+        self.assertEqual(state["pending_rotation_at"], 6400)
+        self.assertFalse(dayz_rotator.rotation_due(state, 6399))
+        self.assertTrue(dayz_rotator.rotation_due(state, 6400))
+        dayz_rotator.record_rotation_success(state, 6400)
+        self.assertEqual(state["pending_rotation_at"], 11800)
+        self.assertFalse(dayz_rotator.rotation_due(state, 10000))
+
+    def test_legacy_state_uses_last_success_plus_ninety_minutes(self):
+        state = {"initialized": True, "last_run_at": 1000, "pending_rotation": False}
+        self.assertFalse(dayz_rotator.rotation_due(state, 6399))
+        self.assertTrue(dayz_rotator.rotation_due(state, 6400))
 
     def test_pending_rotation_schedule_survives_bot_restart(self):
         persisted = {
