@@ -290,16 +290,17 @@ def register_music_commands(bot):
         member_voice = getattr(interaction.user, "voice", None)
         if not member_voice or not member_voice.channel:
             return await reply(interaction, "Join a voice channel first, then use /play.")
+        if not getattr(bot, "_pirates_lavalink_ready", False):
+            return await reply(interaction, "The music service is reconnecting. Please try /play again in a moment.")
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            # YouTube is the reliable primary source; SoundCloud is included as an
-            # alternative because some SoundCloud uploads no longer expose playable formats.
+            # YouTube Music is the primary source; SoundCloud is an alternative.
             sources = (
                 ("YouTube Music", wavelink.TrackSource.YouTubeMusic),
                 ("SoundCloud", wavelink.TrackSource.SoundCloud),
             )
             results = await asyncio.gather(
-                *(wavelink.Playable.search(song, source=source) for _, source in sources),
+                *(asyncio.wait_for(wavelink.Playable.search(song, source=source), timeout=20) for _, source in sources),
                 return_exceptions=True,
             )
             grouped = []
@@ -383,9 +384,15 @@ def register_music_commands(bot):
         if not await in_guild(interaction):
             return
         player = interaction.guild.voice_client
-        if isinstance(player, wavelink.Player) and player.playing:
-            await player.pause(True)
-            await reply(interaction, "⏸️ Music paused.")
+        if isinstance(player, wavelink.Player) and player.current is not None and not player.paused:
+            try:
+                await player.pause(True)
+                await reply(interaction, "⏸️ Music paused.")
+            except Exception:
+                log.exception("Could not pause music in guild %s", interaction.guild_id)
+                await reply(interaction, "I couldn't pause the music. Please try again.")
+        elif isinstance(player, wavelink.Player) and player.paused:
+            await reply(interaction, "The music is already paused.")
         else:
             await reply(interaction, "Nothing is currently playing.")
 
@@ -395,8 +402,12 @@ def register_music_commands(bot):
             return
         player = interaction.guild.voice_client
         if isinstance(player, wavelink.Player) and player.paused:
-            await player.pause(False)
-            await reply(interaction, "▶️ Music resumed.")
+            try:
+                await player.pause(False)
+                await reply(interaction, "▶️ Music resumed.")
+            except Exception:
+                log.exception("Could not resume music in guild %s", interaction.guild_id)
+                await reply(interaction, "I couldn't resume the music. Please try again.")
         else:
             await reply(interaction, "The music isn't paused.")
 
@@ -405,9 +416,13 @@ def register_music_commands(bot):
         if not await in_guild(interaction):
             return
         player = interaction.guild.voice_client
-        if isinstance(player, wavelink.Player) and player.playing:
-            await player.skip()
-            await reply(interaction, "⏭️ Skipped the current song.")
+        if isinstance(player, wavelink.Player) and player.current is not None:
+            try:
+                await player.skip()
+                await reply(interaction, "⏭️ Skipped the current song.")
+            except Exception:
+                log.exception("Could not skip music in guild %s", interaction.guild_id)
+                await reply(interaction, "I couldn't skip the current song. Please try again.")
         else:
             await reply(interaction, "Nothing is currently playing.")
 
@@ -439,10 +454,14 @@ def register_music_commands(bot):
         if not await in_guild(interaction):
             return
         state = _state(interaction.guild_id)
-        state["volume"] = level
         player = interaction.guild.voice_client
-        if isinstance(player, wavelink.Player):
-            await player.set_volume(level)
+        if isinstance(player, wavelink.Player) and player.connected:
+            try:
+                await player.set_volume(level)
+            except Exception:
+                log.exception("Could not change music volume in guild %s", interaction.guild_id)
+                return await reply(interaction, "I couldn't change the volume. Please try again.")
+        state["volume"] = level
         await reply(interaction, f"🔊 Music volume set to {level}%.")
 
     @bot.tree.command(name="stop", description="Stop playback, clear the queue, and leave voice chat")
