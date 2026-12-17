@@ -70,12 +70,23 @@ def choose_rotation_files(group, available_files, state=None, rng=None):
     return chosen, state
 
 
-def gameplay_with_managed_files(gameplay, managed_paths):
-    """Return a copy of cfggameplay with managed custom JSON paths appended."""
+def _spawner_container(gameplay):
+    """Return the actual DayZ WorldsData object, with legacy top-level support."""
     if not isinstance(gameplay, dict):
         raise ValueError("cfggameplay.json must contain a JSON object.")
+    worlds = gameplay.get("WorldsData")
+    if isinstance(worlds, dict):
+        return worlds
+    # Keep compatibility with older tests/config variants, but prefer the
+    # documented Xbox cfggameplay.json WorldsData.objectSpawnersArr location.
+    return gameplay
+
+
+def gameplay_with_managed_files(gameplay, managed_paths):
+    """Return a copy of cfggameplay with managed custom JSON paths appended."""
     result = json.loads(json.dumps(gameplay))
-    entries = result.setdefault("objectSpawnersArr", [])
+    container = _spawner_container(result)
+    entries = container.setdefault("objectSpawnersArr", [])
     if not isinstance(entries, list):
         raise ValueError("cfggameplay.json objectSpawnersArr must be an array.")
     clean = []
@@ -84,7 +95,7 @@ def gameplay_with_managed_files(gameplay, managed_paths):
         if not path.lower().endswith(".json"):
             raise ValueError("Only JSON files can be added to objectSpawnersArr.")
         clean.append(path)
-    result["objectSpawnersArr"] = list(dict.fromkeys(
+    container["objectSpawnersArr"] = list(dict.fromkeys(
         [str(item) for item in entries if str(item) not in clean] + clean
     ))
     return result
@@ -92,14 +103,13 @@ def gameplay_with_managed_files(gameplay, managed_paths):
 
 def remove_managed_files(gameplay, managed_paths):
     """Remove only exact paths owned by the rotator."""
-    if not isinstance(gameplay, dict):
-        raise ValueError("cfggameplay.json must contain a JSON object.")
     result = json.loads(json.dumps(gameplay))
-    entries = result.get("objectSpawnersArr", [])
+    container = _spawner_container(result)
+    entries = container.get("objectSpawnersArr", [])
     if not isinstance(entries, list):
         raise ValueError("cfggameplay.json objectSpawnersArr must be an array.")
     managed = {safe_remote_path(path) for path in managed_paths}
-    result["objectSpawnersArr"] = [item for item in entries if str(item) not in managed]
+    container["objectSpawnersArr"] = [item for item in entries if str(item) not in managed]
     return result
 
 
