@@ -102,7 +102,10 @@ class DayZShopTests(unittest.TestCase):
         order = dayz_shop.create_order(self.shop_path, self.queue_path, 123, 456, item, 100, 5, 200)
         gameplay = {"WorldsData": {"objectSpawnersArr": ["custom/admin.json"]}}
         writes = []
-        with patch.object(dayz_shop.dayz_sources, "_api_download_file", return_value=json.dumps(gameplay)), \
+        with patch.object(dayz_shop.dayz_rotator, "list_json_files", return_value=[
+                 {"path": "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/known.json"}
+             ]), \
+             patch.object(dayz_shop.dayz_sources, "_api_download_file", return_value=json.dumps(gameplay)), \
              patch.object(dayz_shop.dayz_sources, "_api_write_file", side_effect=lambda _cfg, path, content: writes.append((path, content))):
             result = dayz_shop.prepare_delivery(
                 {"json_rotator": {"config_file": "mission/cfggameplay.json", "custom_directory": "mission/custom"}},
@@ -129,7 +132,10 @@ class DayZShopTests(unittest.TestCase):
         path = "custom/dpp_shop_order_" + order["id"] + ".json"
         gameplay = {"WorldsData": {"objectSpawnersArr": [path, "custom/admin.json"]}}
         writes = []
-        with patch.object(dayz_shop.dayz_sources, "_api_download_file", return_value=json.dumps(gameplay)), \
+        with patch.object(dayz_shop.dayz_rotator, "list_json_files", return_value=[
+                 {"path": "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/known.json"}
+             ]), \
+             patch.object(dayz_shop.dayz_sources, "_api_download_file", return_value=json.dumps(gameplay)), \
              patch.object(dayz_shop.dayz_sources, "_api_write_file", side_effect=lambda _cfg, remote, content: writes.append((remote, content))):
             with dayz_shop._LOCK:
                 data = dayz_shop._read(self.queue_path)
