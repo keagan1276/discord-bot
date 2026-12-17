@@ -339,17 +339,18 @@ def build_spawner_payload(orders):
     return {"Objects": objects}
 
 
-def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_fn):
+def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_fn, config_fn=None, position_fn=None):
     def is_admin(interaction):
         return bool(interaction.guild and interaction.user.guild_permissions.administrator)
 
     class CoordinateModal(discord.ui.Modal):
-        def __init__(self, item):
-            super().__init__(title="Delivery details")
+        def __init__(self, item, position=None):
+            super().__init__(title="Delivery location")
             self.item = item
-            self.x = discord.ui.TextInput(label="Map X", placeholder="e.g. 7500", max_length=12)
-            self.y = discord.ui.TextInput(label="Height Y", placeholder="e.g. 120", max_length=12)
-            self.z = discord.ui.TextInput(label="Map Z", placeholder="e.g. 8500", max_length=12)
+            position = position if isinstance(position, dict) else {}
+            self.x = discord.ui.TextInput(label="Map X", placeholder="Latest linked position", default=str(position.get("x", "")), max_length=12)
+            self.y = discord.ui.TextInput(label="Height Y", placeholder="Latest linked position", default=str(position.get("y", "")), max_length=12)
+            self.z = discord.ui.TextInput(label="Map Z", placeholder="Latest linked position", default=str(position.get("z", "")), max_length=12)
             for field in (self.x, self.y, self.z):
                 self.add_item(field)
 
@@ -390,11 +391,14 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
                 return await interaction.response.edit_message(content="Insufficient wallet balance. No order was placed.", view=None)
             try:
                 order = create_order(shop_path, queue_path, self.guild_id, self.owner_id, self.item, *self.pos, user_is_admin=interaction.user.guild_permissions.administrator)
+                if not callable(config_fn):
+                    raise RuntimeError("Automatic JSON delivery is not configured for this server.")
+                await asyncio.to_thread(prepare_delivery, config_fn(self.guild_id), queue_path, self.guild_id, order)
             except Exception as exc:
                 credit_fn(self.guild_id, self.owner_id, price)
                 return await interaction.response.edit_message(content=f"Order failed; your coins were refunded. {str(exc)[:160]}", view=None)
             await interaction.response.edit_message(
-                content=f"✅ Order **{order['id']}** placed for **{order['item_name']}**. **{price:,} coins** deducted. An admin will arrange your in-game handover.",
+                content=f"✅ Order **{order['id']}** placed for **{order['item_name']}**. **{price:,} coins** deducted. Queued for the next server restart at X {self.pos[0]:g}, Y {self.pos[1]:g}, Z {self.pos[2]:g}.",
                 view=None,
             )
 
@@ -425,7 +429,8 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
             key = self.values[0]
             item = next((value for value in list_items(shop_path, interaction.guild_id, self.category, self.owner_is_admin) if value["key"] == key), None)
             if item:
-                await interaction.response.send_modal(CoordinateModal(item))
+                position = position_fn(interaction.guild_id, interaction.user.id) if callable(position_fn) else None
+                await interaction.response.send_modal(CoordinateModal(item, position))
             else:
                 await interaction.response.send_message("That item is no longer available.", ephemeral=True)
 
