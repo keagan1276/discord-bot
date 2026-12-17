@@ -3,6 +3,7 @@ import json
 import posixpath
 import random
 import re
+import os
 import dayz_sources
 
 
@@ -162,6 +163,67 @@ def remove_managed_files(gameplay, managed_paths):
     return result
 
 
+def uploaded_library_dir(guild_id):
+    """Persistent bot-side storage shared by dashboard uploads and rotations."""
+    root = os.getenv("DAYZ_DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "dayz_data"))
+    if not str(guild_id).isdigit():
+        raise ValueError("A valid Discord server ID is required.")
+    path = os.path.join(root, "rotator_uploads", str(guild_id))
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def list_uploaded_json_files(guild_id):
+    """List valid JSON files uploaded through the dashboard."""
+    folder = uploaded_library_dir(guild_id)
+    result = []
+    for name in sorted(os.listdir(folder), key=str.casefold):
+        if not name.lower().endswith(".json") or name.startswith("."):
+            continue
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path):
+            continue
+        with open(path, "r", encoding="utf-8") as handle:
+            raw = handle.read()
+        validate_json_text(raw, name)
+        result.append({"name": name, "size": os.path.getsize(path)})
+    return result
+
+
+def save_uploaded_json_file(guild_id, filename, raw):
+    """Validate and atomically save a dashboard-uploaded JSON file."""
+    name = os.path.basename(str(filename or "").strip())
+    if not name or name != str(filename).strip() or not name.lower().endswith(".json"):
+        raise ValueError("Upload a .json file with a simple filename.")
+    if len(name) > 120 or any(ord(ch) < 32 for ch in name):
+        raise ValueError("The JSON filename is too long or contains invalid characters.")
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("The uploaded JSON file is empty.")
+    if len(raw.encode("utf-8")) > 5 * 1024 * 1024:
+        raise ValueError("Each JSON file must be 5 MB or smaller.")
+    validate_json_text(raw, name)
+    folder = uploaded_library_dir(guild_id)
+    target = os.path.join(folder, name)
+    temporary = target + ".uploading"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        handle.write(raw)
+    os.replace(temporary, target)
+    return {"name": name, "size": os.path.getsize(target)}
+
+
+def read_uploaded_json_file(guild_id, filename):
+    name = os.path.basename(str(filename or "").strip())
+    if not name or name != str(filename).strip() or not name.lower().endswith(".json"):
+        raise ValueError("Invalid uploaded JSON filename.")
+    path = os.path.join(uploaded_library_dir(guild_id), name)
+    if not os.path.isfile(path):
+        raise ValueError(f"Uploaded JSON file not found: {name}")
+    with open(path, "r", encoding="utf-8") as handle:
+        raw = handle.read()
+    validate_json_text(raw, name)
+    return raw
+
+
 def list_json_files(config, directory):
     """Find JSON files in the selected folder, including Nitrado's noftp path."""
     directory = safe_remote_path(directory)
@@ -307,7 +369,7 @@ def _group_key(group, index):
     return (value or f"group_{index + 1}")[:30].lower() + f"_{index + 1}"
 
 
-def execute_rotation(config, state):
+def execute_rotation(config, state, guild_id=None):
     """Rotate selected JSON files using the verified Nitrado paths used by the shop."""
     import copy
     import time
@@ -357,10 +419,13 @@ def execute_rotation(config, state):
 
     old_managed = next_state.get("managed_paths", [])
     gameplay_without_old = remove_managed_files(gameplay, old_managed)
-    available = list_json_files(config, directory)
-    available_paths = {item["name"]: item["path"] for item in available}
-    if not available_paths:
-        raise ValueError("No source JSON files were found in the selected Nitrado custom folder.")
+    if not guild_id:
+        raise ValueError("The Discord server ID is required to load its uploaded JSON library.")
+    available = list_uploaded_json_files(guild_id)
+    available_names = [item["name"] for item in available]
+    available_set = set(available_names)
+    if not available_names:
+        raise ValueError("Upload at least one JSON file to the dashboard library before enabling rotation.")
 
     managed_paths = []
     selected_by_group = {}
@@ -371,7 +436,7 @@ def execute_rotation(config, state):
             continue
         group_id = str(group.get("id") or group.get("name") or index)
         chosen, group_state = choose_rotation_files(
-            group, available_paths.keys(), next_groups.setdefault(group_id, {}),
+            group, available_names, next_groups.setdefault(group_id, {}),
             rng=random.SystemRandom() if group.get(
                 "random_without_repeats", settings.get("random_without_repeats", False)
             ) else _OrderedRandom()
@@ -380,8 +445,9 @@ def execute_rotation(config, state):
         key = _group_key(group, index)
         group_outputs = []
         for slot, source_name in enumerate(chosen, start=1):
-            source_path = available_paths[source_name]
-            raw = dayz_sources._api_download_file(config, source_path)
+            if source_name not in available_set:
+                raise ValueError(f"Selected dashboard JSON file is no longer available: {source_name}")
+            raw = read_uploaded_json_file(guild_id, source_name)
             validate_json_text(raw, source_name)
             output_name = f"dpp_rotator_{key}_{slot}.json"
             remote_output_path = posixpath.join(remote_custom_directory, output_name)
