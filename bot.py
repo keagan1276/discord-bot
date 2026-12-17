@@ -1462,6 +1462,12 @@ async def dayz_log_loop():
                         if filename == latest_filename and server_state.get("last_reset_file") != filename:
                             server_state["last_reset_file"] = filename
                             rotator_settings = config.get("json_rotator", {})
+                            if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
+                                rotator_state = server_state.setdefault("json_rotator", {})
+                                dayz_rotator.queue_rotation_after_reset(rotator_state, time.time())
+                                rotator_state["pending_reset_file"] = filename
+                                changed = True
+                            rotator_settings = config.get("json_rotator", {})
                             queued_shop_orders = dayz_shop.list_orders(
                                 DAYZ_SPAWN_QUEUE_FILE, gid, status="queued"
                             )
@@ -1500,6 +1506,12 @@ async def dayz_log_loop():
                         server_state["last_reset_signature"] = (
                             filename, len(lines), hashlib.sha256("\n".join(lines[-3:]).encode()).hexdigest()
                         )
+                        rotator_settings = config.get("json_rotator", {})
+                        if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
+                            rotator_state = server_state.setdefault("json_rotator", {})
+                            dayz_rotator.queue_rotation_after_reset(rotator_state, time.time())
+                            rotator_state["pending_reset_file"] = filename
+                            changed = True
                         rotator_settings = config.get("json_rotator", {})
                         await _dz_post(config, {
                             "type": "server_reset",
@@ -1593,8 +1605,9 @@ async def dayz_log_loop():
                         f"processed {len(new_events)} new event(s)."
                     )
 
-            # Rotate on a persistent 90-minute cadence, independent of reset detection.
-            # The 30-minute buffer places the new JSON set before the two-hour reset.
+            # Initialize once, then rotate 90 minutes after each reset is detected.
+            # This puts verified JSON files in place 30 minutes before the next
+            # two-hour reset. The pending timestamp is persisted across redeploys.
             rotator_settings = config.get("json_rotator", {})
             rotator_state = server_state.setdefault("json_rotator", {})
             if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
