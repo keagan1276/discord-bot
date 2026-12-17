@@ -288,24 +288,36 @@ def register_music_commands(bot):
                 options="-af volume=6",
                 executable=imageio_ffmpeg.get_ffmpeg_exe(),
             )
-            # Count successful send_audio_packet calls so Railway logs tell us
-            # whether FFmpeg frames are actually reaching Discord's UDP sender.
-            original_send = voice.send_audio_packet
+            # discord.py catches OSError inside send_audio_packet, so count at
+            # the lower UDP send_packet layer to distinguish real sends from drops.
+            connection = voice._connection
+            original_send_packet = connection.send_packet
             sent_packets = [0]
+            send_errors = [0]
 
-            def tracked_send(data, *, encode=True):
-                result = original_send(data, encode=encode)
-                sent_packets[0] += 1
-                return result
+            def tracked_send_packet(packet):
+                try:
+                    result = original_send_packet(packet)
+                    sent_packets[0] += 1
+                    return result
+                except OSError:
+                    send_errors[0] += 1
+                    log.exception(
+                        "Discord voice UDP send failed guild=%s endpoint=%s:%s",
+                        interaction.guild_id,
+                        getattr(voice, "endpoint_ip", None),
+                        getattr(voice, "voice_port", None),
+                    )
+                    raise
 
-            voice.send_audio_packet = tracked_send
+            connection.send_packet = tracked_send_packet
 
             def test_finished(error):
-                voice.send_audio_packet = original_send
+                connection.send_packet = original_send_packet
                 log.info(
-                    "Voice test finished guild=%s packets_sent=%s error=%s "
-                    "udp_endpoint=%s:%s encryption_mode=%s",
-                    interaction.guild_id, sent_packets[0], error,
+                    "Voice test finished guild=%s udp_packets_sent=%s udp_send_errors=%s "
+                    "error=%s udp_endpoint=%s:%s encryption_mode=%s",
+                    interaction.guild_id, sent_packets[0], send_errors[0], error,
                     getattr(voice, "endpoint_ip", None),
                     getattr(voice, "voice_port", None),
                     getattr(voice, "mode", None),
