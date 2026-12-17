@@ -1372,16 +1372,22 @@ async def _dz_economy(gid, config, event):
 
     # Optional automatic bounty escalation for linked players on kill streaks.
     threshold = max(2, int(config.get("auto_bounty_killstreak", 5) or 5))
+    streaks = guild.setdefault("kill_streaks", {})
+    victim_key = victim_name.casefold()
+    killer_key = killer_name.casefold()
+    streaks[victim_key] = 0
+    streaks[killer_key] = int(streaks.get(killer_key, 0) or 0) + 1
+    streak = streaks[killer_key]
     if killer_name:
-        stats = _dz_stats().get("servers", {}).get(str(gid), {}).get("players", {})
-        player_stats = next((v for n, v in stats.items() if str(n).casefold() == killer_name.casefold()), {})
-        streak = int(player_stats.get("streak", 0) or 0)
         if config.get("auto_bounty_enabled", False) and streak >= threshold:
             base = max(1, int(config.get("auto_bounty_amount", 250) or 250))
             step = max(0, int(config.get("auto_bounty_increment", 100) or 100))
             cap = max(base, int(config.get("auto_bounty_max", 5000) or 5000))
+            target_cap = max(cap, int(config.get("maximum_active_bounty", cap) or cap))
+            existing_total = sum(max(0, int(item.get("amount", 0) or 0)) for item in items if item.get("status") == "active" and str(item.get("target_gamertag", "")).casefold() == killer_key)
             auto_amount = min(cap, base + max(0, streak - threshold) * step)
-            auto_record = next((item for item in items if item.get("status") == "active" and item.get("auto_generated") and str(item.get("target_gamertag", "")).casefold() == killer_name.casefold()), None)
+            auto_amount = min(auto_amount, max(0, target_cap - existing_total))
+            auto_record = next((item for item in items if item.get("status") == "active" and item.get("auto_generated") and str(item.get("target_gamertag", "")).casefold() == killer_key), None)
             if auto_record:
                 auto_record["amount"] = max(int(auto_record.get("amount", 0) or 0), auto_amount)
                 auto_record["updated_at"] = time.time()
@@ -1607,7 +1613,7 @@ async def dayz_log_loop():
                     stat_changed = True
                     if filename == latest_filename:
                         await dayz_process_zone_positions(bot, gid, positions, config.get("map_name", "Livonia"))
-                    bounty_channel_id = config.get("bounty_alert_channel_id")
+                    bounty_channel_id = config.get("bounty_alert_channel_id") or config.get("bounty_channel")
                     bounty_channel_obj = _find_guild_text_channel(gid, bounty_channel_id) if bounty_channel_id else None
                     if bounty_channel_obj:
                         bounty_root = _dz_bounties()
