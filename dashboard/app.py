@@ -3437,6 +3437,13 @@ def require_dayz_guild():
     if not can_manage_guild(gid):abort(403)
     return gid,s
 
+@app.route("/validators")
+@login_required
+def file_validators():
+    """Client-side JSON and XML validation tools."""
+    return render_template("validators.html")
+
+
 @app.route("/integrations")
 def integrations():
     """Show the available dashboard integrations."""
