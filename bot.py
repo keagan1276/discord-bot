@@ -1612,6 +1612,16 @@ async def before_dayz_log_loop(): await bot.wait_until_ready()
 
 
 
+@app.route("/api/dashboard/dayz/shop/catalog", methods=["GET"])
+def dashboard_dayz_shop_catalog():
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    return jsonify({"ok": True, "categories": {
+        name: [{"name": label, "classname": code} for label, code in entries]
+        for name, entries in dayz_shop.CATALOG.items()
+    }})
+
+
 @app.route("/api/dashboard/dayz/<guild_id>/shop", methods=["GET", "POST"])
 def dashboard_dayz_shop(guild_id):
     if not dashboard_authorized():
