@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}AI Roast Mode | Pirates Bot{% endblock %}
+{% block page_name %}AI Roast Mode{% endblock %}
+{% block eyebrow %}PIRATE AI LAB{% endblock %}
+{% block heading %}AI Roast Mode{% endblock %}
+{% block description %}Let Pirates Bot drop occasional, AI-written gaming banter in one channel. Disabled by default and configured separately for each server.{% endblock %}
+{% block content %}
+<style>
+.roast-hero{display:flex;align-items:center;gap:18px;padding:22px;border-radius:18px;background:linear-gradient(120deg,rgba(123,25,30,.24),rgba(30,31,39,.9));border:1px solid rgba(205,75,75,.28);margin-bottom:18px}
+.roast-mark{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:#7e2027;font-size:29px;flex:0 0 auto}
+.roast-hero h2{margin:0 0 5px}.roast-hero p{margin:0;opacity:.78}
+.roast-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;border:1px solid rgba(255,255,255,.1);border-radius:14px;margin-bottom:16px}
+.roast-toggle input{width:22px;height:22px;accent-color:#b52d36}
+.roast-note{padding:12px 14px;border-radius:12px;background:rgba(180,145,65,.12);border:1px solid rgba(180,145,65,.25);margin:12px 0}
+.roast-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:720px){.roast-grid{grid-template-columns:1fr}.roast-hero{align-items:flex-start}}
+.roast-preview{padding:16px;border-radius:14px;background:rgba(20,21,26,.65);border:1px solid rgba(255,255,255,.08)}
+.roast-preview strong{display:block;margin-bottom:8px}.roast-preview p{margin:0;opacity:.85}
+</style>
+<div class="roast-hero"><div class="roast-mark">🏴‍☠️</div><div><h2>Give the chat a little attitude.</h2><p>Quick, witty roasts powered by your existing Gemini AI connection.</p></div></div>
+{% if not ai_configured %}<div class="roast-note">⚠️ <strong>Gemini API key not detected.</strong> Add <code>GEMINI_API_KEY</code> to the bot service environment variables before enabling this feature.</div>{% endif %}
+<form method="POST" class="settings-form">
+<section class="panel">
+<div class="roast-toggle"><div><strong>Enable AI Roast Mode</strong><div class="muted">When enabled, the bot may reply to messages in the selected channel.</div></div><input type="checkbox" name="enabled" {% if settings.enabled %}checked{% endif %} aria-label="Enable AI Roast Mode"></div>
+<div class="roast-grid">
+<div class="form-group"><label for="channel_id">Roast channel</label><select id="channel_id" name="channel_id" required><option value="">Choose a text channel</option>{% for channel in channels %}{% if channel.get('type') in ['text', '0', 0, None] %}<option value="{{ channel.id }}" {% if settings.channel_id == channel.id|string %}selected{% endif %}>#{{ channel.name }}</option>{% endif %}{% endfor %}</select></div>
+<div class="form-group"><label for="tone">Roast style</label><select id="tone" name="tone"><option value="light" {% if settings.tone == 'light' %}selected{% endif %}>Light — friendly banter</option><option value="savage" {% if settings.tone == 'savage' %}selected{% endif %}>Savage — sharper jokes</option><option value="chaotic" {% if settings.tone == 'chaotic' %}selected{% endif %}>Chaotic — pirate nonsense</option></select></div>
+<div class="form-group"><label for="cooldown">Per-member cooldown (seconds)</label><input id="cooldown" name="cooldown" type="number" min="10" max="600" value="{{ settings.cooldown }}"></div>
+<div class="form-group"><label for="chance">Chance to reply (%)</label><input id="chance" name="chance" type="number" min="5" max="100" value="{{ settings.chance }}"></div>
+</div>
+<div class="form-group" style="margin-top:14px"><label for="excluded_user_ids">Protected members (Discord user IDs, comma-separated)</label><input id="excluded_user_ids" name="excluded_user_ids" value="{{ settings.excluded_user_ids|join(', ') }}" placeholder="123456789012345678, 987654321098765432"><small>These members will never be roasted by the bot.</small></div>
+<div class="roast-note">The bot only replies in the selected channel. It skips bots, commands and protected members, with per-member cooldowns and server rate limits. Roasts stay playful and avoid sensitive personal traits, slurs and threats.</div>
+<div style="display:flex;justify-content:flex-end;margin-top:18px"><button type="submit" class="btn btn-primary">Save AI Roast Settings</button></div>
+</section></form>
+<section class="panel" style="margin-top:18px"><div class="panel-heading"><div><span class="panel-icon">💬</span><h2>Example vibe</h2></div></div><div class="roast-preview"><strong>Member</strong><p>“I swear I know what I'm doing.”</p><br><strong>🏴‍☠️ Pirates Bot</strong><p>“Your confidence has more armour than your actual plan.”</p></div></section>
+{% endblock %}
