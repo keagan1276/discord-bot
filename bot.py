@@ -444,6 +444,71 @@ def api_member_role(guild_id):
 
 
 
+@app.route("/api/dashboard/roast-settings/<int:guild_id>", methods=["GET", "POST"])
+def api_roast_settings(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    guild = bot.get_guild(guild_id)
+    if guild is None:
+        return jsonify({"ok": False, "error": "Guild not found"}), 404
+
+    root = _read_config(ROAST_AI_FILE, {"guilds": {}})
+    if not isinstance(root, dict):
+        root = {"guilds": {}}
+    guilds = root.setdefault("guilds", {})
+    key = str(guild_id)
+
+    if request.method == "GET":
+        settings = guilds.get(key, {}) if isinstance(guilds.get(key), dict) else {}
+        return jsonify({
+            "ok": True,
+            "settings": {
+                "enabled": bool(settings.get("enabled", False)),
+                "channel_id": str(settings.get("channel_id", "")),
+                "tone": str(settings.get("tone", "savage")),
+                "cooldown": int(settings.get("cooldown", 30) or 30),
+                "chance": int(settings.get("chance", 25) or 25),
+                "excluded_user_ids": list(settings.get("excluded_user_ids", [])),
+            },
+            "ai_configured": bool(GEMINI_API_KEY),
+        })
+
+    payload = request.get_json(silent=True) or {}
+    channel_id = str(payload.get("channel_id", "")).strip()
+    if not channel_id.isdigit():
+        return jsonify({"ok": False, "error": "Choose a valid channel."}), 400
+    channel = guild.get_channel(int(channel_id))
+    if not isinstance(channel, discord.TextChannel):
+        return jsonify({"ok": False, "error": "That channel does not belong to this server."}), 400
+
+    tone = str(payload.get("tone", "savage")).lower()
+    if tone not in {"light", "savage", "chaotic"}:
+        tone = "savage"
+    try:
+        cooldown = max(10, min(600, int(payload.get("cooldown", 30))))
+        chance = max(5, min(100, int(payload.get("chance", 25))))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Cooldown and reply chance must be numbers."}), 400
+
+    excluded = payload.get("excluded_user_ids", [])
+    if isinstance(excluded, str):
+        excluded = [item.strip() for item in excluded.split(",") if item.strip()]
+    if not isinstance(excluded, list):
+        excluded = []
+    excluded = [str(item).strip() for item in excluded if str(item).strip().isdigit()][:100]
+
+    guilds[key] = {
+        "enabled": bool(payload.get("enabled", False)),
+        "channel_id": channel_id,
+        "tone": tone,
+        "cooldown": cooldown,
+        "chance": chance,
+        "excluded_user_ids": excluded,
+    }
+    _write_config(ROAST_AI_FILE, root)
+    return jsonify({"ok": True, "settings": guilds[key], "ai_configured": bool(GEMINI_API_KEY)})
+
+
 @app.route("/api/dashboard/apply/<feature>", methods=["POST"])
 def dashboard_apply_feature(feature):
     if not dashboard_authorized():
@@ -640,6 +705,7 @@ STICKY_FILE = os.path.join(BOT_CONFIG_DIR, "sticky_messages.json")
 ANNOUNCEMENTS_FILE = os.path.join(BOT_CONFIG_DIR, "auto_announcements.json")
 REMINDERS_FILE = os.path.join(BOT_CONFIG_DIR, "reminders.json")
 ROLE_MANAGER_FILE = os.path.join(BOT_CONFIG_DIR, "role_manager.json")
+ROAST_AI_FILE = os.path.join(BOT_CONFIG_DIR, "roast_ai.json")
 LOGS_FILE = os.path.join(BOT_CONFIG_DIR, "logs.json")
 DAYZ_FILE = os.path.join(DAYZ_DATA_DIR, "dayz.json")
 DAYZ_STATE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_state.json")
@@ -5439,6 +5505,50 @@ def _pirate_remember(message, role, text):
         del history[:-max_entries]
 
 
+_roast_ai_last_used = {}
+_roast_ai_guild_last_used = {}
+
+
+def _pirate_roast_gemini_request(message_text, tone="savage"):
+    if not GEMINI_API_KEY:
+        raise RuntimeError("GEMINI_API_KEY is not configured")
+
+    tone_instructions = {
+        "light": "Keep it gentle, cheeky and friendly.",
+        "savage": "Make it sharp, witty and savage, but still playful.",
+        "chaotic": "Use absurd, unpredictable pirate-flavoured comedy.",
+    }
+    system_text = (
+        "You write one short playful roast in a Discord gaming server. "
+        "Roast only the wording or harmless situation in the supplied message, "
+        "never the person's identity, race, ethnicity, nationality, religion, "
+        "sex, gender, sexuality, disability, health, body, age, or other sensitive trait. "
+        "No threats, slurs, sexual humiliation, self-harm jokes, or encouragement of harassment. "
+        "Do not make claims about the person. Keep it one sentence, under 35 words, "
+        "funny rather than cruel. Do not mention that you are an AI. "
+        + tone_instructions.get(str(tone).lower(), tone_instructions["savage"])
+    )
+    body = json.dumps({
+        "systemInstruction": {"parts": [{"text": system_text}]},
+        "contents": [{"role": "user", "parts": [{"text": message_text}]}],
+        "generationConfig": {"maxOutputTokens": 90, "temperature": 1.0},
+    }).encode("utf-8")
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{PIRATE_AI_MODEL}:generateContent"
+    )
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=15) as response:
+        payload = json.loads(response.read().decode("utf-8", errors="replace"))
+    answer = _pirate_gemini_extract_text(payload)
+    if not answer:
+        raise RuntimeError("Gemini returned no roast.")
+    return answer[:450]
+
+
 def _pirate_gemini_request(question, command_list, history):
     if not GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY is not configured")
@@ -5750,6 +5860,54 @@ async def on_message(message):
                 pass
 
             return
+
+    # Optional AI Roast Mode: restricted to the configured channel and per-server settings.
+    roast_root = _read_config(ROAST_AI_FILE, {"guilds": {}})
+    roast_settings = (
+        roast_root.get("guilds", {}).get(guild_id, {})
+        if isinstance(roast_root, dict) else {}
+    )
+    if (
+        isinstance(roast_settings, dict)
+        and roast_settings.get("enabled")
+        and str(message.channel.id) == str(roast_settings.get("channel_id", ""))
+        and not message.author.bot
+        and not message.webhook_id
+        and not message.content.startswith(("!", "/", "DayZ ", "Pirate "))
+        and str(message.author.id) not in set(map(str, roast_settings.get("excluded_user_ids", [])))
+    ):
+        now = time.monotonic()
+        cooldown = max(10, min(600, int(roast_settings.get("cooldown", 30) or 30)))
+        user_key = (guild_id, str(message.author.id))
+        last_user = _roast_ai_last_used.get(user_key, 0.0)
+        last_guild = _roast_ai_guild_last_used.get(guild_id, 0.0)
+        chance = max(5, min(100, int(roast_settings.get("chance", 25) or 25)))
+        if (
+            GEMINI_API_KEY
+            and len(message.content.strip()) >= 3
+            and now - last_user >= cooldown
+            and now - last_guild >= 4
+            and random.randint(1, 100) <= chance
+        ):
+            _roast_ai_last_used[user_key] = now
+            _roast_ai_guild_last_used[guild_id] = now
+            try:
+                async with message.channel.typing():
+                    roast = await asyncio.to_thread(
+                        _pirate_roast_gemini_request,
+                        message.content[:700],
+                        roast_settings.get("tone", "savage"),
+                    )
+                roast = re.sub(r"@(?:everyone|here)", "@\u200b\\g<0>", roast, flags=re.IGNORECASE)
+                roast = re.sub(r"<@!?\\d+>", "[user]", roast)
+                if roast.strip():
+                    await message.reply(
+                        roast[:450],
+                        mention_author=False,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+            except Exception as error:
+                print(f"Pirates AI Roast error: {error}")
 
     # Pirate AI Helper — only messages beginning with `Pirate`.
     if await process_pirate_ai_helper(message):
