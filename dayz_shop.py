@@ -267,12 +267,40 @@ def restock_item(path, guild_id, item_key):
             _write(path, data)
 
 
+def _resolve_remote_delivery_paths(config, settings):
+    """Resolve configured mission paths to Nitrado's actual absolute File Server paths."""
+    custom_directory = dayz_rotator.safe_remote_path(
+        settings.get("custom_directory", "dayzxb_missions/dayzOffline.enoch/custom")
+    )
+    discovered = dayz_rotator.list_json_files(config, custom_directory)
+    existing_path = next(
+        (str(item.get("path", "")) for item in discovered
+         if isinstance(item, dict) and str(item.get("path", "")).startswith("/")),
+        "",
+    )
+    if not existing_path:
+        raise RuntimeError(
+            "Couldn't resolve the real Nitrado custom folder. No existing JSON file path was returned."
+        )
+    remote_custom_directory = posixpath.dirname(existing_path)
+    marker = "/dayzxb_missions/"
+    if marker not in remote_custom_directory:
+        raise RuntimeError(
+            "Nitrado returned a custom folder outside the expected DayZ mission directory."
+        )
+    server_root = remote_custom_directory.split(marker, 1)[0]
+    config_relative = dayz_rotator.safe_remote_path(
+        settings.get("config_file", "dayzxb/config/cfggameplay.json")
+    )
+    remote_config_path = posixpath.join(server_root, config_relative)
+    return remote_config_path, remote_custom_directory
+
+
 def prepare_delivery(config, queue_path, guild_id, order):
     """Upload a one-time shop object-spawner file and register it for the next restart."""
     settings = config.get("json_rotator", {}) if isinstance(config, dict) else {}
     if not isinstance(settings, dict): settings = {}
-    config_path = dayz_rotator.safe_remote_path(settings.get("config_file", "dayzxb/config/cfggameplay.json"))
-    custom_directory = dayz_rotator.safe_remote_path(settings.get("custom_directory", "dayzxb_missions/dayzOffline.enoch/custom"))
+    config_path, custom_directory = _resolve_remote_delivery_paths(config, settings)
     order_id = str(order.get("id", "")).strip()
     if not order_id or not order_id.isalnum(): raise ValueError("The order has an invalid ID.")
     filename = "dpp_shop_order_" + order_id + ".json"
