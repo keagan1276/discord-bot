@@ -144,11 +144,11 @@ def save_shop(path, guild_id, settings, items):
     return get_shop(path, guild_id)
 
 
-def list_items(path, guild_id, category=None):
+def list_items(path, guild_id, category=None, user_is_admin=False):
     items = get_shop(path, guild_id)["items"]
     result = [
         item for item in items
-        if item.get("enabled", True) and int(item.get("stock", -1)) != 0
+        if item.get("enabled", True) and int(item.get("stock", -1)) != 0 and (item.get("who_can_buy", "everyone") != "admin" or user_is_admin)
     ]
     if category:
         result = [item for item in result if item.get("category") == category]
@@ -313,9 +313,10 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
             await interaction.response.edit_message(content="Purchase cancelled. No coins were taken.", view=None)
 
     class ItemSelect(discord.ui.Select):
-        def __init__(self, category, owner_id, guild_id):
+        def __init__(self, category, owner_id, guild_id, owner_is_admin):
             self.category, self.owner_id = category, owner_id
-            source = list_items(shop_path, guild_id, category)
+            self.owner_is_admin = owner_is_admin
+            source = list_items(shop_path, guild_id, category, owner_is_admin)
             options = [
                 discord.SelectOption(
                     label=str(item["name"])[:100],
@@ -331,16 +332,17 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
             if interaction.user.id != self.owner_id:
                 return await interaction.response.send_message("This menu belongs to another player.", ephemeral=True)
             key = self.values[0]
-            item = next((value for value in list_items(shop_path, interaction.guild_id, self.category) if value["key"] == key), None)
+            item = next((value for value in list_items(shop_path, interaction.guild_id, self.category, self.owner_is_admin) if value["key"] == key), None)
             if item:
                 await interaction.response.send_modal(CoordinateModal(item))
             else:
                 await interaction.response.send_message("That item is no longer available.", ephemeral=True)
 
     class CategorySelect(discord.ui.Select):
-        def __init__(self, owner_id, guild_id):
+        def __init__(self, owner_id, guild_id, owner_is_admin):
             self.owner_id, self.guild_id = owner_id, guild_id
-            items = list_items(shop_path, guild_id)
+            self.owner_is_admin = owner_is_admin
+            items = list_items(shop_path, guild_id, user_is_admin=owner_is_admin)
             names = sorted({str(item["category"]) for item in items}, key=str.casefold)
             options = [discord.SelectOption(label=name[:100], value=name[:100]) for name in names[:25]]
             super().__init__(placeholder="Browse shop categories…", min_values=1, max_values=1,
@@ -353,7 +355,7 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
             if self.values[0] == "none":
                 return await interaction.response.send_message("The shop is empty. Check back later.", ephemeral=True)
             view = discord.ui.View(timeout=120)
-            view.add_item(ItemSelect(self.values[0], self.owner_id, self.guild_id))
+            view.add_item(ItemSelect(self.values[0], self.owner_id, self.guild_id, self.owner_is_admin))
             await interaction.response.edit_message(content=f"**{self.values[0]}** — choose an item:", view=view)
 
     @bot.tree.command(name="buy", description="Browse and buy items from the DayZ shop")
@@ -362,10 +364,10 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
         shop = get_shop(shop_path, interaction.guild_id)
         if not shop["settings"].get("enabled", True):
             return await interaction.response.send_message("The DayZ shop is currently closed.", ephemeral=True)
-        if not list_items(shop_path, interaction.guild_id):
+        if not list_items(shop_path, interaction.guild_id, user_is_admin=is_admin(interaction)):
             return await interaction.response.send_message("The DayZ shop is empty right now. Check back later.", ephemeral=True)
         view = discord.ui.View(timeout=120)
-        view.add_item(CategorySelect(interaction.user.id, interaction.guild_id))
+        view.add_item(CategorySelect(interaction.user.id, interaction.guild_id, is_admin(interaction)))
         await interaction.response.send_message("🛒 **DayZ Shop** — choose a category:", view=view, ephemeral=True)
 
     @bot.tree.command(name="my-orders", description="View your DayZ shop orders")
