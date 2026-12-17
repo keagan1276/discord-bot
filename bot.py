@@ -475,6 +475,8 @@ def api_roast_settings(guild_id):
 
     payload = request.get_json(silent=True) or {}
     enabled = bool(payload.get("enabled", False))
+    if enabled and not GEMINI_API_KEY:
+        return jsonify({"ok": False, "error": "Configure GEMINI_API_KEY on the bot service before enabling AI Roast Mode."}), 400
     channel_id = str(payload.get("channel_id", "")).strip()
     if enabled and not channel_id.isdigit():
         return jsonify({"ok": False, "error": "Choose a valid channel before enabling Roast Mode."}), 400
