@@ -641,6 +641,8 @@ intents.members = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 tree = bot.tree
 register_dayz_commands(bot)
+from music_features import register_music_commands
+register_music_commands(bot)
 
 TICKET_CATEGORY_NAME = "Tickets"
 STAFF_ROLES = ["Admin", "Staff"]
