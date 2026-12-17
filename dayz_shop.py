@@ -414,9 +414,11 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
             if self.finished:
                 return await interaction.response.send_message("This purchase has already been handled.", ephemeral=True)
             self.finished = True
+            # Nitrado file operations can outlast Discord's initial interaction window.
+            await interaction.response.defer()
             price = int(self.item["price"])
             if not debit_fn(self.guild_id, self.owner_id, price):
-                return await interaction.response.edit_message(content="Insufficient wallet balance. No order was placed.", view=None)
+                return await interaction.edit_original_response(content="Insufficient wallet balance. No order was placed.", view=None)
             order = None
             try:
                 order = create_order(shop_path, queue_path, self.guild_id, self.owner_id, self.item, *self.pos, user_is_admin=interaction.user.guild_permissions.administrator)
@@ -431,8 +433,8 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
                     except Exception as cleanup_error:
                         print(f"DayZ shop failed-order cleanup error: {cleanup_error}")
                 credit_fn(self.guild_id, self.owner_id, price)
-                return await interaction.response.edit_message(content=f"Order failed; your coins were refunded. {str(exc)[:160]}", view=None)
-            await interaction.response.edit_message(
+                return await interaction.edit_original_response(content=f"Order failed; your coins were refunded. {str(exc)[:160]}", view=None)
+            await interaction.edit_original_response(
                 content=f"✅ Order **{order['id']}** placed for **{order['item_name']}**. **{price:,} coins** deducted. Queued for the next server restart at X {self.pos[0]:g}, Y {self.pos[1]:g}, Z {self.pos[2]:g}.",
                 view=None,
             )
