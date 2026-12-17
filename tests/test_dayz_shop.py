@@ -57,6 +57,40 @@ class DayZShopTests(unittest.TestCase):
         shop = dayz_shop.get_shop(self.shop_path, 123)
         self.assertFalse(shop["settings"]["enabled"])
 
+    def test_fixed_content_pack_is_saved_and_ordered_as_one_listing(self):
+        self.save([
+            {
+                "key": "pack:plate-carrier-set", "type": "pack", "classname": "PACK",
+                "name": "Plate Carrier Set", "category": "Kits & Packs",
+                "components": [
+                    {"name": "Plate Carrier", "classname": "PlateCarrierVest", "quantity": 1},
+                    {"name": "Plate Carrier Pouches", "classname": "PlateCarrierPouches", "quantity": 1},
+                    {"name": "Plate Carrier Holster", "classname": "PlateCarrierHolster", "quantity": 1},
+                ],
+                "price": 1200, "stock": 3, "who_can_buy": "everyone",
+            },
+        ])
+        pack = dayz_shop.list_items(self.shop_path, 123)[0]
+        self.assertEqual(pack["type"], "pack")
+        self.assertEqual(len(pack["components"]), 3)
+        order = dayz_shop.create_order(
+            self.shop_path, self.queue_path, 123, 456, pack, 100, 5, 200,
+        )
+        self.assertEqual(order["item_name"], "Plate Carrier Set")
+        self.assertEqual(order["price"], 1200)
+        self.assertEqual(
+            [(c["classname"], c["quantity"]) for c in order["components"]],
+            [("PlateCarrierVest", 1), ("PlateCarrierPouches", 1), ("PlateCarrierHolster", 1)],
+        )
+        self.assertEqual(dayz_shop.get_shop(self.shop_path, 123)["items"][0]["stock"], 2)
+
+    def test_pack_requires_valid_fixed_components(self):
+        with self.assertRaises(ValueError):
+            self.save([{
+                "key": "pack:empty", "type": "pack", "classname": "PACK",
+                "name": "Empty pack", "components": [], "price": 100, "stock": -1,
+            }])
+
     def test_order_decrements_limited_stock_and_can_be_delivered(self):
         self.save([
             {"key": "apple", "classname": "Apple", "name": "Apple", "category": "Food",
