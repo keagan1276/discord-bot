@@ -106,6 +106,8 @@ class DayZShopTests(unittest.TestCase):
                  {"path": "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/known.json"}
              ]), \
              patch.object(dayz_shop.dayz_sources, "_api_download_file", return_value=json.dumps(gameplay)), \
+             patch.object(dayz_shop.dayz_sources, "_api_list_files", return_value=[{"name": "cfggameplay.json", "path": "/games/test/ftproot/mission/cfggameplay.json", "type": "file"}]), \
+             patch.object(dayz_shop.dayz_sources, "_api_file_bookmarks", return_value=[]), \
              patch.object(dayz_shop.dayz_sources, "_api_write_file", side_effect=lambda _cfg, path, content: writes.append((path, content))):
             result = dayz_shop.prepare_delivery(
                 {"json_rotator": {"config_file": "mission/cfggameplay.json", "custom_directory": "mission/custom"}},
