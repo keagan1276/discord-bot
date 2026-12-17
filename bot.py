@@ -1229,6 +1229,8 @@ def _dz_map_url(map_name, position, zoom=5):
         terrain = ""  # iZurvive's default terrain is Chernarus+
     elif "sakhal" in name:
         terrain = "sakhal"
+    elif "nasdara" in name or "badlands" in name:
+        terrain = "nasdara"
     else:
         return None
     try:
