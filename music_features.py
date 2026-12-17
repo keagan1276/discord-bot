@@ -1,4 +1,4 @@
-"""Pirates Music: SoundCloud playback through a dedicated Lavalink node."""
+"""Pirates Music: multi-source playback through a dedicated Lavalink node."""
 import asyncio
 import logging
 import os
@@ -21,43 +21,46 @@ def _title(value, limit=100):
 
 def _state(guild_id):
     return _sessions.setdefault(guild_id, {
-        "queue": [], "current": None, "text_channel": None, "volume": 50,
+        "queue": [], "current": None, "starting": False,
+        "text_channel": None, "volume": 50,
     })
 
 
 async def _connect_lavalink(bot):
-    if getattr(bot, "_pirates_lavalink_connecting", False):
+    """Retry initial node setup indefinitely; Wavelink handles later reconnects."""
+    task = getattr(bot, "_pirates_lavalink_task", None)
+    if task is not None and not task.done():
         return
-    uri = os.getenv("LAVALINK_URI", "http://lavalink.railway.internal:2333")
-    password = os.getenv("LAVALINK_PASSWORD")
-    if not password:
-        log.error("LAVALINK_PASSWORD is missing; SoundCloud music is unavailable.")
-        return
-    async with _node_lock:
-        if getattr(bot, "_pirates_lavalink_ready", False):
-            return
-        bot._pirates_lavalink_connecting = True
-        try:
-            for attempt in range(1, 25):
-                try:
-                    await wavelink.Pool.connect(
-                        nodes=[wavelink.Node(
-                            identifier="pirates-lavalink",
-                            uri=uri,
-                            password=password,
-                            client=bot,
-                            retries=3,
-                        )],
-                        client=bot,
-                    )
-                    bot._pirates_lavalink_ready = True
-                    log.info("Connected Pirates music to Lavalink at %s", uri)
-                    return
-                except Exception:
-                    log.exception("Lavalink connection attempt %s/24 failed", attempt)
-                    await asyncio.sleep(5)
-        finally:
-            bot._pirates_lavalink_connecting = False
+
+    async def connect_forever():
+        uri = os.getenv("LAVALINK_URI", "http://lavalink.railway.internal:2333").strip()
+        delay = 5
+        while not getattr(bot, "_pirates_lavalink_ready", False):
+            password = os.getenv("LAVALINK_PASSWORD")
+            if not password:
+                log.error("LAVALINK_PASSWORD is missing; music cannot connect to Lavalink.")
+                await asyncio.sleep(30)
+                continue
+            try:
+                await wavelink.Pool.connect(
+                    nodes=[wavelink.Node(
+                        identifier="pirates-lavalink",
+                        uri=uri,
+                        password=password,
+                        retries=3,
+                    )],
+                    client=bot,
+                )
+            except Exception:
+                log.exception("Lavalink connection failed; retrying in %s seconds.", delay)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 60)
+            else:
+                bot._pirates_lavalink_ready = True
+                log.info("Connected Pirates music to Lavalink at %s", uri)
+                return
+
+    bot._pirates_lavalink_task = asyncio.create_task(connect_forever(), name="pirates-lavalink-connect")
 
 
 def register_music_commands(bot):
@@ -84,6 +87,9 @@ def register_music_commands(bot):
         permissions = channel.permissions_for(interaction.guild.me)
         if not permissions.connect or not permissions.speak:
             await reply(interaction, "I need Connect and Speak permissions in that voice channel.")
+            return None
+        if not getattr(bot, "_pirates_lavalink_ready", False):
+            await reply(interaction, "The music service is connecting to Lavalink. Please try again in a moment.")
             return None
         voice = interaction.guild.voice_client
         try:
@@ -123,30 +129,53 @@ def register_music_commands(bot):
             player = guild.voice_client if guild else None
             if not isinstance(player, wavelink.Player) or not player.connected:
                 state["current"] = None
+                state["starting"] = False
                 return
-            if player.playing or not state["queue"]:
+            if player.playing or state["starting"]:
+                return
+            state["starting"] = True
+            try:
+                while state["queue"] and not player.playing:
+                    track = state["queue"].pop(0)
+                    state["current"] = track
+                    try:
+                        await player.play(track, volume=state["volume"])
+                        return
+                    except Exception:
+                        log.exception("Lavalink could not start track %r in guild %s", _title(getattr(track, "title", "Unknown track")), guild_id)
+                        state["current"] = None
+                        await announce(guild_id, "⚠️ Couldn't start **" + _title(getattr(track, "title", "Unknown track")) + "**. Trying the next queued track.")
                 if not state["queue"] and not player.playing:
                     state["current"] = None
-                return
-            track = state["queue"].pop(0)
-            state["current"] = track
-        try:
-            await player.play(track, volume=state["volume"])
-            await announce(guild_id, "🎶 Now playing: **" + _title(track.title) + "**")
-        except Exception:
-            log.exception("Lavalink could not start track in guild %s", guild_id)
-            async with _locks[guild_id]:
-                state["current"] = None
-            await announce(guild_id, "⚠️ Couldn't play **" + _title(track.title) + "**. Skipping to the next song.")
-            await start_next(guild_id)
+            finally:
+                state["starting"] = False
+
+    async def track_started(payload):
+        player = payload.player
+        if player is None or player.guild is None:
+            return
+        track = payload.original or payload.track
+        _state(player.guild.id)["current"] = track
+        await announce(player.guild.id, "🎶 Now playing: **" + _title(track.title) + "**")
 
     async def track_ended(payload):
         player = payload.player
         if player is None or player.guild is None:
             return
+        reason = str(getattr(payload, "reason", "")).casefold()
+        if reason not in {"finished", "stopped", "loadfailed", "load_failed"}:
+            return
         guild_id = player.guild.id
         state = _state(guild_id)
+        ended = payload.original or payload.track
         async with _locks[guild_id]:
+            current = state["current"]
+            if current is None:
+                return
+            current_id = getattr(current, "identifier", None)
+            ended_id = getattr(ended, "identifier", None)
+            if current_id and ended_id and current_id != ended_id:
+                return
             state["current"] = None
         await start_next(guild_id)
 
@@ -155,27 +184,30 @@ def register_music_commands(bot):
         if player is None or player.guild is None:
             return
         guild_id = player.guild.id
-        failed = getattr(payload, "track", None)
+        failed = payload.original or payload.track
         exception = getattr(payload, "exception", None)
-        log.error(
-            "Lavalink track failed in guild %s: title=%s exception=%s",
-            guild_id,
-            _title(getattr(failed, "title", "Unknown track")),
-            exception,
-        )
+        log.error("Lavalink track failed in guild %s: title=%s exception=%s", guild_id, _title(getattr(failed, "title", "Unknown track")), exception)
         state = _state(guild_id)
         async with _locks[guild_id]:
+            current = state["current"]
+            current_id = getattr(current, "identifier", None)
+            failed_id = getattr(failed, "identifier", None)
+            if current is None or (current_id and failed_id and current_id != failed_id):
+                return
             state["current"] = None
-        await announce(
-            guild_id,
-            "⚠️ SoundCloud couldn't provide audio for that track. I'll try the next queued song; choose another search result if the queue is empty.",
-        )
+        await announce(guild_id, "⚠️ That track failed to play. I'll try the next queued song.")
         await start_next(guild_id)
 
     async def connect_lavalink_listener():
         await _connect_lavalink(bot)
 
+    async def node_ready(payload):
+        bot._pirates_lavalink_ready = True
+        log.info("Lavalink node %s is ready (resumed=%s).", payload.node.identifier, payload.resumed)
+
     bot.add_listener(connect_lavalink_listener, "on_ready")
+    bot.add_listener(node_ready, "on_wavelink_node_ready")
+    bot.add_listener(track_started, "on_wavelink_track_start")
     bot.add_listener(track_ended, "on_wavelink_track_end")
     bot.add_listener(track_exception, "on_wavelink_track_exception")
 
@@ -226,9 +258,9 @@ def register_music_commands(bot):
         if player is None:
             return
         _state(interaction.guild_id)["text_channel"] = interaction.channel
-        await reply(interaction, f"🏴‍☠️ Joined {player.channel.name}. Use /play to search SoundCloud.")
+        await reply(interaction, f"🏴‍☠️ Joined {player.channel.name}. Use /play to search for music.")
 
-    @bot.tree.command(name="play", description="Search SoundCloud and choose a song to play")
+    @bot.tree.command(name="play", description="Search YouTube Music and SoundCloud for a song")
     @app_commands.describe(song="Song title, artist, or search phrase")
     async def music_play(interaction: discord.Interaction, song: str):
         if not await in_guild(interaction):
@@ -240,47 +272,62 @@ def register_music_commands(bot):
         try:
             # YouTube is the reliable primary source; SoundCloud is included as an
             # alternative because some SoundCloud uploads no longer expose playable formats.
+            sources = (
+                ("YouTube Music", wavelink.TrackSource.YouTubeMusic),
+                ("SoundCloud", wavelink.TrackSource.SoundCloud),
+            )
             results = await asyncio.gather(
-                wavelink.Playable.search(song, source=wavelink.TrackSource.YouTube),
-                wavelink.Playable.search(song, source=wavelink.TrackSource.SoundCloud),
+                *(wavelink.Playable.search(song, source=source) for _, source in sources),
                 return_exceptions=True,
             )
             grouped = []
-            for source_name, result in zip(("YouTube", "SoundCloud"), results):
+            for (source_name, _source), result in zip(sources, results):
                 if isinstance(result, Exception):
                     log.warning("%s search failed for %r: %s", source_name, song, result)
                     continue
                 found = list(result.tracks) if isinstance(result, wavelink.Playlist) else list(result or [])
                 grouped.append((source_name, found))
-            youtube_tracks = next((items for source, items in grouped if source == "YouTube"), [])
-            soundcloud_tracks = next((items for source, items in grouped if source == "SoundCloud"), [])
-            tracks = youtube_tracks[:3] + soundcloud_tracks[:2]
+            tracks, seen = [], set()
+            for source_name, items in grouped:
+                limit, added = (3 if source_name == "YouTube Music" else 2), 0
+                for track in items:
+                    identifier = getattr(track, "identifier", None) or getattr(track, "encoded", None)
+                    if identifier and identifier in seen:
+                        continue
+                    if identifier:
+                        seen.add(identifier)
+                    tracks.append(track)
+                    added += 1
+                    if added >= limit or len(tracks) >= 5:
+                        break
             if len(tracks) < 5:
-                used = {getattr(track, "identifier", None) for track in tracks}
-                for _source, items in grouped:
+                for _source_name, items in grouped:
                     for track in items:
-                        if getattr(track, "identifier", None) not in used:
-                            tracks.append(track)
-                            used.add(getattr(track, "identifier", None))
+                        identifier = getattr(track, "identifier", None) or getattr(track, "encoded", None)
+                        if identifier and identifier in seen:
+                            continue
+                        if identifier:
+                            seen.add(identifier)
+                        tracks.append(track)
                         if len(tracks) >= 5:
                             break
                     if len(tracks) >= 5:
                         break
             if not tracks:
                 return await interaction.followup.send(
-                    "I couldn't find playable tracks on YouTube or SoundCloud. Please try another search.",
+                    "I couldn't find any tracks on YouTube Music or SoundCloud. Please try another search.",
                     ephemeral=True,
                 )
             await interaction.followup.send(
-                f"Music results for **{_title(song, 150)}** — choose a YouTube or SoundCloud result:",
+                f"Music results for **{_title(song, 150)}** — choose a YouTube Music or SoundCloud result:",
                 view=SearchResultsView(tracks, interaction.user.id),
                 ephemeral=True,
             )
         except Exception:
-            log.exception("Lavalink SoundCloud search failed")
-            await interaction.followup.send("SoundCloud search is temporarily unavailable. Please try again shortly.", ephemeral=True)
+            log.exception("Music search failed")
+            await interaction.followup.send("Music search is temporarily unavailable. Please try again shortly.", ephemeral=True)
 
-    @bot.tree.command(name="testaudio", description="Play a short SoundCloud test tone to check voice audio")
+    @bot.tree.command(name="testaudio", description="Play a short test tone to check voice audio")
     async def music_testaudio(interaction: discord.Interaction):
         player = await connect_member(interaction)
         if player is None:
@@ -290,20 +337,24 @@ def register_music_commands(bot):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.YouTube)
+            results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.YouTubeMusic)
             if not results:
-                results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.YouTubeMusic)
-            if not results:
-                return await interaction.followup.send("I couldn't find an audio test tone.", ephemeral=True)
+                results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.SoundCloud)
+            if isinstance(results, wavelink.Playlist):
+                test_track = results.tracks[0] if results.tracks else None
+            else:
+                test_track = results[0] if results else None
+            if test_track is None:
+                return await interaction.followup.send("I couldn't find an audio test tone on either source.", ephemeral=True)
             state = _state(interaction.guild_id)
             state["text_channel"] = interaction.channel
             async with _locks[interaction.guild_id]:
-                state["queue"].append(results[0])
-            await interaction.followup.send("🔊 Queued a SoundCloud test tone.", ephemeral=True)
+                state["queue"].append(test_track)
+            await interaction.followup.send("🔊 Queued an audio test tone.", ephemeral=True)
             await start_next(interaction.guild_id)
         except Exception:
-            log.exception("SoundCloud test tone failed")
-            await interaction.followup.send("The SoundCloud audio test could not start.", ephemeral=True)
+            log.exception("Audio test tone failed")
+            await interaction.followup.send("The audio test could not start. Check the Lavalink connection and try again.", ephemeral=True)
 
     @bot.tree.command(name="pause", description="Pause the current song")
     async def music_pause(interaction: discord.Interaction):
@@ -344,8 +395,10 @@ def register_music_commands(bot):
             return
         state = _state(interaction.guild_id)
         lines = []
-        if state["current"]:
-            lines.append("🎶 Now playing: **" + _title(state["current"].title) + "**")
+        player = interaction.guild.voice_client
+        current = state["current"] or (player.current if isinstance(player, wavelink.Player) else None)
+        if current:
+            lines.append("🎶 Now playing: **" + _title(current.title) + "**")
         lines.extend(f"{index}. {_title(track.title)}" for index, track in enumerate(state["queue"], 1))
         await reply(interaction, "\n".join(lines) if lines else "The music queue is empty.")
 
@@ -353,7 +406,9 @@ def register_music_commands(bot):
     async def music_nowplaying(interaction: discord.Interaction):
         if not await in_guild(interaction):
             return
-        current = _state(interaction.guild_id)["current"]
+        state = _state(interaction.guild_id)
+        player = interaction.guild.voice_client
+        current = state["current"] or (player.current if isinstance(player, wavelink.Player) else None)
         await reply(interaction, "🎶 **" + _title(current.title) + "**" if current else "Nothing is currently playing.")
 
     @bot.tree.command(name="volume", description="Set music volume from 0 to 200 percent")
@@ -377,6 +432,7 @@ def register_music_commands(bot):
         async with _locks[interaction.guild_id]:
             state["queue"].clear()
             state["current"] = None
+            state["starting"] = False
         if isinstance(player, wavelink.Player) and player.connected:
             await player.disconnect(force=True)
             await reply(interaction, "🏴‍☠️ Stopped the music, cleared the queue, and left voice chat.")
