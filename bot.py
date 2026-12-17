@@ -1867,7 +1867,7 @@ async def dayz_log_loop():
                     previous_paths = list(rotator_state.get("managed_paths", []))
                     try:
                         result = await asyncio.to_thread(
-                            dayz_rotator.execute_rotation, config, rotator_state
+                            dayz_rotator.execute_rotation, config, rotator_state, gid
                         )
                         dayz_rotator.record_rotation_success(rotator_state, now)
                         rotator_state["last_error"] = ""
@@ -2058,22 +2058,31 @@ def dashboard_dayz_shop_order(guild_id, order_id):
         return jsonify({"ok": False, "error": str(error)}), 400
 
 
-@app.route("/api/dashboard/dayz/<guild_id>/rotator/files", methods=["GET"])
+@app.route("/api/dashboard/dayz/<guild_id>/rotator/files", methods=["GET", "POST"])
 def dashboard_dayz_rotator_files(guild_id):
     if not dashboard_authorized():
         return jsonify({"ok": False, "error": "Unauthorized"}), 401
-    config = _dz_servers().get(str(guild_id), {})
-    rotator = config.get("json_rotator", {}) if isinstance(config, dict) else {}
-    directory = str(rotator.get("custom_directory", "dayzxb_missions/dayzOffline.enoch/custom") or "dayzxb_missions/dayzOffline.enoch/custom")
-    # Migrate the old generic default at read time; do not require the user
-    # to find and resave a setting that predates the confirmed Nitrado path.
-    if directory in {"custom", "dayzxb/config/custom"}:
-        directory = "dayzxb_missions/dayzOffline.enoch/custom"
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        filename = str(payload.get("filename", "")).strip()
+        encoded = payload.get("content_base64", "")
+        try:
+            import base64
+            if not isinstance(encoded, str) or not encoded:
+                raise ValueError("The uploaded file content is missing.")
+            raw = base64.b64decode(encoded, validate=True).decode("utf-8")
+            saved = dayz_rotator.save_uploaded_json_file(guild_id, filename, raw)
+            return jsonify({"ok": True, "file": saved})
+        except (ValueError, UnicodeDecodeError) as error:
+            return jsonify({"ok": False, "error": str(error)[:300]}), 400
+        except Exception as error:
+            return jsonify({"ok": False, "error": str(error)[:300]}), 500
     try:
-        files = dayz_rotator.list_json_files(config, directory)
-        return jsonify({"ok": True, "files": files, "directory": directory})
+        return jsonify({"ok": True, "files": dayz_rotator.list_uploaded_json_files(guild_id)})
     except Exception as error:
-        return jsonify({"ok": False, "error": str(error)[:500], "files": []}), 502
+        return jsonify({"ok": False, "error": str(error)[:500], "files": []}), 500
 
 
 @app.route("/api/dashboard/settings/dayz/<guild_id>", methods=["GET"])
