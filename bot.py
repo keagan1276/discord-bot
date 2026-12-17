@@ -107,6 +107,43 @@ def bot_commands():
         "slash_commands": slash_commands,
         "total": len(prefix_commands) + len(slash_commands)
     })
+@app.route("/api/command-permissions/<int:guild_id>", methods=["GET", "POST"])
+def api_command_permissions(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    guild = bot.get_guild(guild_id)
+    if guild is None:
+        return jsonify({"ok": False, "error": "Guild not found"}), 404
+    root = load_json(COMMAND_PERMISSIONS_FILE, {"guilds": {}})
+    if not isinstance(root, dict):
+        root = {"guilds": {}}
+    guilds = root.setdefault("guilds", {})
+    guild_settings = guilds.setdefault(str(guild_id), {"commands": {}})
+    if request.method == "GET":
+        return jsonify({"ok": True, "commands": guild_settings.get("commands", {})})
+    payload = request.get_json(silent=True) or {}
+    incoming = payload.get("commands")
+    if not isinstance(incoming, dict):
+        return jsonify({"ok": False, "error": "commands must be an object"}), 400
+    cleaned = {}
+    for name, rule in incoming.items():
+        key = str(name).strip().lower()
+        if not key or len(key) > 100 or not isinstance(rule, dict):
+            continue
+        access = str(rule.get("access", "everyone")).lower()
+        if access not in {"everyone", "staff", "roles"}:
+            access = "everyone"
+        role_ids = [str(v) for v in rule.get("role_ids", []) if str(v).isdigit()]
+        channel_ids = [str(v) for v in rule.get("channel_ids", []) if str(v).isdigit()]
+        cleaned[key] = {"enabled": bool(rule.get("enabled", True)), "access": access,
+                        "role_ids": list(dict.fromkeys(role_ids)),
+                        "channel_ids": list(dict.fromkeys(channel_ids))}
+    guild_settings["commands"] = cleaned
+    guilds[str(guild_id)] = guild_settings
+    save_json(COMMAND_PERMISSIONS_FILE, root)
+    return jsonify({"ok": True, "saved": len(cleaned)})
+
+
 @app.route("/api/guilds")
 def api_guilds():
 
@@ -2558,49 +2595,74 @@ def get_reaction_roles():
 def update_reaction_roles(data):
     save_json("reaction_roles.json", data)
     
-def get_command_access(
-guild_id,
-command_name
-):
-    data = load_json(
-        COMMAND_PERMISSIONS_FILE,
-        {
-            "guilds": {}
-        }
-    )
-
-    guild_settings = (
-        data.get("guilds", {})
-        .get(str(guild_id), {})
-    )
-
-    commands_data = guild_settings.get(
-        "commands",
-        {}
-    )
-
-    return commands_data.get(
-        str(command_name).lower(),
-        "everyone"
-    )
+def get_command_access(guild_id, command_name):
+    data = load_json(COMMAND_PERMISSIONS_FILE, {"guilds": {}})
+    commands_data = data.get("guilds", {}).get(str(guild_id), {}).get("commands", {})
+    raw = commands_data.get(str(command_name).lower(), "everyone")
+    if isinstance(raw, str):
+        return {"enabled": raw != "disabled", "access": "staff" if raw == "staff" else "everyone", "role_ids": [], "channel_ids": []}
+    if not isinstance(raw, dict):
+        raw = {}
+    access = str(raw.get("access", "everyone")).lower()
+    if access not in {"everyone", "staff", "roles"}:
+        access = "everyone"
+    return {"enabled": bool(raw.get("enabled", True)), "access": access,
+            "role_ids": [str(v) for v in raw.get("role_ids", [])],
+            "channel_ids": [str(v) for v in raw.get("channel_ids", [])]}
 
 
 def member_is_command_staff(member):
     if member is None:
         return False
-
     if member.guild_permissions.administrator:
         return True
+    member_role_names = {role.name.lower() for role in member.roles}
+    return any(role_name.lower() in member_role_names for role_name in STAFF_ROLES)
 
-    member_role_names = {
-        role.name.lower()
-        for role in member.roles
-    }
 
-    return any(
-        role_name.lower() in member_role_names
-        for role_name in STAFF_ROLES
-    )
+def command_rule_denial(guild_id, command_name, member, channel_id):
+    rule = get_command_access(guild_id, command_name)
+    if not rule["enabled"]:
+        return "This command is disabled in this server."
+    if rule["channel_ids"] and str(channel_id) not in set(rule["channel_ids"]):
+        return "This command can only be used in its configured channels."
+    if rule["access"] == "staff" and not member_is_command_staff(member):
+        return "This command is restricted to staff."
+    if rule["access"] == "roles":
+        allowed = set(rule["role_ids"])
+        member_roles = {str(role.id) for role in getattr(member, "roles", [])}
+        if not allowed or not allowed.intersection(member_roles):
+            return "You do not have a role allowed to use this command."
+    return None
+
+
+@bot.check
+async def check_prefix_command_permissions(ctx):
+    if ctx.guild is None or ctx.command is None:
+        return True
+    command_name = ctx.command.qualified_name.split(" ")[0].lower()
+    denial = command_rule_denial(ctx.guild.id, command_name, ctx.author, ctx.channel.id)
+    if denial:
+        await ctx.send("❌ " + denial)
+        return False
+    return True
+
+
+async def check_slash_command_permissions(interaction):
+    if interaction.guild is None or interaction.command is None:
+        return True
+    command_name = str(interaction.command.name).lower()
+    denial = command_rule_denial(interaction.guild.id, command_name, interaction.user, interaction.channel_id)
+    if denial:
+        if not interaction.response.is_done():
+            await interaction.response.send_message("❌ " + denial, ephemeral=True)
+        return False
+    return True
+
+
+bot.tree.interaction_check = check_slash_command_permissions
+
+
 # =========================================================
 # LOGGING ENGINE
 # =========================================================
