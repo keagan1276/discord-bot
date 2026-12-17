@@ -5900,7 +5900,7 @@ async def on_message(message):
                         roast_settings.get("tone", "savage"),
                     )
                 roast = re.sub(r"@(?:everyone|here)", "@\u200b\\g<0>", roast, flags=re.IGNORECASE)
-                roast = re.sub(r"<@!?\\d+>", "[user]", roast)
+                roast = re.sub(r"<@!?\d+>", "[user]", roast)
                 if roast.strip():
                     await message.reply(
                         roast[:450],
