@@ -474,12 +474,16 @@ def api_roast_settings(guild_id):
         })
 
     payload = request.get_json(silent=True) or {}
+    enabled = bool(payload.get("enabled", False))
     channel_id = str(payload.get("channel_id", "")).strip()
-    if not channel_id.isdigit():
-        return jsonify({"ok": False, "error": "Choose a valid channel."}), 400
-    channel = guild.get_channel(int(channel_id))
-    if not isinstance(channel, discord.TextChannel):
-        return jsonify({"ok": False, "error": "That channel does not belong to this server."}), 400
+    if enabled and not channel_id.isdigit():
+        return jsonify({"ok": False, "error": "Choose a valid channel before enabling Roast Mode."}), 400
+    if channel_id:
+        channel = guild.get_channel(int(channel_id)) if channel_id.isdigit() else None
+        if not isinstance(channel, discord.TextChannel):
+            if enabled:
+                return jsonify({"ok": False, "error": "That channel does not belong to this server."}), 400
+            channel_id = ""
 
     tone = str(payload.get("tone", "savage")).lower()
     if tone not in {"light", "savage", "chaotic"}:
@@ -498,7 +502,7 @@ def api_roast_settings(guild_id):
     excluded = [str(item).strip() for item in excluded if str(item).strip().isdigit()][:100]
 
     guilds[key] = {
-        "enabled": bool(payload.get("enabled", False)),
+        "enabled": enabled,
         "channel_id": channel_id,
         "tone": tone,
         "cooldown": cooldown,
