@@ -14,9 +14,12 @@ class DayZShopCatalogTests(unittest.TestCase):
         }
         self.assertTrue(expected.issubset(set(dayz_shop.CATALOG)))
 
-    def test_catalogue_contains_large_vanilla_livonia_item_set(self):
+    def test_catalogue_contains_every_vanilla_livonia_ce_type(self):
         total = sum(len(items) for items in dayz_shop.CATALOG.values())
-        self.assertGreater(total, 1600)
+        self.assertEqual(total, 2398)
+        self.assertEqual(len(dayz_shop.CATALOG_META), 2398)
+        classnames = [classname for items in dayz_shop.CATALOG.values() for _, classname in items]
+        self.assertEqual(len(classnames), len(set(classnames)))
 
     def test_exact_colour_variants_are_available(self):
         clothing = {classname for _, classname in dayz_shop.CATALOG["Clothing"]}
@@ -30,6 +33,17 @@ class DayZShopCatalogTests(unittest.TestCase):
         self.assertIn("Mag_AK74_30Rnd", magazines)
         self.assertIn("Ammo_556x45", ammunition)
         self.assertIn("ACOGOptic", attachments)
+
+    def test_crafted_and_event_entries_are_preserved(self):
+        self.assertIn("AK101_Black", dayz_shop.CATALOG_META)
+        self.assertTrue(dayz_shop.CATALOG_META["AK101_Black"]["crafted"])
+        self.assertIn("M67Grenade", dayz_shop.CATALOG_META)
+        self.assertIn("CivilianSedan", dayz_shop.CATALOG_META)
+        self.assertFalse(dayz_shop.CATALOG_META["CivilianSedan"]["purchasable"])
+
+    def test_non_item_ce_entities_are_not_purchasable(self):
+        self.assertNotIn("Animal_BosTaurusF_Brown", dayz_shop.PURCHASABLE_CLASSNAMES)
+        self.assertNotIn("Land_Container_1Aoh_DE", dayz_shop.PURCHASABLE_CLASSNAMES)
 
 
 if __name__ == "__main__":
