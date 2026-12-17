@@ -30,7 +30,7 @@ STREAM_OPTIONS = {
     "noplaylist": True,
     # YouTube may challenge one player client on cloud-hosted IPs. Try
     # independent client implementations rather than relying on one default.
-    "extractor_args": {"youtube": {"player_client": ["android", "ios", "web_embedded"]}},
+    "extractor_args": {"youtube": {"player_client": ["web_embedded"]}},
 }
 FFMPEG_BEFORE_OPTIONS = "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5"
 _sessions = {}
