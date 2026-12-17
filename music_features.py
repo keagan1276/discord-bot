@@ -23,7 +23,15 @@ if not discord.opus.is_loaded():
     except OSError:
         log.exception("Could not load the Opus library (%s); voice playback is unavailable.", _opus_library)
 SEARCH_OPTIONS = {"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": "in_playlist", "noplaylist": True}
-STREAM_OPTIONS = {"format": "bestaudio/best", "quiet": True, "no_warnings": True, "noplaylist": True}
+STREAM_OPTIONS = {
+    "format": "bestaudio/best",
+    "quiet": True,
+    "no_warnings": True,
+    "noplaylist": True,
+    # YouTube may challenge one player client on cloud-hosted IPs. Try
+    # independent client implementations rather than relying on one default.
+    "extractor_args": {"youtube": {"player_client": ["android", "ios", "web_embedded"]}},
+}
 FFMPEG_BEFORE_OPTIONS = "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5"
 _sessions = {}
 _locks = defaultdict(asyncio.Lock)
