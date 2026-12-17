@@ -60,6 +60,27 @@ class DayZRotatorTests(unittest.TestCase):
         )
         self.assertEqual(restored, original)
 
+    def test_gameplay_updates_only_nested_worldsdata_spawner_array(self):
+        original = {
+            "WorldsData": {"objectSpawnersArr": ["custom/admin.json", "custom/old.json"]},
+            "OtherSettings": {"keep": True},
+        }
+        updated = dayz_rotator.remove_managed_files(
+            original, ["custom/old.json"]
+        )
+        updated = dayz_rotator.gameplay_with_managed_files(
+            updated, ["custom/dpp_rotator_airdrop_1.json"]
+        )
+        self.assertEqual(
+            updated["WorldsData"]["objectSpawnersArr"],
+            ["custom/admin.json", "custom/dpp_rotator_airdrop_1.json"],
+        )
+        self.assertTrue(updated["OtherSettings"]["keep"])
+        self.assertEqual(
+            original["WorldsData"]["objectSpawnersArr"],
+            ["custom/admin.json", "custom/old.json"],
+        )
+
     def test_remote_json_listing_checks_custom_folder_beside_gameplay_config(self):
         entries = [{"name": "Airdrop_East.json"}]
         with patch.object(
