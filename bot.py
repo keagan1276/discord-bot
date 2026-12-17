@@ -1246,11 +1246,15 @@ def _dz_map_url(map_name, position, zoom=5):
 def _dz_location_name(map_name, position):
     if not isinstance(position, dict) or "x" not in position or "z" not in position:
         return "Location unavailable"
-    if "livonia" not in str(map_name or "Livonia").casefold():
-        return "Location unavailable for this map"
     x, z = float(position["x"]), float(position["z"])
+    if "livonia" in str(map_name or "").casefold():
+        places = _DZ_LIVONIA_PLACES
+    else:
+        places = []
+    if not places:
+        return f"X {x:.1f} • Z {z:.1f}"
     place = min(
-        _DZ_LIVONIA_PLACES,
+        places,
         key=lambda item: (item[1] - x) ** 2 + (item[2] - z) ** 2
     )
     distance = ((place[1] - x) ** 2 + (place[2] - z) ** 2) ** 0.5
@@ -4889,17 +4893,42 @@ async def dayz_online_command(interaction: discord.Interaction):
         )
         return
 
-    lines = []
-    for player in sorted(online.values(), key=lambda item: str(item.get("name","")).casefold()):
-        location = _dz_location_name(config.get("map_name","Livonia"), player.get("position"))
-        lines.append(f"• **{discord.utils.escape_markdown(str(player.get('name','Unknown player')))}** — {location}")
+    linked_players = dayz_guild_data(interaction.guild.id).get("player_links", {}) or {}
+    linked_lookup = {str(name).casefold(): str(user_id) for name, user_id in linked_players.items()}
     embed = discord.Embed(
-        title=f"🧟 DayZ Online • {len(lines)} player(s)",
-        description="\n".join(lines)[:4000],
+        title=f"🧟 DayZ Online • {len(online)} player(s)",
+        description=(
+            f"**Map:** {config.get('map_name', 'Unknown')}  •  "
+            "Live positions from the latest admin-log data."
+        ),
         colour=parse_colour(config.get("embed_color","991111")),
         timestamp=datetime.now(timezone.utc)
     )
-    embed.set_footer(text=str(config.get("server_name","DayZ Server"))[:2048])
+    for player in sorted(online.values(), key=lambda item: str(item.get("name","")).casefold()):
+        name = str(player.get("name", "Unknown player"))
+        safe_name = discord.utils.escape_markdown(name)[:180]
+        user_id = linked_lookup.get(name.casefold())
+        position = player.get("position") or {}
+        if isinstance(position, dict) and "x" in position and "z" in position:
+            x = float(position["x"])
+            z = float(position["z"])
+            y = float(position.get("y", 0) or 0)
+            coords = f"**X:** {x:.1f}  **Y:** {y:.1f}  **Z:** {z:.1f}"
+            map_url = _dz_map_url(config.get("map_name", "Chernarus"), position)
+            location_line = f"{coords}\n[Open map]({map_url})" if map_url else coords
+        else:
+            location_line = "⏳ **XYZ:** Waiting for the next position in the admin log."
+        if user_id:
+            member = interaction.guild.get_member(int(user_id))
+            identity = f"🔗 Linked to {member.mention if member else f'<@{user_id}>'}"
+        else:
+            identity = "⚪ Not linked"
+        embed.add_field(
+            name=f"{safe_name} • {identity}"[:256],
+            value=location_line[:1024],
+            inline=False
+        )
+    embed.set_footer(text=f"{str(config.get('server_name','DayZ Server'))[:1800]} • Coordinates require position entries in Nitrado admin logs.")
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
