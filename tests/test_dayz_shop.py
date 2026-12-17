@@ -1,5 +1,7 @@
+import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import dayz_shop
@@ -90,6 +92,57 @@ class DayZShopTests(unittest.TestCase):
                 "key": "pack:empty", "type": "pack", "classname": "PACK",
                 "name": "Empty pack", "components": [], "price": 100, "stock": -1,
             }])
+
+    def test_shop_order_prepares_json_under_worlds_data_for_next_restart(self):
+        self.save([
+            {"key": "plate", "classname": "PlateCarrierVest", "name": "Plate Carrier",
+             "category": "Gear", "price": 1000, "stock": 2},
+        ])
+        item = dayz_shop.list_items(self.shop_path, 123)[0]
+        order = dayz_shop.create_order(self.shop_path, self.queue_path, 123, 456, item, 100, 5, 200)
+        gameplay = {"WorldsData": {"objectSpawnersArr": ["custom/admin.json"]}}
+        writes = []
+        with patch.object(dayz_shop.dayz_sources, "_api_download_file", return_value=json.dumps(gameplay)), \
+             patch.object(dayz_shop.dayz_sources, "_api_write_file", side_effect=lambda _cfg, path, content: writes.append((path, content))):
+            result = dayz_shop.prepare_delivery(
+                {"json_rotator": {"config_file": "mission/cfggameplay.json", "custom_directory": "mission/custom"}},
+                self.queue_path, 123, order,
+            )
+        self.assertEqual(result["spawner_path"], "custom/dpp_shop_order_" + order["id"] + ".json")
+        self.assertEqual(len(writes), 2)
+        spawner = json.loads(writes[0][1])
+        self.assertEqual(spawner["Objects"][0]["name"], "PlateCarrierVest")
+        updated_gameplay = json.loads(writes[1][1])
+        self.assertEqual(updated_gameplay["WorldsData"]["objectSpawnersArr"], [
+            "custom/admin.json", result["spawner_path"]
+        ])
+        saved_order = dayz_shop.list_orders(self.queue_path, 123, "queued")[0]
+        self.assertEqual(saved_order["spawner_path"], result["spawner_path"])
+
+    def test_shop_delivery_is_finalized_once_after_restart(self):
+        self.save([
+            {"key": "apple", "classname": "Apple", "name": "Apple",
+             "category": "Food", "price": 5, "stock": -1},
+        ])
+        item = dayz_shop.list_items(self.shop_path, 123)[0]
+        order = dayz_shop.create_order(self.shop_path, self.queue_path, 123, 456, item, 100, 5, 200)
+        path = "custom/dpp_shop_order_" + order["id"] + ".json"
+        gameplay = {"WorldsData": {"objectSpawnersArr": [path, "custom/admin.json"]}}
+        writes = []
+        with patch.object(dayz_shop.dayz_sources, "_api_download_file", return_value=json.dumps(gameplay)), \
+             patch.object(dayz_shop.dayz_sources, "_api_write_file", side_effect=lambda _cfg, remote, content: writes.append((remote, content))):
+            with dayz_shop._LOCK:
+                data = dayz_shop._read(self.queue_path)
+                data["guilds"]["123"]["orders"][0]["spawner_path"] = path
+                dayz_shop._write(self.queue_path, data)
+            result = dayz_shop.finalize_deliveries(
+                {"json_rotator": {"config_file": "mission/cfggameplay.json"}},
+                self.queue_path, 123,
+            )
+        self.assertEqual([o["id"] for o in result["delivered"]], [order["id"]])
+        self.assertEqual(result["removed_paths"], [path])
+        self.assertEqual(json.loads(writes[0][1])["WorldsData"]["objectSpawnersArr"], ["custom/admin.json"])
+        self.assertEqual(dayz_shop.list_orders(self.queue_path, 123)[0]["status"], "delivered")
 
     def test_order_decrements_limited_stock_and_can_be_delivered(self):
         self.save([
