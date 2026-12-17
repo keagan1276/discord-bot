@@ -540,7 +540,27 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DAYZ_DATA_DIR = os.environ["DAYZ_DATA_DIR"]
 os.makedirs(DAYZ_DATA_DIR, exist_ok=True)
 
-# Migrate existing DayZ JSON state once; never overwrite files already on the volume.
+# Persist every bot-owned setting and runtime record on the Railway volume.
+BOT_CONFIG_DIR = os.path.join(DAYZ_DATA_DIR, "bot_config")
+os.makedirs(BOT_CONFIG_DIR, exist_ok=True)
+
+def _copy_missing_persistent_tree(source, destination):
+    if not os.path.isdir(source):
+        return
+    os.makedirs(destination, exist_ok=True)
+    for _root, _dirs, _files in os.walk(source):
+        _relative = os.path.relpath(_root, source)
+        _target_root = destination if _relative == "." else os.path.join(destination, _relative)
+        os.makedirs(_target_root, exist_ok=True)
+        for _filename in _files:
+            _src = os.path.join(_root, _filename)
+            _dst = os.path.join(_target_root, _filename)
+            if not os.path.exists(_dst):
+                _tmp = _dst + ".migrating"
+                shutil.copy2(_src, _tmp)
+                os.replace(_tmp, _dst)
+
+# One-way, non-destructive migration: existing volume data always wins.
 _DAYZ_PERSISTENT_FILES = (
     "dayz.json", "dayz_state.json", "dayz_stats.json", "dayz_players.json",
     "dayz_bounties.json", "dayz_shop.json", "dayz_spawn_queue.json",
@@ -554,26 +574,31 @@ for _dayz_filename in _DAYZ_PERSISTENT_FILES:
         shutil.copy2(_legacy_path, _migration_path)
         os.replace(_migration_path, _persistent_path)
 
-RULES_FILE = os.path.join(BASE_DIR, "rules.json")
-WELCOME_FILE = os.path.join(BASE_DIR, "welcome.json")
-TICKET_FILE = os.path.join(BASE_DIR, "ticket.json")
-MODERATION_FILE = os.path.join(BASE_DIR, "moderation.json")
-COMMAND_PERMISSIONS_FILE = os.path.join(BASE_DIR, "command_permissions.json")
-EMBED_FILE = os.path.join(BASE_DIR, "embeds.json")
-REACTION_ROLE_FILE = os.path.join(BASE_DIR, "reaction_roles.json")
-DASHBOARD_FILE = os.path.join(BASE_DIR, "dashboard.json")
-ECONOMY_FILE = os.path.join(BASE_DIR, "economy.json")
-POLL_FILE = os.path.join(BASE_DIR, "polls.json")
-GIVEAWAY_FILE = os.path.join(BASE_DIR, "giveaways.json")
-JOBS_CONFIG_FILE = os.path.join(BASE_DIR, "jobs_config.json")
-JOBS_USERS_FILE = os.path.join(BASE_DIR, "jobs_users.json")
-ACTIVITY_FILE = os.path.join(BASE_DIR, "activity.json")
-STICKY_FILE = os.path.join(BASE_DIR, "sticky_messages.json")
-ANNOUNCEMENTS_FILE = os.path.join(BASE_DIR, "auto_announcements.json")
-REMINDERS_FILE = os.path.join(BASE_DIR, "reminders.json")
-ROLE_MANAGER_FILE = os.path.join(BASE_DIR, "role_manager.json")
-LOGS_FILE = os.path.join(BASE_DIR, "logs.json")
-PERMISSIONS_FILE = os.path.join(BASE_DIR, "permission_manager.json")
+for _filename in os.listdir(BASE_DIR):
+    if _filename.endswith(".json") and _filename not in _DAYZ_PERSISTENT_FILES:
+        _copy_missing_persistent_tree(os.path.join(BASE_DIR, _filename), os.path.join(BOT_CONFIG_DIR, _filename))
+_copy_missing_persistent_tree(os.path.join(BASE_DIR, "guild_data"), os.path.join(BOT_CONFIG_DIR, "guild_data"))
+_copy_missing_persistent_tree(os.path.join(BASE_DIR, "ticket_transcripts"), os.path.join(BOT_CONFIG_DIR, "ticket_transcripts"))
+
+RULES_FILE = os.path.join(BOT_CONFIG_DIR, "rules.json")
+WELCOME_FILE = os.path.join(BOT_CONFIG_DIR, "welcome.json")
+TICKET_FILE = os.path.join(BOT_CONFIG_DIR, "ticket.json")
+MODERATION_FILE = os.path.join(BOT_CONFIG_DIR, "moderation.json")
+COMMAND_PERMISSIONS_FILE = os.path.join(BOT_CONFIG_DIR, "command_permissions.json")
+EMBED_FILE = os.path.join(BOT_CONFIG_DIR, "embeds.json")
+REACTION_ROLE_FILE = os.path.join(BOT_CONFIG_DIR, "reaction_roles.json")
+DASHBOARD_FILE = os.path.join(BOT_CONFIG_DIR, "dashboard.json")
+ECONOMY_FILE = os.path.join(BOT_CONFIG_DIR, "economy.json")
+POLL_FILE = os.path.join(BOT_CONFIG_DIR, "polls.json")
+GIVEAWAY_FILE = os.path.join(BOT_CONFIG_DIR, "giveaways.json")
+JOBS_CONFIG_FILE = os.path.join(BOT_CONFIG_DIR, "jobs_config.json")
+JOBS_USERS_FILE = os.path.join(BOT_CONFIG_DIR, "jobs_users.json")
+ACTIVITY_FILE = os.path.join(BOT_CONFIG_DIR, "activity.json")
+STICKY_FILE = os.path.join(BOT_CONFIG_DIR, "sticky_messages.json")
+ANNOUNCEMENTS_FILE = os.path.join(BOT_CONFIG_DIR, "auto_announcements.json")
+REMINDERS_FILE = os.path.join(BOT_CONFIG_DIR, "reminders.json")
+ROLE_MANAGER_FILE = os.path.join(BOT_CONFIG_DIR, "role_manager.json")
+LOGS_FILE = os.path.join(BOT_CONFIG_DIR, "logs.json")
 DAYZ_FILE = os.path.join(DAYZ_DATA_DIR, "dayz.json")
 DAYZ_STATE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_state.json")
 DAYZ_STATS_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_stats.json")
@@ -600,7 +625,7 @@ if OPENXBL_BASE_URL.rstrip("/").lower() in {
 if OPENXBL_BASE_URL.rstrip("/").lower() == "https://xbl.io/api/v2":
     OPENXBL_BASE_URL = "https://xbl.io/api/v2"
 
-TRANSCRIPTS_FOLDER = os.path.join(BASE_DIR, "ticket_transcripts")
+TRANSCRIPTS_FOLDER = os.path.join(BOT_CONFIG_DIR, "ticket_transcripts")
 os.makedirs(TRANSCRIPTS_FOLDER, exist_ok=True)
 
 
@@ -2203,16 +2228,27 @@ def is_staff():
     return app_commands.check(predicate)
 
 # ------------------- JSON HELPERS -------------------
+def _persistent_json_path(file):
+    path = os.fspath(file)
+    if os.path.isabs(path):
+        return path
+    return os.path.join(BOT_CONFIG_DIR, path)
+
 def load_json(file, default):
+    path = _persistent_json_path(file)
     try:
-        with open(file, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
         return default
 
 def save_json(file, data):
-    with open(file, "w") as f:
-        json.dump(data, f, indent=4)
+    path = _persistent_json_path(file)
+    os.makedirs(os.path.dirname(path) or BOT_CONFIG_DIR, exist_ok=True)
+    temporary = path + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=4, ensure_ascii=False)
+    os.replace(temporary, path)
 
 def _bank_root():
     """
@@ -7438,15 +7474,10 @@ async def removeallmsgs(interaction: discord.Interaction, channel: discord.TextC
     
 # ------------------- AUTO ROLE SYSTEM -------------------
 def get_auto_roles():
-    try:
-        with open("autoroles.json", "r") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return {}
+    return load_json("autoroles.json", {})
 
 def update_auto_roles(data):
-    with open("autoroles.json", "w") as f:
-        json.dump(data, f)
+    save_json("autoroles.json", data)
 
 @tree.command(name="setautorole", description="Set a role to give automatically to new members")
 @app_commands.describe(role="Role to assign automatically")
@@ -7591,7 +7622,7 @@ def _guild_economy_settings(guild_id):
     }
     if not gid.isdigit():
         return defaults
-    path = os.path.join(BASE_DIR, "guild_data", gid, "economy.json")
+    path = os.path.join(BOT_CONFIG_DIR, "guild_data", gid, "economy.json")
     settings = _read_config(path, {})
     if not isinstance(settings, dict):
         settings = {}
