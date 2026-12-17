@@ -2003,8 +2003,12 @@ async def before_dayz_log_loop(): await bot.wait_until_ready()
 def dashboard_dayz_shop_catalog():
     if not dashboard_authorized():
         return jsonify({"ok": False, "error": "Unauthorized"}), 401
-    return jsonify({"ok": True, "categories": {
-        name: [{"name": label, "classname": code} for label, code in entries]
+    return jsonify({"ok": True, "maps": ["Chernarus", "Livonia", "Sakhal", "Nasdara"], "categories": {
+        name: [
+            {"name": label, "classname": code,
+             "maps": dayz_shop.CATALOG_META.get(code, {}).get("maps", [])}
+            for label, code in entries
+        ]
         for name, entries in dayz_shop.CATALOG.items()
     }})
 
