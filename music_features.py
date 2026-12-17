@@ -16,7 +16,7 @@ _node_lock = asyncio.Lock()
 
 
 def _title(value, limit=100):
-    return re.sub(r"[\\r\\n\\t]+", " ", str(value or "Unknown track"))[:limit]
+    return re.sub(r"[\r\n\t]+", " ", str(value or "Unknown track"))[:limit]
 
 
 def _state(guild_id):
