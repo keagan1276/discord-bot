@@ -29,6 +29,9 @@
           {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
         </select>
       </label>
+      <label>Search catalogue
+        <input id="shop-catalogue-search" type="search" placeholder="Search item name or exact classname…" autocomplete="off">
+      </label>
       <label>Catalogue item
         <select id="shop-catalogue-item" disabled><option value="">Choose a category first…</option></select>
       </label>
@@ -93,6 +96,7 @@ const singleFields = document.getElementById("shop-single-fields");
 const packFields = document.getElementById("shop-pack-fields");
 const categorySelect = document.getElementById("shop-category");
 const itemSelect = document.getElementById("shop-catalogue-item");
+const catalogueSearch = document.getElementById("shop-catalogue-search");
 const keyInput = document.getElementById("shop-item-key");
 const classInput = document.getElementById("shop-item-class");
 const nameInput = document.getElementById("shop-item-name");
@@ -100,12 +104,19 @@ const packName = document.getElementById("shop-pack-name");
 const packRows = document.getElementById("shop-pack-rows");
 const componentsInput = document.getElementById("shop-pack-components");
 
-function fillCatalogue(select, category) {
+function fillCatalogue(select, category, query = "") {
   select.replaceChildren();
-  const entries = dayzShopCatalog[category] || [];
+  const allEntries = dayzShopCatalog[category] || [];
+  const needle = query.trim().toLocaleLowerCase();
+  const entries = allEntries.filter(entry => !needle ||
+    entry.name.toLocaleLowerCase().includes(needle) ||
+    entry.classname.toLocaleLowerCase().includes(needle)
+  ).slice(0, 300);
   const placeholder = document.createElement("option");
   placeholder.value = "";
-  placeholder.textContent = entries.length ? "Choose an item…" : "Choose a category first…";
+  placeholder.textContent = !allEntries.length ? "Choose a category first…" :
+    !entries.length ? "No matching items…" :
+    (entries.length < allEntries.length ? "Choose a match…" : "Choose an item…");
   select.appendChild(placeholder);
   entries.forEach(entry => {
     const option = document.createElement("option");
@@ -143,7 +154,8 @@ function addPackRow() {
   row.append(categoryLabel, itemLabel, qtyLabel, remove);
   packRows.appendChild(row);
 }
-categorySelect.addEventListener("change", () => fillCatalogue(itemSelect, categorySelect.value));
+categorySelect.addEventListener("change", () => fillCatalogue(itemSelect, categorySelect.value, catalogueSearch.value));
+catalogueSearch.addEventListener("input", () => fillCatalogue(itemSelect, categorySelect.value, catalogueSearch.value));
 itemSelect.addEventListener("change", () => {
   const entry = (dayzShopCatalog[categorySelect.value] || []).find(value => value.classname === itemSelect.value);
   keyInput.value = classInput.value = entry ? entry.classname : "";
