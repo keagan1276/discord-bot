@@ -282,7 +282,7 @@ def register_music_commands(bot):
         _state(interaction.guild_id)["text_channel"] = interaction.channel
         await reply(interaction, f"🏴‍☠️ Joined {player.channel.name}. Use /play to search for music.")
 
-    @bot.tree.command(name="play", description="Search YouTube Music and SoundCloud for a song")
+    @bot.tree.command(name="play", description="Search YouTube, YouTube Music, and SoundCloud for a song")
     @app_commands.describe(song="Song title, artist, or search phrase")
     async def music_play(interaction: discord.Interaction, song: str):
         if not await in_guild(interaction):
@@ -294,8 +294,11 @@ def register_music_commands(bot):
             return await reply(interaction, "The music service is reconnecting. Please try /play again in a moment.")
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            # YouTube Music is the primary source; SoundCloud is an alternative.
+            # Try standard YouTube first: some YouTube Music searches return no
+            # playable tracks even while the plugin is connected. Keep YTM and
+            # SoundCloud as independent fallbacks.
             sources = (
+                ("YouTube", wavelink.TrackSource.YouTube),
                 ("YouTube Music", wavelink.TrackSource.YouTubeMusic),
                 ("SoundCloud", wavelink.TrackSource.SoundCloud),
             )
@@ -312,7 +315,7 @@ def register_music_commands(bot):
                 grouped.append((source_name, found))
             tracks, seen = [], set()
             for source_name, items in grouped:
-                limit, added = (3 if source_name == "YouTube Music" else 2), 0
+                limit, added = (3 if source_name == "YouTube" else 2), 0
                 for track in items:
                     identifier = getattr(track, "identifier", None) or getattr(track, "encoded", None)
                     if identifier and identifier in seen:
@@ -342,7 +345,7 @@ def register_music_commands(bot):
                     ephemeral=True,
                 )
             await interaction.followup.send(
-                f"Music results for **{_title(song, 150)}** — choose a YouTube Music or SoundCloud result:",
+                f"Music results for **{_title(song, 150)}** — choose a YouTube, YouTube Music, or SoundCloud result:",
                 view=SearchResultsView(tracks, interaction.user.id),
                 ephemeral=True,
             )
@@ -360,13 +363,26 @@ def register_music_commands(bot):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.YouTubeMusic)
-            if not results:
-                results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.SoundCloud)
-            if isinstance(results, wavelink.Playlist):
-                test_track = results.tracks[0] if results.tracks else None
-            else:
-                test_track = results[0] if results else None
+            test_track = None
+            for source_name, source in (
+                ("YouTube", wavelink.TrackSource.YouTube),
+                ("YouTube Music", wavelink.TrackSource.YouTubeMusic),
+                ("SoundCloud", wavelink.TrackSource.SoundCloud),
+            ):
+                try:
+                    results = await asyncio.wait_for(
+                        wavelink.Playable.search("440 Hz test tone", source=source),
+                        timeout=20,
+                    )
+                    if isinstance(results, wavelink.Playlist):
+                        test_track = results.tracks[0] if results.tracks else None
+                    else:
+                        test_track = results[0] if results else None
+                    if test_track is not None:
+                        log.info("Audio test track found using %s.", source_name)
+                        break
+                except Exception:
+                    log.exception("Audio test search failed using %s.", source_name)
             if test_track is None:
                 return await interaction.followup.send("I couldn't find an audio test tone on either source.", ephemeral=True)
             state = _state(interaction.guild_id)
