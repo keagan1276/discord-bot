@@ -150,7 +150,10 @@ def register_music_commands(bot):
             state["current"] = None
         await start_next(guild_id)
 
-    bot.add_listener(_connect_lavalink, "on_ready")
+    async def connect_lavalink_listener():
+        await _connect_lavalink(bot)
+
+    bot.add_listener(connect_lavalink_listener, "on_ready")
     bot.add_listener(track_ended, "on_wavelink_track_end")
 
     class SongSelect(discord.ui.Select):
