@@ -41,7 +41,6 @@ from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
 DASHBOARD_API_KEY = os.getenv("DASHBOARD_API_KEY", "")
-TENOR_API_KEY = os.getenv("TENOR_API_KEY", "").strip()
 
 
 def dashboard_authorized():
@@ -473,7 +472,7 @@ def api_roast_settings(guild_id):
                 "excluded_user_ids": list(settings.get("excluded_user_ids", [])),
             },
             "ai_configured": bool(GEMINI_API_KEY),
-            "gif_configured": bool(TENOR_API_KEY),
+            "gif_configured": True,
         })
 
     payload = request.get_json(silent=True) or {}
@@ -5560,35 +5559,21 @@ _roast_ai_guild_last_used = {}
 
 
 def _pirate_roast_gif_url():
-    """Return a suitable reaction GIF from Tenor, or None when not configured/available."""
-    if not TENOR_API_KEY:
-        return None
-    params = urllib.parse.urlencode({
-        "key": TENOR_API_KEY,
-        "q": "gaming funny reaction meme",
-        "limit": 8,
-        "media_filter": "gif",
-        "contentfilter": "medium",
-    })
+    """Find a reaction GIF from Tenor's public search without an API key."""
     req = urllib.request.Request(
-        "https://tenor.googleapis.com/v2/search?" + params,
-        headers={"User-Agent": "PiratesBot/1.0"},
+        "https://tenor.com/search/gaming-funny-reaction-meme-gifs",
+        headers={"User-Agent": "Mozilla/5.0 (compatible; PiratesBot/1.0)"},
     )
     try:
         with urllib.request.urlopen(req, timeout=8) as response:
-            payload = json.loads(response.read().decode("utf-8", errors="replace"))
-        results = payload.get("results", [])
-        random.shuffle(results)
-        for item in results:
-            media = item.get("media_formats", {})
-            gif = media.get("gif", {}).get("url")
-            if gif and str(gif).startswith("https://"):
-                return gif
+            page = response.read().decode("utf-8", errors="replace")
+        matches = re.findall(r"https://media\.tenor\.com/[^\\" ]+?\.gif", page, flags=re.IGNORECASE)
+        urls = list(dict.fromkeys(matches))
+        random.shuffle(urls)
+        return urls[0] if urls else None
     except Exception as error:
         print(f"Pirates AI Roast GIF lookup error: {error}")
     return None
-
-
 def _pirate_roast_gemini_request(message_text, tone="savage"):
     if not GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY is not configured")
@@ -5978,7 +5963,7 @@ async def on_message(message):
                         mention_author=False,
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
-                    if roast_settings.get("include_gif") and TENOR_API_KEY:
+                    if roast_settings.get("include_gif"):
                         gif_url = await asyncio.to_thread(_pirate_roast_gif_url)
                         if gif_url:
                             gif_embed = discord.Embed()
