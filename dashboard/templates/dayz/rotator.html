@@ -13,16 +13,16 @@
   </div>
 </div>
 
-<div class="rotator-steps">
+<div class="rotator-steps" aria-label="Setup steps">
   <div><span>1</span><strong>Find your files</strong><small>Connect to Nitrado and choose your custom folder.</small></div>
   <div><span>2</span><strong>Create event groups</strong><small>Pick JSON files and choose how many should be active.</small></div>
   <div><span>3</span><strong>Enable when ready</strong><small>Nothing changes on your server while the rotator is off.</small></div>
 </div>
 
 <div class="content-grid rotator-layout">
-  <section class="integration-panel rotator-panel">
+  <section class="integration-panel rotator-panel rotator-settings-panel">
     <div class="rotator-section-heading">
-      <div><span class="rotator-kicker">GENERAL</span><h3>Rotator settings</h3></div>
+      <div><span class="rotator-kicker">STEP 1 · ROTATION CONTROL</span><h3>Rotation settings</h3></div>
       <p>These settings are saved per Discord server.</p>
     </div>
     <form method="post">
@@ -31,6 +31,7 @@
         <input type="checkbox" name="rotator_enabled" {% if rotator.enabled %}checked{% endif %}>
         <span><strong>Enable JSON rotator</strong><small>Leave this off while setting everything up.</small></span>
       </label>
+      <div class="rotator-config-fields">
       <div class="form-grid two">
         <label>Custom JSON folder
           <input name="custom_directory" value="{{ rotator.custom_directory }}" placeholder="dayzxb/config/custom" required>
@@ -42,6 +43,7 @@
         </label>
       </div>
 
+      </div>
       <div class="rotator-divider"></div>
       <div class="rotator-section-heading">
         <div><span class="rotator-kicker">OPTIONAL EXTRAS</span><h3>Choose what the bot should do</h3></div>
@@ -61,13 +63,13 @@
         <select name="announcement_channel"><option value="">Choose a channel (optional)</option>{% for channel in channels %}<option value="{{ channel.id }}" {% if rotator.announcement_channel|string == channel.id|string %}selected{% endif %}>#{{ channel.name }}</option>{% endfor %}</select>
       </label>
 
-      <div class="rotator-form-footer"><span>Changes here only save settings. The rotator stays off unless you enable it.</span><button class="primary-button" type="submit">Save rotator settings</button></div>
+      <div class="rotator-form-footer"><span>Saving settings does not change live files. The rotator stays off until you switch it on.</span><button class="primary-button" type="submit">Save rotator settings</button></div>
     </form>
   </section>
 
   <section class="integration-panel rotator-panel">
     <div class="rotator-section-heading">
-      <div><span class="rotator-kicker">YOUR EVENTS</span><h3>Create an event group</h3></div>
+      <div><span class="rotator-kicker">STEP 2 · BUILD YOUR ROTATION</span><h3>Create an event group</h3></div>
       <p>For example, group your airdrop files together.</p>
     </div>
     <form method="post" class="rotator-group-form">
@@ -88,6 +90,7 @@
       </div>
 
       <div class="rotator-file-picker">
+        <div class="rotator-library-intro"><span class="rotator-library-icon">▤</span><div><strong>Your Nitrado JSON library</strong><small>Choose the files that belong in this event group. You can create separate groups for different event types.</small></div></div>
         <div class="rotator-file-heading">
           <div><span class="rotator-kicker">FILE LIBRARY</span><strong>Available JSON files</strong><small>Folder: <code>{{ rotator.custom_directory }}</code></small></div>
           <div class="rotator-file-actions"><span class="rotator-file-count">{{ available_files|length }} found</span><a class="secondary-button" href="{{ url_for('dayz_rotator') }}">↻ Refresh</a></div>
@@ -95,10 +98,10 @@
         {% if file_error %}
           <div class="rotator-file-message is-error"><strong>We couldn't read this folder.</strong><p>{{ file_error }}</p><span>Check your Nitrado API token, service ID and folder path on the <a href="{{ url_for('dayz_connection') }}">Connection page</a>.</span></div>
         {% elif available_files %}
-          <div class="rotator-file-tools"><span>Select the files you want in this group.</span><button class="secondary-button" type="button" id="selectAllRotatorFiles">Select all</button></div>
+          <div class="rotator-file-tools"><div><strong>Select files</strong><small><span id="rotatorSelectedCount">0</span> selected · {{ available_files|length }} available</small></div><button class="secondary-button" type="button" id="selectAllRotatorFiles">Select all</button></div>
           <div class="rotator-file-list">
             {% for file in available_files %}
-              <label class="rotator-file-option"><input type="checkbox" name="selected_files" value="{{ file.name }}"><span><strong>{{ file.name }}</strong><small>JSON event file</small></span></label>
+              <label class="rotator-file-option"><input type="checkbox" name="selected_files" value="{{ file.name }}"><span class="rotator-json-icon" aria-hidden="true">JSON</span><span class="rotator-file-copy"><strong>{{ file.name }}</strong><small>Custom event file</small></span><span class="rotator-file-check" aria-hidden="true">✓</span></label>
             {% endfor %}
           </div>
         {% else %}
@@ -128,12 +131,12 @@
   </section>
 
   <section class="integration-panel rotator-panel rotator-groups-panel">
-    <div class="rotator-section-heading"><div><span class="rotator-kicker">CONFIGURED</span><h3>Your event groups</h3></div><p>Manage which files can be selected on each restart.</p></div>
+    <div class="rotator-section-heading"><div><span class="rotator-kicker">STEP 3 · REVIEW YOUR SETUP</span><h3>Your event groups</h3></div><p>Manage which files can be selected on each restart.</p></div>
     {% if rotator.groups %}
       {% for group in rotator.groups %}
         <div class="rotator-group-card">
-          <div class="rotator-group-top"><div><h4>{{ group.name }}</h4><span>{{ group.selected_files|length }} file(s) in rotation pool</span></div><span class="rotator-group-status {{ 'is-on' if group.enabled else 'is-off' }}">{{ "Enabled" if group.enabled else "Paused" }}</span></div>
-          <ul class="rotator-selected-list">{% for filename in group.selected_files %}<li><code>{{ filename }}</code></li>{% endfor %}</ul>
+          <div class="rotator-group-top"><div><span class="rotator-group-label">EVENT GROUP</span><h4>{{ group.name }}</h4><span>{{ group.selected_files|length }} JSON files in this group</span></div><span class="rotator-group-status {{ 'is-on' if group.enabled else 'is-off' }}">{{ "Enabled" if group.enabled else "Paused" }}</span></div>
+          <div class="rotator-group-metrics"><div><strong>{{ group.active_count|default(2) }}</strong><span>active each rotation</span></div><div><strong>{{ group.selected_files|length }}</strong><span>files in pool</span></div></div><ul class="rotator-selected-list">{% for filename in group.selected_files %}<li><code>{{ filename }}</code></li>{% endfor %}</ul>
           <form method="post">
             <input type="hidden" name="action" value="update_group"><input type="hidden" name="group_id" value="{{ group.id }}">
             {% for filename in group.selected_files %}<input type="hidden" name="selected_files" value="{{ filename }}">{% endfor %}
@@ -153,13 +156,21 @@
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   const button = document.getElementById("selectAllRotatorFiles");
-  if (!button) return;
+  const boxes = Array.from(document.querySelectorAll('.rotator-file-list input[name="selected_files"]'));
+  const count = document.getElementById("rotatorSelectedCount");
+  if (!button || !boxes.length) return;
+  function syncSelection() {
+    const selected = boxes.filter(box => box.checked).length;
+    if (count) count.textContent = selected;
+    button.textContent = selected === boxes.length ? "Deselect all" : "Select all";
+  }
   button.addEventListener("click", function () {
-    const boxes = Array.from(document.querySelectorAll('.rotator-file-list input[name="selected_files"]'));
     const selectAll = boxes.some(box => !box.checked);
     boxes.forEach(box => { box.checked = selectAll; });
-    button.textContent = selectAll ? "Deselect all" : "Select all";
+    syncSelection();
   });
+  boxes.forEach(box => box.addEventListener("change", syncSelection));
+  syncSelection();
 });
 </script>
 {% endblock %}
