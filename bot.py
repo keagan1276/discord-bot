@@ -5873,7 +5873,8 @@ async def on_message(message):
         and str(message.channel.id) == str(roast_settings.get("channel_id", ""))
         and not message.author.bot
         and not message.webhook_id
-        and not message.content.startswith(("!", "/", "DayZ ", "Pirate "))
+        and not message.content.startswith(("!", "/"))
+        and not re.match(r"(?is)^(?:dayz|pirate)\\b", message.content)
         and str(message.author.id) not in set(map(str, roast_settings.get("excluded_user_ids", [])))
     ):
         now = time.monotonic()
