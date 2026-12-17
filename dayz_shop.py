@@ -86,62 +86,151 @@ def _write(path, data):
     os.replace(temp, target)
 
 def _guild(data, guild_id):
-    return data.setdefault("guilds", {}).setdefault(str(guild_id), {"items": {}, "orders": []})
+    return data.setdefault("guilds", {}).setdefault(str(guild_id), {"settings": {}, "items": {}})
 
-def add_item(path, guild_id, category, classname, price):
-    if category not in CATALOG:
-        raise ValueError("Unknown item category.")
-    label = next((name for name, code in CATALOG[category] if code == classname), None)
-    if label is None:
-        raise ValueError("That classname is not in the vanilla catalogue for this category.")
-    price = int(price)
-    if not 1 <= price <= 2_000_000_000:
-        raise ValueError("Price must be between 1 and 2,000,000,000 coins.")
+
+def _normalise_item(raw):
+    item = dict(raw or {})
+    item.setdefault("key", item.get("classname", item.get("class_name", "")))
+    item.setdefault("classname", item.get("class_name", item.get("key", "")))
+    item.setdefault("name", item.get("display_name", item.get("classname", "Item")))
+    item.setdefault("category", "General")
+    item.setdefault("description", "")
+    item.setdefault("price", 0)
+    item.setdefault("stock", -1)
+    item.setdefault("enabled", True)
+    return item
+
+
+def get_shop(path, guild_id):
+    data = _read(path)
+    guild = _guild(data, guild_id)
+    raw_items = guild.get("items", {})
+    if isinstance(raw_items, list):
+        items = {_normalise_item(item)["key"]: _normalise_item(item) for item in raw_items}
+    else:
+        items = {str(key): _normalise_item(item) for key, item in raw_items.items()}
+    guild["items"] = items
+    guild.setdefault("settings", {})
+    return {"settings": dict(guild["settings"]), "items": [dict(item) for item in items.values()]}
+
+
+def save_shop(path, guild_id, settings, items):
+    clean = {}
+    for raw in items:
+        item = _normalise_item(raw)
+        key = str(item.get("key", "")).strip()
+        classname = str(item.get("classname", "")).strip()
+        if not key or not classname:
+            raise ValueError("Every shop item needs an item key and DayZ class name.")
+        item["key"] = key[:100]
+        item["classname"] = classname[:120]
+        item["name"] = str(item.get("name", key)).strip()[:100]
+        item["category"] = str(item.get("category", "General")).strip()[:80] or "General"
+        item["price"] = int(item.get("price", 0))
+        item["stock"] = int(item.get("stock", -1))
+        if item["price"] < 1 or item["price"] > 2_000_000_000:
+            raise ValueError("Item prices must be between 1 and 2,000,000,000 coins.")
+        if item["stock"] < -1:
+            raise ValueError("Stock must be -1 (unlimited) or zero and above.")
+        item["enabled"] = bool(item.get("enabled", True))
+        clean[key] = item
     with _LOCK:
         data = _read(path)
-        item = {"classname": classname, "name": label, "category": category, "price": price, "enabled": True}
-        _guild(data, guild_id)["items"][classname] = item
+        guild = _guild(data, guild_id)
+        guild["settings"] = dict(settings or {})
+        guild["items"] = clean
         _write(path, data)
-    return dict(item)
+    return get_shop(path, guild_id)
+
 
 def list_items(path, guild_id, category=None):
-    items = _guild(_read(path), guild_id).get("items", {})
-    result = [dict(item) for item in items.values() if item.get("enabled", True)]
+    items = get_shop(path, guild_id)["items"]
+    result = [
+        item for item in items
+        if item.get("enabled", True) and int(item.get("stock", -1)) != 0
+    ]
     if category:
         result = [item for item in result if item.get("category") == category]
-    return sorted(result, key=lambda item: (item["category"], item["name"]))
+    return sorted(result, key=lambda item: (item["category"].casefold(), item["name"].casefold()))
 
-def create_order(path, guild_id, user_id, item, x, y, z):
+
+def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z):
     x, y, z = float(x), float(y), float(z)
     if not (0 <= x <= 20000 and 0 <= z <= 20000 and -100 <= y <= 2000):
         raise ValueError("Coordinates are outside the accepted Livonia map/height range.")
-    order = {
-        "id": secrets.token_hex(5), "user_id": str(user_id),
-        "classname": item["classname"], "item_name": item["name"],
-        "category": item["category"], "price": int(item["price"]),
-        "position": [round(x, 2), round(y, 2), round(z, 2)], "status": "queued",
-    }
     with _LOCK:
-        data = _read(path)
-        _guild(data, guild_id).setdefault("orders", []).append(order)
-        _write(path, data)
+        shop_data = _read(shop_path)
+        guild_shop = _guild(shop_data, guild_id)
+        items = guild_shop.get("items", {})
+        if isinstance(items, list):
+            items = {_normalise_item(v)["key"]: _normalise_item(v) for v in items}
+            guild_shop["items"] = items
+        current = items.get(str(item.get("key", item.get("classname", ""))))
+        if not current or not current.get("enabled", True):
+            raise ValueError("That item is no longer available.")
+        stock = int(current.get("stock", -1))
+        if stock == 0:
+            raise ValueError("That item has just sold out.")
+        if stock > 0:
+            current["stock"] = stock - 1
+        queue_data = _read(queue_path)
+        guild_queue = _guild(queue_data, guild_id)
+        order = {
+            "id": secrets.token_hex(5), "user_id": str(user_id),
+            "item_key": str(current.get("key", "")),
+            "classname": str(current.get("classname", current.get("class_name", ""))),
+            "item_name": str(current.get("name", current.get("display_name", "Item"))),
+            "category": str(current.get("category", "General")),
+            "price": int(current["price"]),
+            "position": [round(x, 2), round(y, 2), round(z, 2)],
+            "status": "queued",
+            "created_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        }
+        guild_queue.setdefault("orders", []).append(order)
+        _write(shop_path, shop_data)
+        try:
+            _write(queue_path, queue_data)
+        except Exception:
+            if stock > 0:
+                current["stock"] = stock
+                _write(shop_path, shop_data)
+            raise
     return dict(order)
+
 
 def list_orders(path, guild_id, status=None):
     orders = _guild(_read(path), guild_id).get("orders", [])
     return [dict(order) for order in orders if status is None or order.get("status") == status]
 
-def cancel_order(path, guild_id, order_id):
+
+def update_order(path, guild_id, order_id, status):
+    if status not in {"delivered", "cancelled"}:
+        raise ValueError("Unsupported order status.")
     with _LOCK:
         data = _read(path)
         for order in _guild(data, guild_id).setdefault("orders", []):
             if str(order.get("id")) == str(order_id):
                 if order.get("status") != "queued":
-                    raise ValueError("Only queued orders can be cancelled.")
-                order["status"] = "cancelled"
+                    raise ValueError("This order has already been handled.")
+                order["status"] = status
                 _write(path, data)
                 return dict(order)
     raise ValueError("Order not found.")
+
+
+def restock_item(path, guild_id, item_key):
+    with _LOCK:
+        data = _read(path)
+        items = _guild(data, guild_id).get("items", {})
+        if isinstance(items, list):
+            items = {_normalise_item(v)["key"]: _normalise_item(v) for v in items}
+            _guild(data, guild_id)["items"] = items
+        item = items.get(str(item_key))
+        if item and int(item.get("stock", -1)) >= 0:
+            item["stock"] = int(item.get("stock", 0)) + 1
+            _write(path, data)
+
 
 def build_spawner_payload(orders):
     objects = []
@@ -158,34 +247,14 @@ def build_spawner_payload(orders):
         })
     return {"Objects": objects}
 
+
 def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_fn):
-    categories = list(CATALOG)
-
-    def admin(interaction):
+    def is_admin(interaction):
         return bool(interaction.guild and interaction.user.guild_permissions.administrator)
-
-    class PriceModal(discord.ui.Modal):
-        def __init__(self, category, classname):
-            super().__init__(title="Set item price")
-            self.category, self.classname = category, classname
-            self.price = discord.ui.TextInput(label="Price in coins", placeholder="e.g. 500", max_length=10)
-            self.add_item(self.price)
-
-        async def on_submit(self, interaction):
-            if not admin(interaction):
-                return await interaction.response.send_message("Only admins can add shop items.", ephemeral=True)
-            try:
-                item = add_item(shop_path, interaction.guild_id, self.category, self.classname, int(self.price.value))
-            except (ValueError, TypeError) as exc:
-                return await interaction.response.send_message(f"Could not add item: {exc}", ephemeral=True)
-            await interaction.response.send_message(
-                f"Added {item['name']} ({item['classname']}) for {item['price']:,} coins.",
-                ephemeral=True,
-            )
 
     class CoordinateModal(discord.ui.Modal):
         def __init__(self, item):
-            super().__init__(title="Enter delivery coordinates")
+            super().__init__(title="Delivery details")
             self.item = item
             self.x = discord.ui.TextInput(label="Map X", placeholder="e.g. 7500", max_length=12)
             self.y = discord.ui.TextInput(label="Height Y", placeholder="e.g. 120", max_length=12)
@@ -201,10 +270,10 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
                 if int(balance_fn(interaction.guild_id, interaction.user.id)) < int(self.item["price"]):
                     return await interaction.response.send_message("You do not have enough coins in your wallet.", ephemeral=True)
             except (ValueError, TypeError) as exc:
-                return await interaction.response.send_message(f"Check your coordinates: {exc}", ephemeral=True)
+                return await interaction.response.send_message(f"Check your details: {exc}", ephemeral=True)
             view = ConfirmPurchase(interaction.user.id, interaction.guild_id, self.item, pos)
             await interaction.response.send_message(
-                f"Confirm purchase: {self.item['name']} for {self.item['price']:,} coins at X {pos[0]:g}, Y {pos[1]:g}, Z {pos[2]:g}.",
+                f"Confirm **{self.item['name']}** for **{self.item['price']:,} coins** at X {pos[0]:g}, Y {pos[1]:g}, Z {pos[2]:g}.",
                 view=view, ephemeral=True,
             )
 
@@ -216,24 +285,25 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
 
         async def interaction_check(self, interaction):
             if interaction.user.id != self.owner_id:
-                await interaction.response.send_message("This confirmation belongs to another player.", ephemeral=True)
+                await interaction.response.send_message("This purchase belongs to another player.", ephemeral=True)
                 return False
             return True
 
         @discord.ui.button(label="Confirm purchase", style=discord.ButtonStyle.success)
         async def confirm(self, interaction, button):
             if self.finished:
-                return await interaction.response.send_message("This order has already been handled.", ephemeral=True)
+                return await interaction.response.send_message("This purchase has already been handled.", ephemeral=True)
             self.finished = True
-            if not debit_fn(self.guild_id, self.owner_id, self.item["price"]):
+            price = int(self.item["price"])
+            if not debit_fn(self.guild_id, self.owner_id, price):
                 return await interaction.response.edit_message(content="Insufficient wallet balance. No order was placed.", view=None)
             try:
-                order = create_order(queue_path, self.guild_id, self.owner_id, self.item, *self.pos)
+                order = create_order(shop_path, queue_path, self.guild_id, self.owner_id, self.item, *self.pos)
             except Exception as exc:
-                credit_fn(self.guild_id, self.owner_id, self.item["price"])
-                return await interaction.response.edit_message(content=f"Order save failed; coins refunded. {str(exc)[:180]}", view=None)
+                credit_fn(self.guild_id, self.owner_id, price)
+                return await interaction.response.edit_message(content=f"Order failed; your coins were refunded. {str(exc)[:160]}", view=None)
             await interaction.response.edit_message(
-                content=f"Order {order['id']} saved for {self.item['name']} at X {self.pos[0]:g}, Y {self.pos[1]:g}, Z {self.pos[2]:g}. Delivery publishing is not enabled yet.",
+                content=f"✅ Order **{order['id']}** placed for **{order['item_name']}**. **{price:,} coins** deducted. An admin will arrange your in-game handover.",
                 view=None,
             )
 
@@ -243,87 +313,101 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
             await interaction.response.edit_message(content="Purchase cancelled. No coins were taken.", view=None)
 
     class ItemSelect(discord.ui.Select):
-        def __init__(self, category, mode, owner_id, guild_id):
-            self.category, self.mode, self.owner_id = category, mode, owner_id
-            source = CATALOG[category]
-            if mode == "buy":
-                enabled = {item["classname"] for item in list_items(shop_path, guild_id, category)}
-                source = [(label, code) for label, code in source if code in enabled]
-            options = [discord.SelectOption(label=label, value=code, description=code) for label, code in source]
-            super().__init__(placeholder="Choose a DayZ item…", min_values=1, max_values=1, options=options or [discord.SelectOption(label="No items for sale", value="none")], disabled=not bool(options))
+        def __init__(self, category, owner_id, guild_id):
+            self.category, self.owner_id = category, owner_id
+            source = list_items(shop_path, guild_id, category)
+            options = [
+                discord.SelectOption(
+                    label=str(item["name"])[:100],
+                    value=str(item["key"])[:100],
+                    description=f"{int(item['price']):,} coins · {'Unlimited' if int(item.get('stock', -1)) < 0 else str(item.get('stock', 0)) + ' left'}"[:100],
+                ) for item in source[:25]
+            ]
+            super().__init__(placeholder="Choose an item…", min_values=1, max_values=1,
+                             options=options or [discord.SelectOption(label="No items available", value="none")],
+                             disabled=not bool(options))
 
         async def callback(self, interaction):
             if interaction.user.id != self.owner_id:
-                return await interaction.response.send_message("This menu belongs to another user.", ephemeral=True)
-            code = self.values[0]
-            if code == "none":
-                return await interaction.response.send_message("There are no items for sale in this category.", ephemeral=True)
-            if self.mode == "admin":
-                await interaction.response.send_modal(PriceModal(self.category, code))
+                return await interaction.response.send_message("This menu belongs to another player.", ephemeral=True)
+            key = self.values[0]
+            item = next((value for value in list_items(shop_path, interaction.guild_id, self.category) if value["key"] == key), None)
+            if item:
+                await interaction.response.send_modal(CoordinateModal(item))
             else:
-                item = next((item for item in list_items(shop_path, interaction.guild_id, self.category) if item["classname"] == code), None)
-                if item:
-                    await interaction.response.send_modal(CoordinateModal(item))
-                else:
-                    await interaction.response.send_message("That item is no longer available.", ephemeral=True)
+                await interaction.response.send_message("That item is no longer available.", ephemeral=True)
 
     class CategorySelect(discord.ui.Select):
-        def __init__(self, mode, owner_id, guild_id):
-            self.mode, self.owner_id, self.guild_id = mode, owner_id, guild_id
-            options = [discord.SelectOption(label=name, value=name) for name in categories]
-            super().__init__(placeholder="Choose an item type…", min_values=1, max_values=1, options=options)
+        def __init__(self, owner_id, guild_id):
+            self.owner_id, self.guild_id = owner_id, guild_id
+            items = list_items(shop_path, guild_id)
+            names = sorted({str(item["category"]) for item in items}, key=str.casefold)
+            options = [discord.SelectOption(label=name[:100], value=name[:100]) for name in names[:25]]
+            super().__init__(placeholder="Browse shop categories…", min_values=1, max_values=1,
+                             options=options or [discord.SelectOption(label="Shop is empty", value="none")],
+                             disabled=not bool(options))
 
         async def callback(self, interaction):
             if interaction.user.id != self.owner_id:
-                return await interaction.response.send_message("This menu belongs to another user.", ephemeral=True)
+                return await interaction.response.send_message("This menu belongs to another player.", ephemeral=True)
+            if self.values[0] == "none":
+                return await interaction.response.send_message("The shop is empty. Check back later.", ephemeral=True)
             view = discord.ui.View(timeout=120)
-            view.add_item(ItemSelect(self.values[0], self.mode, self.owner_id, self.guild_id))
-            await interaction.response.edit_message(content=f"{self.values[0]}: choose an item.", view=view)
+            view.add_item(ItemSelect(self.values[0], self.owner_id, self.guild_id))
+            await interaction.response.edit_message(content=f"**{self.values[0]}** — choose an item:", view=view)
 
-    shop = app_commands.Group(name="shop", description="Manage the DayZ item shop")
-
-    @shop.command(name="add", description="Add a vanilla DayZ item and set its price")
-    async def shop_add(interaction: discord.Interaction):
-        if not admin(interaction):
-            return await interaction.response.send_message("Only admins can manage the shop.", ephemeral=True)
-        view = discord.ui.View(timeout=120)
-        view.add_item(CategorySelect("admin", interaction.user.id, interaction.guild_id))
-        await interaction.response.send_message("Choose an item type to add:", view=view, ephemeral=True)
-
-    @shop.command(name="list", description="List items currently for sale")
-    async def shop_list(interaction: discord.Interaction):
-        items = list_items(shop_path, interaction.guild_id)
-        if not items:
-            return await interaction.response.send_message("The shop is empty. An admin can use /shop add.", ephemeral=True)
-        lines = [f"{i['name']} — {i['category']} — {i['price']:,} coins" for i in items]
-        await interaction.response.send_message("\n".join(lines)[:4000], ephemeral=True)
-
-    @shop.command(name="orders", description="View queued shop orders")
-    async def shop_orders(interaction: discord.Interaction):
-        if not admin(interaction):
-            return await interaction.response.send_message("Only admins can view queued orders.", ephemeral=True)
-        orders = list_orders(queue_path, interaction.guild_id, "queued")
-        if not orders:
-            return await interaction.response.send_message("There are no queued shop orders.", ephemeral=True)
-        lines = [f"{o['id']} — {o['item_name']} — {o['price']:,} coins — X {o['position'][0]:g}, Y {o['position'][1]:g}, Z {o['position'][2]:g}" for o in orders[-20:]]
-        await interaction.response.send_message("\n".join(lines)[:4000], ephemeral=True)
-
-    @shop.command(name="cancel", description="Cancel a queued order and refund the player")
-    async def shop_cancel(interaction: discord.Interaction, order_id: str):
-        if not admin(interaction):
-            return await interaction.response.send_message("Only admins can cancel orders.", ephemeral=True)
-        try:
-            order = cancel_order(queue_path, interaction.guild_id, order_id.strip())
-            credit_fn(interaction.guild_id, order["user_id"], order["price"])
-        except ValueError as exc:
-            return await interaction.response.send_message(str(exc), ephemeral=True)
-        await interaction.response.send_message(f"Order {order['id']} cancelled and {order['price']:,} coins refunded.", ephemeral=True)
-
-    @bot.tree.command(name="buy", description="Buy a DayZ item and enter delivery coordinates")
+    @bot.tree.command(name="buy", description="Browse and buy items from the DayZ shop")
     @app_commands.guild_only()
     async def buy_item(interaction: discord.Interaction):
+        shop = get_shop(shop_path, interaction.guild_id)
+        if not shop["settings"].get("enabled", True):
+            return await interaction.response.send_message("The DayZ shop is currently closed.", ephemeral=True)
+        if not list_items(shop_path, interaction.guild_id):
+            return await interaction.response.send_message("The DayZ shop is empty right now. Check back later.", ephemeral=True)
         view = discord.ui.View(timeout=120)
-        view.add_item(CategorySelect("buy", interaction.user.id, interaction.guild_id))
-        await interaction.response.send_message("Choose the type of DayZ item:", view=view, ephemeral=True)
+        view.add_item(CategorySelect(interaction.user.id, interaction.guild_id))
+        await interaction.response.send_message("🛒 **DayZ Shop** — choose a category:", view=view, ephemeral=True)
 
-    bot.tree.add_command(shop)
+    @bot.tree.command(name="my-orders", description="View your DayZ shop orders")
+    @app_commands.guild_only()
+    async def my_orders(interaction: discord.Interaction):
+        orders = [o for o in list_orders(queue_path, interaction.guild_id) if o.get("user_id") == str(interaction.user.id)]
+        if not orders:
+            return await interaction.response.send_message("You have no DayZ shop orders.", ephemeral=True)
+        lines = [f"**{o['id']}** · {o['item_name']} · {o['price']:,} coins · {o['status']}" for o in orders[-15:]]
+        await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
+
+    @bot.tree.command(name="shop-orders", description="View pending DayZ shop orders (admin)")
+    @app_commands.guild_only()
+    async def shop_orders(interaction: discord.Interaction):
+        if not is_admin(interaction):
+            return await interaction.response.send_message("Only administrators can view shop orders.", ephemeral=True)
+        orders = list_orders(queue_path, interaction.guild_id, "queued")
+        if not orders:
+            return await interaction.response.send_message("There are no pending shop orders.", ephemeral=True)
+        lines = [f"**{o['id']}** · <@{o['user_id']}> · {o['item_name']} · {o['price']:,} coins · X {o['position'][0]:g}, Y {o['position'][1]:g}, Z {o['position'][2]:g}" for o in orders[-15:]]
+        await interaction.response.send_message("\n".join(lines)[:1900], ephemeral=True)
+
+    @bot.tree.command(name="shop-delivered", description="Mark a DayZ shop order as delivered")
+    @app_commands.guild_only()
+    async def shop_delivered(interaction: discord.Interaction, order_id: str):
+        if not is_admin(interaction):
+            return await interaction.response.send_message("Only administrators can update shop orders.", ephemeral=True)
+        try:
+            order = update_order(queue_path, interaction.guild_id, order_id.strip(), "delivered")
+        except ValueError as exc:
+            return await interaction.response.send_message(str(exc), ephemeral=True)
+        await interaction.response.send_message(f"✅ Order {order['id']} marked delivered.", ephemeral=True)
+
+    @bot.tree.command(name="shop-refund", description="Refund a pending DayZ shop order")
+    @app_commands.guild_only()
+    async def shop_refund(interaction: discord.Interaction, order_id: str):
+        if not is_admin(interaction):
+            return await interaction.response.send_message("Only administrators can refund shop orders.", ephemeral=True)
+        try:
+            order = update_order(queue_path, interaction.guild_id, order_id.strip(), "cancelled")
+            restock_item(shop_path, interaction.guild_id, order.get("item_key", ""))
+            credit_fn(interaction.guild_id, order["user_id"], int(order["price"]))
+        except ValueError as exc:
+            return await interaction.response.send_message(str(exc), ephemeral=True)
+        await interaction.response.send_message(f"💰 Order {order['id']} refunded ({order['price']:,} coins).", ephemeral=True)
