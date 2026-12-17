@@ -709,11 +709,37 @@ def dashboard_guild_all(guild_id):
 
 
 
-BASE_DIR = os.path.dirname(
-    os.path.dirname(
-        os.path.abspath(__file__)
-    )
+LEGACY_BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DASHBOARD_DATA_DIR = os.getenv(
+    "DASHBOARD_DATA_DIR",
+    "/dashboard-data" if os.path.isdir("/dashboard-data") else LEGACY_BASE_DIR,
 )
+os.makedirs(DASHBOARD_DATA_DIR, exist_ok=True)
+
+def _migrate_dashboard_tree(source, destination):
+    if not os.path.isdir(source):
+        return
+    for _root, _dirs, _files in os.walk(source):
+        _relative = os.path.relpath(_root, source)
+        _target_root = destination if _relative == "." else os.path.join(destination, _relative)
+        os.makedirs(_target_root, exist_ok=True)
+        for _filename in _files:
+            _src = os.path.join(_root, _filename)
+            _dst = os.path.join(_target_root, _filename)
+            if not os.path.exists(_dst):
+                _tmp = _dst + ".migrating"
+                import shutil
+                shutil.copy2(_src, _tmp)
+                os.replace(_tmp, _dst)
+
+if os.path.abspath(DASHBOARD_DATA_DIR) != os.path.abspath(LEGACY_BASE_DIR):
+    for _filename in os.listdir(LEGACY_BASE_DIR):
+        if _filename.endswith(".json"):
+            _migrate_dashboard_tree(os.path.join(LEGACY_BASE_DIR, _filename), os.path.join(DASHBOARD_DATA_DIR, _filename))
+    for _folder in ("guild_data", "ticket_transcripts"):
+        _migrate_dashboard_tree(os.path.join(LEGACY_BASE_DIR, _folder), os.path.join(DASHBOARD_DATA_DIR, _folder))
+
+BASE_DIR = DASHBOARD_DATA_DIR
 
 ECONOMY_FILE = os.path.join(BASE_DIR, "economy.json")
 WELCOME_FILE = os.path.join(BASE_DIR, "welcome.json")
