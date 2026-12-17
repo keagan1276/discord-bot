@@ -7,6 +7,7 @@ from collections import defaultdict
 import discord
 from discord import app_commands
 import yt_dlp
+import imageio_ffmpeg
 
 log = logging.getLogger("pirates.music")
 SEARCH_OPTIONS = {"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": "in_playlist", "noplaylist": True}
@@ -116,7 +117,8 @@ def register_music_commands(bot):
             if not info or not info.get("url"):
                 raise RuntimeError("No playable audio stream was returned.")
             audio = discord.FFmpegPCMAudio(
-                info["url"], before_options=FFMPEG_BEFORE_OPTIONS, options="-vn"
+                info["url"], before_options=FFMPEG_BEFORE_OPTIONS, options="-vn",
+                executable=imageio_ffmpeg.get_ffmpeg_exe()
             )
             source = discord.PCMVolumeTransformer(audio, volume=state["volume"])
             async with _locks[guild_id]:
