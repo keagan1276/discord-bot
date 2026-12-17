@@ -1102,6 +1102,7 @@ def ai_roast():
             "tone": request.form.get("tone", "savage"),
             "cooldown": request.form.get("cooldown", "30"),
             "chance": request.form.get("chance", "25"),
+            "include_gif": request.form.get("include_gif") == "on",
             "excluded_user_ids": request.form.get("excluded_user_ids", ""),
         }
         result = bot_api_post(f"/api/dashboard/roast-settings/{guild_id}", payload)
@@ -1118,13 +1119,15 @@ def ai_roast():
         "tone": settings.get("tone", "savage"),
         "cooldown": settings.get("cooldown", 30),
         "chance": settings.get("chance", 25),
+        "include_gif": bool(settings.get("include_gif", False)),
         "excluded_user_ids": settings.get("excluded_user_ids", []),
     }
     channels = api_json(f"/api/guild/{guild_id}/channels", [])
     if not isinstance(channels, list):
         channels = []
     return render_template("ai_roast.html", settings=settings, channels=channels,
-        ai_configured=bool(result.get("ai_configured", False)) if isinstance(result, dict) else False)
+        ai_configured=bool(result.get("ai_configured", False)) if isinstance(result, dict) else False,
+        gif_configured=bool(result.get("gif_configured", False)) if isinstance(result, dict) else False)
 
 
 @app.route("/economy", methods=["GET", "POST"])
