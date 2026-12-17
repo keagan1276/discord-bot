@@ -104,13 +104,19 @@ class DayZShopTests(unittest.TestCase):
         gameplay = {"WorldsData": {"objectSpawnersArr": ["custom/admin.json"]}}
         writes = []
         config_entry = {"name": "cfggameplay.json", "path": "/games/test/ftproot/mission/cfggameplay.json", "type": "file"}
+        remote_store = {config_entry["path"]: json.dumps(gameplay)}
+        def fake_download(_cfg, remote):
+            return remote_store[remote]
+        def fake_write(_cfg, remote, content):
+            writes.append((remote, content))
+            remote_store[remote] = content
         with patch.object(dayz_shop.dayz_rotator, "list_json_files", return_value=[
                  {"path": "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/known.json"}
              ]), \
-             patch.object(dayz_shop.dayz_sources, "_api_download_file", return_value=json.dumps(gameplay)), \
+             patch.object(dayz_shop.dayz_sources, "_api_download_file", side_effect=fake_download), \
              patch.object(dayz_shop.dayz_sources, "_api_list_files", side_effect=[[config_entry], []]), \
              patch.object(dayz_shop.dayz_sources, "_api_file_bookmarks", return_value=[]), \
-             patch.object(dayz_shop.dayz_sources, "_api_write_file", side_effect=lambda _cfg, remote, content: writes.append((remote, content))):
+             patch.object(dayz_shop.dayz_sources, "_api_write_file", side_effect=fake_write):
             result1 = dayz_shop.prepare_delivery(
                 {"json_rotator": {"config_file": "mission/cfggameplay.json", "custom_directory": "mission/custom"}},
                 self.queue_path, 123, first,
@@ -126,18 +132,19 @@ class DayZShopTests(unittest.TestCase):
         # A second order appends to the same JSON and does not rewrite gameplay.
         existing_objects = [{"name": "PlateCarrierVest", "pos": [100.0, 5.0, 200.0]}]
         writes.clear()
+        remote_store = {
+            config_entry["path"]: json.dumps({"WorldsData": {"objectSpawnersArr": ["custom/admin.json", "custom/dpp_shop_spawner.json"]}}),
+            "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/dpp_shop_spawner.json": json.dumps({"Objects": existing_objects}),
+        }
         with patch.object(dayz_shop.dayz_rotator, "list_json_files", return_value=[
                  {"path": "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/known.json"}
              ]), \
-             patch.object(dayz_shop.dayz_sources, "_api_download_file", side_effect=[
-                 json.dumps({"WorldsData": {"objectSpawnersArr": ["custom/admin.json", "custom/dpp_shop_spawner.json"]}}),
-                 json.dumps({"Objects": existing_objects}),
-             ]), \
+             patch.object(dayz_shop.dayz_sources, "_api_download_file", side_effect=fake_download), \
              patch.object(dayz_shop.dayz_sources, "_api_list_files", side_effect=[[config_entry], [
                  {"name": "dpp_shop_spawner.json", "path": "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/dpp_shop_spawner.json", "type": "file"}
              ]]), \
              patch.object(dayz_shop.dayz_sources, "_api_file_bookmarks", return_value=[]), \
-             patch.object(dayz_shop.dayz_sources, "_api_write_file", side_effect=lambda _cfg, remote, content: writes.append((remote, content))):
+             patch.object(dayz_shop.dayz_sources, "_api_write_file", side_effect=fake_write):
             result2 = dayz_shop.prepare_delivery(
                 {"json_rotator": {"config_file": "mission/cfggameplay.json", "custom_directory": "mission/custom"}},
                 self.queue_path, 123, second,
