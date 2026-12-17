@@ -29,6 +29,16 @@
           {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
         </select>
       </label>
+      <label>Map availability
+        <select id="shop-map-filter" name="map_filter">
+          <option value="">All four maps</option>
+          <option value="Chernarus">Chernarus</option>
+          <option value="Livonia">Livonia</option>
+          <option value="Sakhal">Sakhal</option>
+          <option value="Nasdara">Nasdara (Badlands)</option>
+        </select>
+      </label>
+
       <label>Search catalogue
         <input id="shop-catalogue-search" type="search" placeholder="Search item name or exact classname…" autocomplete="off">
       </label>
@@ -95,6 +105,7 @@ const itemType = document.getElementById("shop-item-type");
 const singleFields = document.getElementById("shop-single-fields");
 const packFields = document.getElementById("shop-pack-fields");
 const categorySelect = document.getElementById("shop-category");
+const mapFilter = document.getElementById("shop-map-filter");
 const itemSelect = document.getElementById("shop-catalogue-item");
 const catalogueSearch = document.getElementById("shop-catalogue-search");
 const keyInput = document.getElementById("shop-item-key");
@@ -107,8 +118,10 @@ const componentsInput = document.getElementById("shop-pack-components");
 function fillCatalogue(select, category, query = "") {
   select.replaceChildren();
   const allEntries = dayzShopCatalog[category] || [];
+  const selectedMap = mapFilter ? mapFilter.value : "";
+  const mapEntries = allEntries.filter(entry => !selectedMap || (entry.maps || []).includes(selectedMap));
   const needle = query.trim().toLocaleLowerCase();
-  const entries = allEntries.filter(entry => !needle ||
+  const entries = mapEntries.filter(entry => !needle ||
     entry.name.toLocaleLowerCase().includes(needle) ||
     entry.classname.toLocaleLowerCase().includes(needle)
   ).slice(0, 300);
@@ -121,7 +134,7 @@ function fillCatalogue(select, category, query = "") {
   entries.forEach(entry => {
     const option = document.createElement("option");
     option.value = entry.classname;
-    option.textContent = entry.name + " (" + entry.classname + ")";
+    option.textContent = entry.name + " (" + entry.classname + ") · " + (entry.maps || []).join(", ");
     option.dataset.name = entry.name;
     select.appendChild(option);
   });
@@ -155,6 +168,13 @@ function addPackRow() {
   packRows.appendChild(row);
 }
 categorySelect.addEventListener("change", () => fillCatalogue(itemSelect, categorySelect.value, catalogueSearch.value));
+mapFilter.addEventListener("change", () => {
+  fillCatalogue(itemSelect, categorySelect.value, catalogueSearch.value);
+  packRows.querySelectorAll(".shop-pack-row").forEach(row => {
+    const selects = row.querySelectorAll("select");
+    if (selects.length >= 2) fillCatalogue(selects[1], selects[0].value);
+  });
+});
 catalogueSearch.addEventListener("input", () => fillCatalogue(itemSelect, categorySelect.value, catalogueSearch.value));
 itemSelect.addEventListener("change", () => {
   const entry = (dayzShopCatalog[categorySelect.value] || []).find(value => value.classname === itemSelect.value);
