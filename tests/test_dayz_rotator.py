@@ -181,6 +181,25 @@ class DayZRotatorTests(unittest.TestCase):
         self.assertTrue(saved["OtherSettings"]["keep"])
         self.assertEqual(state["managed_paths"], ["custom/dpp_rotator_airdrops_1_1.json"])
 
+    def test_dashboard_upload_library_validates_and_persists_json(self):
+        import tempfile
+        import os
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"DAYZ_DATA_DIR": folder}):
+            saved = dayz_rotator.save_uploaded_json_file("12345", "event.json", '{"Objects": []}')
+            self.assertEqual(saved["name"], "event.json")
+            self.assertEqual(
+                dayz_rotator.read_uploaded_json_file("12345", "event.json"),
+                '{"Objects": []}',
+            )
+            self.assertEqual(
+                [item["name"] for item in dayz_rotator.list_uploaded_json_files("12345")],
+                ["event.json"],
+            )
+            with self.assertRaises(ValueError):
+                dayz_rotator.save_uploaded_json_file("12345", "../bad.json", "{}")
+            with self.assertRaises(ValueError):
+                dayz_rotator.save_uploaded_json_file("12345", "broken.json", "{broken")
+
     def test_remote_json_listing_checks_custom_folder_beside_gameplay_config(self):
         entries = [{"name": "Airdrop_East.json"}]
         with patch.object(
