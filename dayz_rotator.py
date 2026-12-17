@@ -21,6 +21,38 @@ def nitrado_restart_detected(previous, current):
     return bool(previous_change and current_change and previous_change != current_change)
 
 
+ROTATION_INTERVAL_SECONDS = 90 * 60
+
+
+def rotation_due(state, now, interval=ROTATION_INTERVAL_SECONDS):
+    """Return true when initial activation or the next 90-minute slot is due."""
+    state = state if isinstance(state, dict) else {}
+    if not state.get("initialized"):
+        return True
+    try:
+        next_at = float(state.get("next_rotation_at", 0) or 0)
+    except (TypeError, ValueError):
+        next_at = 0
+    if not next_at:
+        try:
+            last_run = float(state.get("last_run_at", 0) or 0)
+        except (TypeError, ValueError):
+            last_run = 0
+        next_at = last_run + interval if last_run else 0
+    return not next_at or float(now) >= next_at
+
+
+def record_rotation_success(state, now, interval=ROTATION_INTERVAL_SECONDS):
+    """Persist the next proactive rotation time after verified Nitrado writes."""
+    state["initialized"] = True
+    state["active"] = True
+    state["last_run_at"] = float(now)
+    state["next_rotation_at"] = float(now) + interval
+    state["pending_rotation"] = False
+    state.pop("pending_rotation_at", None)
+    state.pop("pending_reset_file", None)
+
+
 def safe_remote_path(value):
     """Normalize a server path and reject traversal or control characters."""
     raw = str(value or "").strip().replace("\\", "/")
