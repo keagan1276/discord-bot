@@ -1418,6 +1418,52 @@ async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: 
     )
 
 
+@tree.command(name="bounty-payoff", description="Pay double the total value to clear all bounties on your character")
+async def bounty_payoff(interaction: discord.Interaction):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
+    links = dayz_guild_data(interaction.guild_id).get("player_links", {})
+    own_names = {str(name).casefold() for name, owner in links.items() if str(owner) == str(interaction.user.id)}
+    if not own_names:
+        return await interaction.response.send_message("Link your DayZ character first before paying off a bounty.", ephemeral=True)
+    root = _dz_bounties()
+    items = root.get("guilds", {}).get(str(interaction.guild_id), {}).get("items", [])
+    active = [item for item in items if item.get("status") == "active" and str(item.get("target_gamertag", "")).casefold() in own_names]
+    if not active:
+        return await interaction.response.send_message("You do not have any active bounties to pay off.", ephemeral=True)
+    total = sum(max(0, int(item.get("amount", 0) or 0)) for item in active)
+    cost = total * 2
+    if cost <= 0:
+        return await interaction.response.send_message("Your active bounty total is invalid; ask an administrator to check the bounty records.", ephemeral=True)
+    if not _dz_take_money(interaction.guild_id, interaction.user.id, cost):
+        return await interaction.response.send_message("You need $" + format(cost, ",") + " in your wallet to clear all active bounties (double their combined value).", ephemeral=True)
+    now = time.time()
+    for item in active:
+        item.update(status="paid_off", paid_off_by=str(interaction.user.id), paid_off_at=now, payoff_cost=cost)
+    try:
+        _write_config(DAYZ_BOUNTIES_FILE, root)
+    except Exception:
+        _dz_add_money(interaction.guild_id, interaction.user.id, cost)
+        raise
+    await interaction.response.send_message(
+        "💸 **Bounties paid off!** Your " + str(len(active)) + " active bounty/bounties have been cleared.\n"
+        + "Combined bounty value: **$" + format(total, ",") + "**\n"
+        + "Payoff (double): **$" + format(cost, ",") + "**"
+    )
+
+
+@tree.command(name="bounty-channel", description="Admin: choose where live bounty location alerts are posted")
+@app_commands.checks.has_permissions(manage_guild=True)
+async def bounty_channel(interaction: discord.Interaction, channel: discord.TextChannel):
+    data = _read_config(DAYZ_FILE, {"servers": {}})
+    if not isinstance(data, dict):
+        data = {"servers": {}}
+    server = data.setdefault("servers", {}).setdefault(str(interaction.guild_id), {})
+    server["bounty_alert_channel_id"] = str(channel.id)
+    _write_config(DAYZ_FILE, data)
+    await interaction.response.send_message("☠️ Live bounty location alerts will be posted in " + channel.mention + ".", ephemeral=True)
+
+
 @tree.command(name="bounties", description="View active DayZ player bounties")
 async def bounty_list(interaction: discord.Interaction):
     if interaction.guild is None:
@@ -1523,6 +1569,38 @@ async def dayz_log_loop():
                     stat_changed = True
                     if filename == latest_filename:
                         await dayz_process_zone_positions(bot, gid, positions, config.get("map_name", "Livonia"))
+                    bounty_channel_id = config.get("bounty_alert_channel_id")
+                    bounty_channel_obj = _find_guild_text_channel(gid, bounty_channel_id) if bounty_channel_id else None
+                    if bounty_channel_obj:
+                        bounty_root = _dz_bounties()
+                        bounty_items = bounty_root.get("guilds", {}).get(str(gid), {}).get("items", [])
+                        bounty_changed = False
+                        for logged_player in positions.values():
+                            player_name = str(logged_player.get("name", "")).strip()
+                            if not player_name:
+                                continue
+                            wanted = [item for item in bounty_items if item.get("status") == "active" and str(item.get("target_gamertag", "")).casefold() == player_name.casefold()]
+                            if not wanted:
+                                continue
+                            current_pos = {"x": round(float(logged_player["x"]), 1), "z": round(float(logged_player["z"]), 1), "y": round(float(logged_player.get("y", 0) or 0), 1)}
+                            total_for_target = sum(max(0, int(item.get("amount", 0) or 0)) for item in wanted)
+                            for bounty in wanted:
+                                if bounty.get("last_alerted_position") == current_pos:
+                                    continue
+                                alert = (
+                                    "🚨 **BOUNTY LOCATION — " + discord.utils.escape_markdown(player_name) + "**\n"
+                                    + "Active bounty: **$" + format(total_for_target, ",") + "**\n"
+                                    + "Latest logged position: **X " + str(current_pos["x"]) + ", Z " + str(current_pos["z"]) + ", Y " + str(current_pos["y"]) + "**"
+                                )
+                                try:
+                                    await bounty_channel_obj.send(alert, allowed_mentions=discord.AllowedMentions.none())
+                                    bounty["last_alerted_position"] = current_pos
+                                    bounty["last_alerted_at"] = time.time()
+                                    bounty_changed = True
+                                except discord.HTTPException as alert_error:
+                                    print("DayZ bounty location alert failed for " + player_name + ": " + str(alert_error))
+                        if bounty_changed:
+                            _write_config(DAYZ_BOUNTIES_FILE, bounty_root)
 
                 # Rebuild the roster once from the latest session file when
                 # the bot first starts, without replaying historical feeds.
