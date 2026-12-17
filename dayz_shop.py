@@ -157,13 +157,15 @@ def list_items(path, guild_id, category=None, user_is_admin=False):
     return sorted(result, key=lambda item: (item["category"].casefold(), item["name"].casefold()))
 
 
-def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z):
+def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z, user_is_admin=False):
     x, y, z = float(x), float(y), float(z)
     if not (0 <= x <= 20000 and 0 <= z <= 20000 and -100 <= y <= 2000):
         raise ValueError("Coordinates are outside the accepted Livonia map/height range.")
     with _LOCK:
         shop_data = _read(shop_path)
         guild_shop = _guild(shop_data, guild_id)
+        if not guild_shop.get("settings", {}).get("enabled", False):
+            raise ValueError("The DayZ shop is currently closed.")
         items = guild_shop.get("items", {})
         if isinstance(items, list):
             items = {_normalise_item(v)["key"]: _normalise_item(v) for v in items}
@@ -171,6 +173,8 @@ def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z):
         current = items.get(str(item.get("key", item.get("classname", ""))))
         if not current or not current.get("enabled", True):
             raise ValueError("That item is no longer available.")
+        if current.get("who_can_buy", "everyone") == "admin" and not user_is_admin:
+            raise ValueError("This item is restricted to server administrators.")
         stock = int(current.get("stock", -1))
         if stock == 0:
             raise ValueError("That item has just sold out.")
@@ -300,7 +304,7 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
             if not debit_fn(self.guild_id, self.owner_id, price):
                 return await interaction.response.edit_message(content="Insufficient wallet balance. No order was placed.", view=None)
             try:
-                order = create_order(shop_path, queue_path, self.guild_id, self.owner_id, self.item, *self.pos)
+                order = create_order(shop_path, queue_path, self.guild_id, self.owner_id, self.item, *self.pos, user_is_admin=interaction.user.guild_permissions.administrator)
             except Exception as exc:
                 credit_fn(self.guild_id, self.owner_id, price)
                 return await interaction.response.edit_message(content=f"Order failed; your coins were refunded. {str(exc)[:160]}", view=None)
