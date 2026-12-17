@@ -32,7 +32,9 @@ def register_music_commands(bot):
                 info = next((x for x in info["entries"] if x), {})
             if not info.get("url"):
                 raise RuntimeError("No playable audio stream.")
-            audio = discord.FFmpegPCMAudio(info["url"], before_options=FFMPEG_BEFORE, options="-vn")\n            source = discord.PCMVolumeTransformer(audio, volume=s["volume"])\n            s["source"] = source
+            audio = discord.FFmpegPCMAudio(info["url"], before_options=FFMPEG_BEFORE, options="-vn")
+            source = discord.PCMVolumeTransformer(audio, volume=s["volume"])
+            s["source"] = source
             def after(error):
                 if error:
                     print(f"[music] {error}")
