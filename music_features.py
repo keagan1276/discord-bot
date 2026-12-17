@@ -150,11 +150,34 @@ def register_music_commands(bot):
             state["current"] = None
         await start_next(guild_id)
 
+    async def track_exception(payload):
+        player = payload.player
+        if player is None or player.guild is None:
+            return
+        guild_id = player.guild.id
+        failed = getattr(payload, "track", None)
+        exception = getattr(payload, "exception", None)
+        log.error(
+            "Lavalink track failed in guild %s: title=%s exception=%s",
+            guild_id,
+            _title(getattr(failed, "title", "Unknown track")),
+            exception,
+        )
+        state = _state(guild_id)
+        async with _locks[guild_id]:
+            state["current"] = None
+        await announce(
+            guild_id,
+            "⚠️ YouTube couldn't provide audio for that video. I'll try the next queued song; choose another search result if the queue is empty.",
+        )
+        await start_next(guild_id)
+
     async def connect_lavalink_listener():
         await _connect_lavalink(bot)
 
     bot.add_listener(connect_lavalink_listener, "on_ready")
     bot.add_listener(track_ended, "on_wavelink_track_end")
+    bot.add_listener(track_exception, "on_wavelink_track_exception")
 
     class SongSelect(discord.ui.Select):
         def __init__(self, tracks, requester_id):
