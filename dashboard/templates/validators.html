@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}JSON & XML Validators | DayZ Discord Bot{% endblock %}
+{% block page_name %}File Validators{% endblock %}
+{% block eyebrow %}DEVELOPER TOOLS{% endblock %}
+{% block heading %}JSON & XML Validators{% endblock %}
+{% block description %}Check your DayZ configuration files before using them on your server.{% endblock %}
+{% block content %}
+<style>
+.validator-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.validator-card{min-width:0;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--panel,rgba(15,18,22,.8))}
+.validator-card h2{margin:0 0 7px;font-size:18px}.validator-card p{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.55}
+.validator-card textarea{display:block;width:100%;min-height:300px;resize:vertical;box-sizing:border-box;padding:13px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.24);color:var(--text,#eee);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+.validator-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:12px}.validator-actions input{max-width:100%;font-size:12px}.validator-actions button{padding:9px 13px;border:1px solid var(--line);border-radius:9px;cursor:pointer}
+.validator-result{margin-top:13px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.validator-result:empty{display:none}.validator-result.valid{border-color:rgba(64,190,112,.5);background:rgba(64,190,112,.08);color:#9be6b2}.validator-result.invalid{border-color:rgba(230,86,86,.5);background:rgba(230,86,86,.08);color:#ffaaaa}
+.validator-hint{margin-top:10px;color:var(--muted);font-size:11px}
+@media(max-width:850px){.validator-grid{grid-template-columns:1fr}}
+</style>
+<div class="validator-grid">
+  <section class="validator-card">
+    <h2>JSON Validator</h2>
+    <p>Paste JSON or choose a .json file. Checks syntax and reports parsing errors.</p>
+    <textarea id="json-source" spellcheck="false" aria-label="JSON content" placeholder='{"example": true}'></textarea>
+    <div class="validator-actions">
+      <input id="json-file" type="file" accept=".json,application/json">
+      <button type="button" id="json-check">Validate JSON</button>
+      <button type="button" id="json-format">Format JSON</button>
+      <button type="button" id="json-clear">Clear</button>
+    </div>
+    <div id="json-result" class="validator-result" role="status" aria-live="polite"></div>
+    <div class="validator-hint">Validation is performed in your browser. Files are not uploaded or saved.</div>
+  </section>
+  <section class="validator-card">
+    <h2>XML Validator</h2>
+    <p>Paste XML or choose a .xml file. Checks well-formed XML and identifies parser errors.</p>
+    <textarea id="xml-source" spellcheck="false" aria-label="XML content" placeholder='<?xml version="1.0"?>&#10;<root><item>Example</item></root>'></textarea>
+    <div class="validator-actions">
+      <input id="xml-file" type="file" accept=".xml,text/xml,application/xml">
+      <button type="button" id="xml-check">Validate XML</button>
+      <button type="button" id="xml-format">Format XML</button>
+      <button type="button" id="xml-clear">Clear</button>
+    </div>
+    <div id="xml-result" class="validator-result" role="status" aria-live="polite"></div>
+    <div class="validator-hint">Checks XML syntax and well-formedness, not the DayZ-specific schema or game compatibility.</div>
+  </section>
+</div>
+<script>
+(function(){
+  const byId=id=>document.getElementById(id);
+  function show(id,ok,message){const el=byId(id);el.className='validator-result '+(ok?'valid':'invalid');el.textContent=message;}
+  function jsonErrorPosition(message){
+    const match=String(message).match(/(?:position|at position)\s+(\d+)/i);
+    if(!match)return '';
+    const pos=Number(match[1]);
+    const source=byId('json-source').value.slice(0,pos);
+    return ' (line '+(source.match(/\n/g)||[]).length+1+', column '+(pos-(source.lastIndexOf('\n')+1)+1)+')';
+  }
+  function validateJson(){
+    const source=byId('json-source').value;
+    if(!source.trim()){show('json-result',false,'Paste JSON or choose a file first.');return null;}
+    try{const parsed=JSON.parse(source);show('json-result',true,'Valid JSON. The content parses successfully.');return parsed;}
+    catch(error){show('json-result',false,'Invalid JSON: '+error.message+jsonErrorPosition(error.message));return null;}
+  }
+  function validateXml(){
+    const source=byId('xml-source').value;
+    if(!source.trim()){show('xml-result',false,'Paste XML or choose a file first.');return null;}
+    try{
+      const doc=new DOMParser().parseFromString(source,'application/xml');
+      const problem=doc.getElementsByTagName('parsererror')[0];
+      if(problem){show('xml-result',false,'Invalid XML: '+problem.textContent.trim());return null;}
+      show('xml-result',true,'Well-formed XML. The document parsed successfully.');return doc;
+    }catch(error){show('xml-result',false,'Invalid XML: '+error.message);return null;}
+  }
+  function loadFile(inputId,textareaId,resultId,expected){
+    byId(inputId).addEventListener('change',async event=>{
+      const file=event.target.files&&event.target.files[0];if(!file)return;
+      const extension=file.name.split('.').pop().toLowerCase();
+      if(extension!==expected){show(resultId,false,'Choose a .'+expected+' file.');event.target.value='';return;}
+      try{byId(textareaId).value=await file.text();show(resultId,true,'Loaded '+file.name+'. Select Validate to check it.');}
+      catch(error){show(resultId,false,'Could not read file: '+error.message);}
+    });
+  }
+  byId('json-check').addEventListener('click',validateJson);
+  byId('json-format').addEventListener('click',()=>{const parsed=validateJson();if(parsed!==null)byId('json-source').value=JSON.stringify(parsed,null,2);});
+  byId('json-clear').addEventListener('click',()=>{byId('json-source').value='';byId('json-file').value='';byId('json-result').textContent='';byId('json-result').className='validator-result';});
+  byId('xml-check').addEventListener('click',validateXml);
+  byId('xml-format').addEventListener('click',()=>{
+    const doc=validateXml();if(!doc)return;
+    const serializer=new XMLSerializer();
+    const raw=serializer.serializeToString(doc);
+    const pretty=raw.replace(/></g,'>\n<').replace(/(<[^!?/][^>]*>)([^<]+)(<\/[^>]+>)/g,'$1$2$3');
+    byId('xml-source').value=pretty;
+  });
+  byId('xml-clear').addEventListener('click',()=>{byId('xml-source').value='';byId('xml-file').value='';byId('xml-result').textContent='';byId('xml-result').className='validator-result';});
+  loadFile('json-file','json-source','json-result','json');
+  loadFile('xml-file','xml-source','xml-result','xml');
+})();
+</script>
+{% endblock %}
