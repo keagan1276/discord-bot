@@ -1127,7 +1127,7 @@ def ai_roast():
         channels = []
     return render_template("ai_roast.html", settings=settings, channels=channels,
         ai_configured=bool(result.get("ai_configured", False)) if isinstance(result, dict) else False,
-        gif_configured=bool(result.get("gif_configured", False)) if isinstance(result, dict) else False)
+        gif_configured=True)
 
 
 @app.route("/economy", methods=["GET", "POST"])
