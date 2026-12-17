@@ -1,5 +1,6 @@
 """Pirates Music: searchable SoundCloud playback and per-server voice controls."""
 import asyncio
+import ctypes.util
 import logging
 import re
 from collections import defaultdict
@@ -8,6 +9,14 @@ import discord
 from discord import app_commands
 import yt_dlp
 import imageio_ffmpeg
+
+# discord.py needs libopus to encode audio for voice transmission.
+if not discord.opus.is_loaded():
+    _opus_library = ctypes.util.find_library("opus")
+    if _opus_library:
+        discord.opus.load_opus(_opus_library)
+    else:
+        log.warning("libopus was not found; voice playback will be unavailable.")
 
 log = logging.getLogger("pirates.music")
 SEARCH_OPTIONS = {"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": "in_playlist", "noplaylist": True}
