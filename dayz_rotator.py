@@ -24,32 +24,35 @@ def nitrado_restart_detected(previous, current):
 ROTATION_INTERVAL_SECONDS = 90 * 60
 
 
+def queue_rotation_after_reset(state, reset_at, delay=ROTATION_INTERVAL_SECONDS):
+    """Schedule the next JSON change 90 minutes after a detected server reset."""
+    state["pending_rotation"] = True
+    state["pending_rotation_at"] = float(reset_at) + delay
+    state["last_reset_detected_at"] = float(reset_at)
+    return state["pending_rotation_at"]
+
+
 def rotation_due(state, now):
-    """Run immediately once, then every 90 minutes regardless of reset events."""
+    """Initial activation runs immediately; later rotations wait for reset+90m."""
     state = state if isinstance(state, dict) else {}
     if not state.get("initialized"):
         return True
+    if not state.get("pending_rotation"):
+        return False
     try:
         due_at = float(state.get("pending_rotation_at", 0) or 0)
     except (TypeError, ValueError):
         due_at = 0
-    if not due_at:
-        try:
-            last_run_at = float(state.get("last_run_at", 0) or 0)
-        except (TypeError, ValueError):
-            last_run_at = 0
-        due_at = last_run_at + ROTATION_INTERVAL_SECONDS if last_run_at else 0
     return bool(due_at and float(now) >= due_at)
 
 
 def record_rotation_success(state, now):
-    """Persist a verified rotation and schedule the next one 90 minutes later."""
-    completed_at = float(now)
+    """Persist a verified rotation and clear its pending reset schedule."""
     state["initialized"] = True
     state["active"] = True
-    state["last_run_at"] = completed_at
-    state["pending_rotation"] = True
-    state["pending_rotation_at"] = completed_at + ROTATION_INTERVAL_SECONDS
+    state["last_run_at"] = float(now)
+    state["pending_rotation"] = False
+    state.pop("pending_rotation_at", None)
     state.pop("pending_reset_file", None)
 
 
