@@ -10,6 +10,8 @@ from discord import app_commands
 import yt_dlp
 import imageio_ffmpeg
 
+log = logging.getLogger("pirates.music")
+
 # discord.py needs libopus to encode audio for voice transmission.
 if not discord.opus.is_loaded():
     _opus_library = ctypes.util.find_library("opus")
@@ -17,8 +19,6 @@ if not discord.opus.is_loaded():
         discord.opus.load_opus(_opus_library)
     else:
         log.warning("libopus was not found; voice playback will be unavailable.")
-
-log = logging.getLogger("pirates.music")
 SEARCH_OPTIONS = {"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": "in_playlist", "noplaylist": True}
 STREAM_OPTIONS = {"format": "bestaudio/best", "quiet": True, "no_warnings": True, "noplaylist": True}
 FFMPEG_BEFORE_OPTIONS = "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5"
