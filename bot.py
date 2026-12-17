@@ -1420,10 +1420,36 @@ async def dayz_log_loop():
                     # last poll, even though Nitrado serves the whole file.
                     new_lines = lines[int(previous_count):]
                 else:
-                    # The same filename was truncated or rewritten. Treat its
-                    # current contents as a fresh segment instead of waiting
-                    # for a server restart or missing the new events.
+                    # The same filename was truncated or rewritten. Treat a
+                    # truncated newest session file as a restart signal too;
+                    # some Nitrado servers reuse the active .ADM filename.
                     new_lines = lines
+                    if (
+                        filename == latest_filename
+                        and len(lines) < int(previous_count or 0)
+                        and server_state.get("last_reset_signature") != (
+                            filename, len(lines), hashlib.sha256("\\n".join(lines[-3:]).encode()).hexdigest()
+                        )
+                    ):
+                        server_state["last_reset_file"] = filename
+                        server_state["last_reset_signature"] = (
+                            filename, len(lines), hashlib.sha256("\\n".join(lines[-3:]).encode()).hexdigest()
+                        )
+                        rotator_settings = config.get("json_rotator", {})
+                        if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
+                            rotator_state = server_state.setdefault("json_rotator", {})
+                            rotator_state["pending_reset_file"] = filename
+                            rotator_state["pending_rotation_at"] = time.time() + 180
+                            rotator_state["pending_rotation"] = True
+                        await _dz_post(config, {
+                            "type": "server_reset",
+                            "log_file": filename,
+                        }, stats, gid)
+                        online_players.clear()
+                        stats["servers"].setdefault(
+                            str(gid), {"players": {}, "positions": {}}
+                        ).setdefault("positions", {}).clear()
+                        stat_changed = True
 
                 new_events, _ = _dz_parse("\n".join(new_lines))
                 print(
