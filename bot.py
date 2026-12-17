@@ -1378,33 +1378,6 @@ async def dayz_log_loop():
         server_state["last_poll"] = now
         changed = True
         try:
-            # Nitrado's status marker catches restarts even when it reuses the
-            # same .ADM filename and the file is not truncated.
-            if now - float(server_state.get("nitrado_status_checked_at", 0) or 0) >= 25:
-                try:
-                    current_status = await asyncio.to_thread(_dz_nitrado_status_snapshot, config)
-                    previous_status = server_state.get("nitrado_status_snapshot", {})
-                    if dayz_rotator.nitrado_restart_detected(previous_status, current_status):
-                        rotator_settings = config.get("json_rotator", {})
-                        if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
-                            rotator_state = server_state.setdefault("json_rotator", {})
-                            marker = current_status.get("last_status_change") or f"{previous_status.get('status')}->{current_status.get('status')}:{int(now)}"
-                            if rotator_state.get("last_nitrado_restart_marker") != marker:
-                                rotator_state["last_nitrado_restart_marker"] = marker
-                                rotator_state["pending_reset_file"] = "nitrado-status:" + marker
-                                rotator_state["pending_rotation_at"] = now + 180
-                                rotator_state["pending_rotation"] = True
-                                changed = True
-                                print(
-                                    "DayZ JSON rotator: Nitrado restart detected from "
-                                    f"status transition {previous_status.get('status')} -> "
-                                    f"{current_status.get('status')}; rotation queued."
-                                )
-                    server_state["nitrado_status_snapshot"] = current_status
-                    server_state["nitrado_status_checked_at"] = now
-                    changed = True
-                except Exception as status_error:
-                    print(f"DayZ Nitrado status check unavailable for guild {gid}: {status_error}")
             logs = await asyncio.to_thread(_dz_fetch_logs, config)
             seen_by_file = server_state.setdefault("seen_by_file", {})
             # On the first-ever poll, baseline existing archives to avoid
@@ -1463,12 +1436,6 @@ async def dayz_log_loop():
                         new_lines = lines
                         if filename == latest_filename and server_state.get("last_reset_file") != filename:
                             server_state["last_reset_file"] = filename
-                            rotator_settings = config.get("json_rotator", {})
-                            if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
-                                rotator_state = server_state.setdefault("json_rotator", {})
-                                rotator_state["pending_reset_file"] = filename
-                                rotator_state["pending_rotation_at"] = time.time() + 180
-                                rotator_state["pending_rotation"] = True
                             queued_shop_orders = dayz_shop.list_orders(
                                 DAYZ_SPAWN_QUEUE_FILE, gid, status="queued"
                             )
@@ -1507,12 +1474,6 @@ async def dayz_log_loop():
                         server_state["last_reset_signature"] = (
                             filename, len(lines), hashlib.sha256("\n".join(lines[-3:]).encode()).hexdigest()
                         )
-                        rotator_settings = config.get("json_rotator", {})
-                        if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
-                            rotator_state = server_state.setdefault("json_rotator", {})
-                            rotator_state["pending_reset_file"] = filename
-                            rotator_state["pending_rotation_at"] = time.time() + 180
-                            rotator_state["pending_rotation"] = True
                         await _dz_post(config, {
                             "type": "server_reset",
                             "log_file": filename,
@@ -1605,30 +1566,22 @@ async def dayz_log_loop():
                         f"processed {len(new_events)} new event(s)."
                     )
 
-            # JSON rotator: prepare once when enabled, then rotate three minutes
-            # after each newly detected ADM session file. State is persisted with
-            # the existing per-guild DayZ poll state so bot restarts do not lose it.
+            # Rotate proactively every 90 minutes, giving the two-hour server
+            # reset a 30-minute window to load the new JSON. Schedule state lives
+            # in persistent per-guild storage, so bot redeploys do not reset it.
             rotator_settings = config.get("json_rotator", {})
             rotator_state = server_state.setdefault("json_rotator", {})
             if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
                 retry_after = float(rotator_state.get("retry_after", 0) or 0)
-                should_prepare = not rotator_state.get("initialized")
-                should_rotate = (
-                    rotator_state.get("pending_rotation")
-                    and now >= float(rotator_state.get("pending_rotation_at", 0) or 0)
-                )
-                if (should_prepare or should_rotate) and now >= retry_after:
+                should_rotate = dayz_rotator.rotation_due(rotator_state, now)
+                if should_rotate and now >= retry_after:
                     previous_paths = list(rotator_state.get("managed_paths", []))
                     try:
                         result = await asyncio.to_thread(
                             dayz_rotator.execute_rotation, config, rotator_state
                         )
-                        rotator_state["initialized"] = True
-                        rotator_state["active"] = True
+                        dayz_rotator.record_rotation_success(rotator_state, now)
                         rotator_state["last_error"] = ""
-                        if should_rotate:
-                            rotator_state["pending_rotation"] = False
-                            rotator_state.pop("pending_rotation_at", None)
                         rotator_state.pop("retry_after", None)
                         changed = True
                         if rotator_settings.get("admin_logs_enabled"):
@@ -1687,6 +1640,7 @@ async def dayz_log_loop():
                         continue
                 rotator_state["active"] = False
                 rotator_state["pending_rotation"] = False
+                rotator_state.pop("next_rotation_at", None)
                 changed = True
 
             shop_finalize_at = float(server_state.get("pending_shop_finalize_at", 0) or 0)
