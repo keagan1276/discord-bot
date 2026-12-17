@@ -12,7 +12,6 @@ import wavelink
 log = logging.getLogger("pirates.music")
 _sessions = {}
 _locks = defaultdict(asyncio.Lock)
-_node_lock = asyncio.Lock()
 
 
 def _title(value, limit=100):
@@ -184,7 +183,7 @@ def register_music_commands(bot):
         if player is None or player.guild is None:
             return
         guild_id = player.guild.id
-        failed = payload.original or payload.track
+        failed = getattr(payload, "original", None) or payload.track
         exception = getattr(payload, "exception", None)
         log.error("Lavalink track failed in guild %s: title=%s exception=%s", guild_id, _title(getattr(failed, "title", "Unknown track")), exception)
         state = _state(guild_id)
@@ -198,6 +197,26 @@ def register_music_commands(bot):
         await announce(guild_id, "⚠️ That track failed to play. I'll try the next queued song.")
         await start_next(guild_id)
 
+    async def track_stuck(payload):
+        player = payload.player
+        if player is None or player.guild is None:
+            return
+        guild_id = player.guild.id
+        log.warning("Lavalink track became stuck in guild %s; skipping it.", guild_id)
+        state = _state(guild_id)
+        async with _locks[guild_id]:
+            state["current"] = None
+        await announce(guild_id, "⚠️ Audio stalled on that track. Skipping to the next song.")
+        try:
+            await player.skip()
+        except Exception:
+            log.exception("Could not skip stuck track in guild %s", guild_id)
+            await start_next(guild_id)
+
+    async def node_disconnected(payload):
+        bot._pirates_lavalink_ready = False
+        log.warning("Lavalink node %s disconnected; waiting for Wavelink to reconnect.", payload.node.identifier)
+
     async def connect_lavalink_listener():
         await _connect_lavalink(bot)
 
@@ -207,9 +226,11 @@ def register_music_commands(bot):
 
     bot.add_listener(connect_lavalink_listener, "on_ready")
     bot.add_listener(node_ready, "on_wavelink_node_ready")
+    bot.add_listener(node_disconnected, "on_wavelink_node_disconnected")
     bot.add_listener(track_started, "on_wavelink_track_start")
     bot.add_listener(track_ended, "on_wavelink_track_end")
     bot.add_listener(track_exception, "on_wavelink_track_exception")
+    bot.add_listener(track_stuck, "on_wavelink_track_stuck")
 
     class SongSelect(discord.ui.Select):
         def __init__(self, tracks, requester_id):
