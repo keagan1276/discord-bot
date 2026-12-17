@@ -1114,7 +1114,7 @@ def ai_roast():
     settings = result.get("settings", {}) if isinstance(result, dict) else {}
     settings = {
         "enabled": bool(settings.get("enabled", False)),
-        "channel_id": str(settings.get("channel_id", "")),
+        "channel_id": str(settings.get("channel_id", "*") or "*"),
         "tone": settings.get("tone", "savage"),
         "cooldown": settings.get("cooldown", 30),
         "chance": settings.get("chance", 25),
