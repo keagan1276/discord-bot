@@ -8,42 +8,66 @@ import dayz_shop
 class DayZShopTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.shop = str(Path(self.temp.name) / "shop.json")
-        self.queue = str(Path(self.temp.name) / "queue.json")
+        self.shop_path = Path(self.temp.name) / "shop.json"
+        self.queue_path = Path(self.temp.name) / "orders.json"
 
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_admin_can_add_and_reprice_catalogue_item(self):
-        first = dayz_shop.add_item(self.shop, 123, "Food & Drink", "Apple", 50)
-        second = dayz_shop.add_item(self.shop, 123, "Food & Drink", "Apple", 75)
-        self.assertEqual(first["price"], 50)
-        self.assertEqual(second["price"], 75)
-        self.assertEqual(len(dayz_shop.list_items(self.shop, 123)), 1)
+    def save(self, items, enabled=True):
+        return dayz_shop.save_shop(
+            self.shop_path, 123,
+            {"enabled": enabled, "title": "Test shop"},
+            items,
+        )
 
-    def test_unknown_classname_rejected(self):
-        with self.assertRaises(ValueError):
-            dayz_shop.add_item(self.shop, 123, "Weapons", "FakeGun", 100)
+    def test_dashboard_catalogue_contains_common_categories(self):
+        self.assertIn("Clothing & Gear", dayz_shop.CATALOG)
+        self.assertIn("Weapons", dayz_shop.CATALOG)
+        self.assertTrue(any(code == "M4A1" for _, code in dayz_shop.CATALOG["Weapons"]))
 
-    def test_order_saved_with_coordinates_and_spawner_format(self):
-        item = dayz_shop.add_item(self.shop, 123, "Food & Drink", "Apple", 25)
-        order = dayz_shop.create_order(self.queue, 123, 456, item, 7500, 120, 8500)
+    def test_admin_only_items_are_hidden_from_members(self):
+        self.save([
+            {"key": "m4", "classname": "M4A1", "name": "M4-A1", "category": "Weapons",
+             "price": 500, "stock": -1, "who_can_buy": "admin"},
+            {"key": "apple", "classname": "Apple", "name": "Apple", "category": "Food",
+             "price": 5, "stock": -1, "who_can_buy": "everyone"},
+        ])
+        self.assertEqual([item["key"] for item in dayz_shop.list_items(self.shop_path, 123)], ["apple"])
+        self.assertEqual(
+            {item["key"] for item in dayz_shop.list_items(self.shop_path, 123, user_is_admin=True)},
+            {"m4", "apple"},
+        )
+
+    def test_new_shop_is_closed_until_dashboard_enables_it(self):
+        shop = dayz_shop.get_shop(self.shop_path, 123)
+        self.assertFalse(shop["settings"]["enabled"])
+
+    def test_order_decrements_limited_stock_and_can_be_delivered(self):
+        self.save([
+            {"key": "apple", "classname": "Apple", "name": "Apple", "category": "Food",
+             "price": 5, "stock": 2, "who_can_buy": "everyone"},
+        ])
+        item = dayz_shop.list_items(self.shop_path, 123)[0]
+        order = dayz_shop.create_order(self.shop_path, self.queue_path, 123, 456, item, 100, 5, 200)
         self.assertEqual(order["status"], "queued")
-        payload = dayz_shop.build_spawner_payload(dayz_shop.list_orders(self.queue, 123, "queued"))
-        self.assertEqual(payload["Objects"][0]["name"], "Apple")
-        self.assertEqual(payload["Objects"][0]["pos"], [7500.0, 120.0, 8500.0])
-        self.assertTrue(payload["Objects"][0]["enableCEPersistency"])
-
-    def test_invalid_coordinates_rejected(self):
-        item = dayz_shop.add_item(self.shop, 123, "Food & Drink", "Apple", 25)
+        self.assertEqual(dayz_shop.get_shop(self.shop_path, 123)["items"][0]["stock"], 1)
+        delivered = dayz_shop.update_order(self.queue_path, 123, order["id"], "delivered")
+        self.assertEqual(delivered["status"], "delivered")
         with self.assertRaises(ValueError):
-            dayz_shop.create_order(self.queue, 123, 456, item, -1, 120, 8500)
+            dayz_shop.update_order(self.queue_path, 123, order["id"], "cancelled")
 
-    def test_cancelled_order_not_in_spawner_payload(self):
-        item = dayz_shop.add_item(self.shop, 123, "Food & Drink", "Apple", 25)
-        order = dayz_shop.create_order(self.queue, 123, 456, item, 7500, 120, 8500)
-        dayz_shop.cancel_order(self.queue, 123, order["id"])
-        self.assertEqual(dayz_shop.build_spawner_payload(dayz_shop.list_orders(self.queue, 123)), {"Objects": []})
+    def test_refund_restock_returns_item_to_available_stock(self):
+        self.save([
+            {"key": "apple", "classname": "Apple", "name": "Apple", "category": "Food",
+             "price": 5, "stock": 1, "who_can_buy": "everyone"},
+        ])
+        item = dayz_shop.list_items(self.shop_path, 123)[0]
+        order = dayz_shop.create_order(self.shop_path, self.queue_path, 123, 456, item, 100, 5, 200)
+        self.assertEqual(dayz_shop.list_items(self.shop_path, 123), [])
+        dayz_shop.update_order(self.queue_path, 123, order["id"], "cancelled")
+        dayz_shop.restock_item(self.shop_path, 123, "apple")
+        self.assertEqual(dayz_shop.list_items(self.shop_path, 123)[0]["stock"], 1)
 
 
 if __name__ == "__main__":
