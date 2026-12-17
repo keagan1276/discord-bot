@@ -1612,6 +1612,51 @@ async def before_dayz_log_loop(): await bot.wait_until_ready()
 
 
 
+@app.route("/api/dashboard/dayz/<guild_id>/shop", methods=["GET", "POST"])
+def dashboard_dayz_shop(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    if request.method == "GET":
+        shop = dayz_shop.get_shop(DAYZ_SHOP_FILE, guild_id)
+        orders = dayz_shop.list_orders(DAYZ_SPAWN_QUEUE_FILE, guild_id)
+        return jsonify({"ok": True, "shop": shop, "orders": orders})
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "error": "Expected a JSON object"}), 400
+    try:
+        shop = dayz_shop.save_shop(
+            DAYZ_SHOP_FILE, guild_id,
+            payload.get("settings", {}),
+            payload.get("items", []),
+        )
+        return jsonify({"ok": True, "shop": shop})
+    except (TypeError, ValueError) as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
+
+
+@app.route("/api/dashboard/dayz/<guild_id>/shop/orders/<order_id>", methods=["POST"])
+def dashboard_dayz_shop_order(guild_id, order_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    action = str(payload.get("action", "")).lower()
+    if action not in {"deliver", "refund"}:
+        return jsonify({"ok": False, "error": "Action must be deliver or refund"}), 400
+    try:
+        order = dayz_shop.update_order(
+            DAYZ_SPAWN_QUEUE_FILE, guild_id, order_id,
+            "delivered" if action == "deliver" else "cancelled",
+        )
+        if action == "refund":
+            dayz_shop.restock_item(DAYZ_SHOP_FILE, guild_id, order.get("item_key", ""))
+            _dz_add_money(guild_id, order["user_id"], int(order["price"]))
+        return jsonify({"ok": True, "order": order})
+    except ValueError as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
+
+
 @app.route("/api/dashboard/dayz/<guild_id>/rotator/files", methods=["GET"])
 def dashboard_dayz_rotator_files(guild_id):
     if not dashboard_authorized():
