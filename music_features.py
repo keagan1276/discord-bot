@@ -144,7 +144,7 @@ def register_music_commands(bot):
             except (discord.Forbidden, discord.HTTPException):
                 log.warning("Could not send music announcement in guild %s", guild_id)
 
-    async def start_next(guild_id):
+    async def start_next(guild_id, after_end=False):
         """Drain the Wavelink queue until one track starts or the queue is empty."""
         state = _state(guild_id)
         async with _locks[guild_id]:
@@ -152,12 +152,12 @@ def register_music_commands(bot):
             player = guild.voice_client if guild else None
             if not isinstance(player, wavelink.Player) or not player.connected:
                 return
-            if player.current is not None:
+            if player.current is not None and not after_end:
                 return
             while player.queue:
                 track = player.queue.get()
                 try:
-                    await player.play(track, replace=False, volume=state["volume"])
+                    await player.play(track, replace=after_end, volume=state["volume"])
                     log.info(
                         "Started track in guild %s: %s",
                         guild_id,
@@ -201,7 +201,7 @@ def register_music_commands(bot):
         # Ignore delayed end events from a replaced track.
         if current is not None and ended_id and current_id and ended_id != current_id:
             return
-        await start_next(player.guild.id)
+        await start_next(player.guild.id, after_end=True)
 
     async def track_exception(payload):
         player = payload.player
