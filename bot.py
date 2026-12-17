@@ -4895,41 +4895,50 @@ async def dayz_online_command(interaction: discord.Interaction):
 
     linked_players = dayz_guild_data(interaction.guild.id).get("player_links", {}) or {}
     linked_lookup = {str(name).casefold(): str(user_id) for name, user_id in linked_players.items()}
-    embed = discord.Embed(
-        title=f"🧟 DayZ Online • {len(online)} player(s)",
-        description=(
-            f"**Map:** {config.get('map_name', 'Unknown')}  •  "
-            "Live positions from the latest admin-log data."
-        ),
-        colour=parse_colour(config.get("embed_color","991111")),
-        timestamp=datetime.now(timezone.utc)
-    )
-    for player in sorted(online.values(), key=lambda item: str(item.get("name","")).casefold()):
-        name = str(player.get("name", "Unknown player"))
-        safe_name = discord.utils.escape_markdown(name)[:180]
-        user_id = linked_lookup.get(name.casefold())
-        position = player.get("position") or {}
-        if isinstance(position, dict) and "x" in position and "z" in position:
-            x = float(position["x"])
-            z = float(position["z"])
-            y = float(position.get("y", 0) or 0)
-            coords = f"**X:** {x:.1f}  **Y:** {y:.1f}  **Z:** {z:.1f}"
-            map_url = _dz_map_url(config.get("map_name", "Chernarus"), position)
-            location_line = f"{coords}\n[Open map]({map_url})" if map_url else coords
-        else:
-            location_line = "⏳ **XYZ:** Waiting for the next position in the admin log."
-        if user_id:
-            member = interaction.guild.get_member(int(user_id))
-            identity = f"🔗 Linked to {member.mention if member else f'<@{user_id}>'}"
-        else:
-            identity = "⚪ Not linked"
-        embed.add_field(
-            name=f"{safe_name} • {identity}"[:256],
-            value=location_line[:1024],
-            inline=False
+    ordered_players = sorted(online.values(), key=lambda item: str(item.get("name","")).casefold())
+    embeds = []
+    for page_start in range(0, len(ordered_players), 15):
+        page_players = ordered_players[page_start:page_start + 15]
+        page_number = len(embeds) + 1
+        embed = discord.Embed(
+            title=f"🧟 DayZ Online • {len(online)} player(s)",
+            description=(
+                f"**Map:** {config.get('map_name', 'Unknown')}  •  "
+                f"Page {page_number}\nLive positions from the latest admin-log data."
+            ),
+            colour=parse_colour(config.get("embed_color","991111")),
+            timestamp=datetime.now(timezone.utc)
         )
-    embed.set_footer(text=f"{str(config.get('server_name','DayZ Server'))[:1800]} • Coordinates require position entries in Nitrado admin logs.")
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+        for player in page_players:
+            name = str(player.get("name", "Unknown player"))
+            safe_name = discord.utils.escape_markdown(name)[:150]
+            user_id = linked_lookup.get(name.casefold())
+            position = player.get("position") or {}
+            if isinstance(position, dict) and "x" in position and "z" in position:
+                x = float(position["x"])
+                z = float(position["z"])
+                y = float(position.get("y", 0) or 0)
+                coords = f"**X:** {x:.1f}  **Y:** {y:.1f}  **Z:** {z:.1f}"
+                map_url = _dz_map_url(config.get("map_name", "Chernarus"), position)
+                location_line = f"{coords}\n[Open map]({map_url})" if map_url else coords
+            else:
+                location_line = "⏳ **XYZ:** Waiting for the next position in the admin log."
+            if user_id:
+                identity = f"🔗 Linked: <@{user_id}>"
+            else:
+                identity = "⚪ Not linked"
+            embed.add_field(
+                name=f"{safe_name} • {identity}"[:256],
+                value=location_line[:1024],
+                inline=False
+            )
+        embed.set_footer(
+            text=f"{str(config.get('server_name','DayZ Server'))[:1800]} • XYZ requires position entries in Nitrado admin logs."
+        )
+        embeds.append(embed)
+
+    # Discord allows at most 10 embeds per message; each page contains 15 players.
+    await interaction.response.send_message(embeds=embeds[:10], ephemeral=True)
 
 
 bot.tree.add_command(dayz_online_command)
