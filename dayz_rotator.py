@@ -360,7 +360,8 @@ def execute_rotation(config, state):
     )
     saved_worlds = saved_gameplay.get("WorldsData", {}) if isinstance(saved_gameplay, dict) else {}
     saved_spawners = saved_worlds.get("objectSpawnersArr", []) if isinstance(saved_worlds, dict) else []
-    if not isinstance(saved_spawners, list) or saved_spawners != updated.get("objectSpawnersArr", []):
+    expected_spawners = updated.get("WorldsData", {}).get("objectSpawnersArr", [])
+    if not isinstance(saved_spawners, list) or saved_spawners != expected_spawners:
         raise RuntimeError(
             f"Nitrado did not retain the rotator entries in cfggameplay.json at {config_path}."
         )
