@@ -249,51 +249,75 @@ def _group_key(group, index):
 
 
 def execute_rotation(config, state):
-    """Prepare selected event files and safely update cfggameplay.json."""
+    """Rotate selected JSON files using the verified Nitrado paths used by the shop."""
+    import copy
+    import time
+    import dayz_shop
+
     settings = config.get("json_rotator", {})
     if not isinstance(settings, dict) or not settings.get("enabled"):
         return {"ok": False, "message": "The JSON rotator is disabled."}
-    directory = safe_remote_path(settings.get("custom_directory", "custom"))
-    config_path = safe_remote_path(settings.get("config_file", "dayzxb/config/cfggameplay.json"))
-    config_directory = posixpath.dirname(config_path)
-    config_name = posixpath.basename(config_path)
+    directory = safe_remote_path(settings.get("custom_directory", "dayzxb_missions/dayzOffline.enoch/custom"))
     groups = settings.get("groups", [])
     if not isinstance(groups, list) or not groups:
         raise ValueError("Create at least one event group and select its JSON files.")
+
+    # Resolve the actual ftproot paths from Nitrado's file browser. Relative
+    # dashboard paths are not valid upload destinations on this Xbox server.
+    config_path, remote_custom_directory = dayz_shop._resolve_remote_delivery_paths(config, settings)
     current_gameplay = dayz_sources._api_download_file(config, config_path)
     gameplay = validate_json_text(current_gameplay, "cfggameplay.json")
     if not isinstance(gameplay, dict):
         raise ValueError("cfggameplay.json must contain a JSON object.")
-    if settings.get("backup_enabled"):
-        backup_path = str(state.get("backup_path") or (config_path + ".pirates-original"))
-        if not state.get("backup_created"):
-            backup_directory = posixpath.dirname(backup_path)
-            backup_name = posixpath.basename(backup_path)
-            backup_entries = dayz_sources._api_list_files(config, backup_directory)
-            backup_exists = any(
-                posixpath.basename(dayz_sources._entry_remote_path(entry, backup_directory)) == backup_name
-                for entry in backup_entries
-            )
-            if not backup_exists:
-                dayz_sources._api_write_file(config, backup_path, current_gameplay)
-            state["backup_path"] = backup_path
-            state["backup_created"] = True
-    old_managed = state.get("managed_paths", [])
-    gameplay = remove_managed_files(gameplay, old_managed)
+    worlds = gameplay.get("WorldsData")
+    if not isinstance(worlds, dict):
+        raise ValueError("cfggameplay.json WorldsData must be an object.")
+    original_spawners = worlds.get("objectSpawnersArr", [])
+    if not isinstance(original_spawners, list):
+        raise ValueError("WorldsData.objectSpawnersArr must be an array.")
+
+    # Work on a copy so a failed upload never advances the saved no-repeat cycle.
+    next_state = copy.deepcopy(state if isinstance(state, dict) else {})
+    if settings.get("backup_enabled") and not next_state.get("backup_created"):
+        backup_path = config_path + ".pirates-original"
+        backup_directory = posixpath.dirname(backup_path)
+        backup_name = posixpath.basename(backup_path)
+        backup_entries = dayz_sources._api_list_files(config, backup_directory)
+        backup_exists = any(
+            posixpath.basename(dayz_sources._entry_remote_path(entry, backup_directory)) == backup_name
+            for entry in backup_entries
+        )
+        if not backup_exists:
+            dayz_sources._api_write_file(config, backup_path, current_gameplay)
+            saved_backup = dayz_sources._api_download_file(config, backup_path)
+            validate_json_text(saved_backup, "Original cfggameplay.json backup")
+            if saved_backup.strip() != current_gameplay.strip():
+                raise RuntimeError("The original cfggameplay.json backup could not be verified.")
+        next_state["backup_path"] = backup_path
+        next_state["backup_created"] = True
+
+    old_managed = next_state.get("managed_paths", [])
+    gameplay_without_old = remove_managed_files(gameplay, old_managed)
     available = list_json_files(config, directory)
     available_paths = {item["name"]: item["path"] for item in available}
+    if not available_paths:
+        raise ValueError("No source JSON files were found in the selected Nitrado custom folder.")
+
     managed_paths = []
     selected_by_group = {}
     announcements = []
+    next_groups = next_state.setdefault("groups", {})
     for index, group in enumerate(groups):
         if not isinstance(group, dict) or not group.get("enabled", True):
             continue
+        group_id = str(group.get("id") or group.get("name") or index)
         chosen, group_state = choose_rotation_files(
-            group, available_paths.keys(),
-            state.setdefault("groups", {}).setdefault(str(group.get("id") or group.get("name") or index), {}),
-            rng=random.SystemRandom() if group.get("random_without_repeats", settings.get("random_without_repeats", False)) else _OrderedRandom()
+            group, available_paths.keys(), next_groups.setdefault(group_id, {}),
+            rng=random.SystemRandom() if group.get(
+                "random_without_repeats", settings.get("random_without_repeats", False)
+            ) else _OrderedRandom()
         )
-        state["groups"][str(group.get("id") or group.get("name") or index)] = group_state
+        next_groups[group_id] = group_state
         key = _group_key(group, index)
         group_outputs = []
         for slot, source_name in enumerate(chosen, start=1):
@@ -301,21 +325,42 @@ def execute_rotation(config, state):
             raw = dayz_sources._api_download_file(config, source_path)
             validate_json_text(raw, source_name)
             output_name = f"dpp_rotator_{key}_{slot}.json"
-            output_path = posixpath.join(directory, output_name)
-            dayz_sources._api_write_file(config, output_path, raw)
-            managed_paths.append(output_path)
+            remote_output_path = posixpath.join(remote_custom_directory, output_name)
+            mission_path = "custom/" + output_name
+
+            # Upload and read back each active slot before touching cfggameplay.
+            dayz_sources._api_write_file(config, remote_output_path, raw)
+            saved = dayz_sources._api_download_file(config, remote_output_path)
+            validate_json_text(saved, output_name)
+            if saved.strip() != raw.strip():
+                raise RuntimeError(f"Nitrado did not retain the rotated file {remote_output_path}.")
+            managed_paths.append(mission_path)
             group_outputs.append({"source": source_name, "active_file": output_name})
         selected_by_group[str(group.get("name") or key)] = group_outputs
         if settings.get("announcements_enabled"):
-            announcements.append(f"{group.get('name') or key}: " + ", ".join(item["source"] for item in group_outputs))
-    updated = gameplay_with_managed_files(gameplay, managed_paths)
-    dayz_sources._api_write_file(
-        config, config_path,
-        json.dumps(updated, indent=4, ensure_ascii=False) + "\n"
+            announcements.append(
+                f"{group.get('name') or key}: " +
+                ", ".join(item["source"] for item in group_outputs)
+            )
+
+    updated = gameplay_with_managed_files(gameplay_without_old, managed_paths)
+    gameplay_text = json.dumps(updated, indent=4, ensure_ascii=False) + "\n"
+    dayz_sources._api_write_file(config, config_path, gameplay_text)
+    saved_gameplay = validate_json_text(
+        dayz_sources._api_download_file(config, config_path), "cfggameplay.json"
     )
-    state["managed_paths"] = managed_paths
-    state["last_selected"] = selected_by_group
-    state["last_run_at"] = __import__("time").time()
+    saved_worlds = saved_gameplay.get("WorldsData", {}) if isinstance(saved_gameplay, dict) else {}
+    saved_spawners = saved_worlds.get("objectSpawnersArr", []) if isinstance(saved_worlds, dict) else []
+    if not isinstance(saved_spawners, list) or saved_spawners != updated.get("objectSpawnersArr", []):
+        raise RuntimeError(
+            f"Nitrado did not retain the rotator entries in cfggameplay.json at {config_path}."
+        )
+
+    next_state["managed_paths"] = managed_paths
+    next_state["last_selected"] = selected_by_group
+    next_state["last_run_at"] = time.time()
+    state.clear()
+    state.update(next_state)
     return {
         "ok": True,
         "config_file": config_path,
@@ -323,6 +368,7 @@ def execute_rotation(config, state):
         "selected": selected_by_group,
         "announcements": announcements,
         "backup_path": state.get("backup_path"),
+        "verified": True,
     }
 
 
