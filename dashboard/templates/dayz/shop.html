@@ -1,2 +1,120 @@
-{% extends "dayz/base.html" %}{% block dayz_content %}<div class="content-grid two"><section class="integration-panel"><h2>Add shop item</h2><form method="post"><input type="hidden" name="action" value="add_item"><label>Key<input name="key" required></label><label>Name<input name="display_name" required></label><label>DayZ class<input name="class_name" required></label><label>Price<input type="number" name="price" required></label><label>Quantity<input type="number" name="quantity" value="1"></label><label>X<input type="number" step=".1" name="x"></label><label>Z<input type="number" step=".1" name="z"></label><label>Y<input type="number" step=".1" name="y"></label><button>Add item</button></form></section><section class="integration-panel"><h2>Add persistent vehicle</h2><form method="post"><input type="hidden" name="action" value="add_vehicle"><label>Vehicle<select name="vehicle_name"><option>Gunter</option><option>Ada 4x4</option><option>Humvee</option><option>Truck</option><option>Olga</option><option>Sarka</option></select></label><label>Class<input name="vehicle_class" required></label><label>X<input type="number" step=".1" name="vehicle_x"></label><label>Z<input type="number" step=".1" name="vehicle_z"></label><label>Y<input type="number" step=".1" name="vehicle_y"></label><label>Despawn after restarts<input type="number" min="1" name="restart_lifetime" value="3"></label><button>Add vehicle</button></form></section></div><section class="integration-panel"><h2>Items</h2>{% for i in shop['items'] %}<div class="dayz-list-row"><strong>{{ i.display_name }}</strong><span>{{ i.class_name }} • ${{ i.price }}</span><form method="post"><input type="hidden" name="action" value="delete_item"><input type="hidden" name="key" value="{{ i.key }}"><button class="danger-button">Delete</button></form></div>{% else %}<p>No items.</p>{% endfor %}</section><section class="integration-panel"><h2>Vehicles</h2>{% for v in shop['vehicles'] %}<div class="dayz-list-row"><strong>{{ v.display_name }}</strong><span>{{ v.class_name }} • {{ v.restart_lifetime }} restarts • X {{ v.x }}, Z {{ v.z }}</span><form method="post"><input type="hidden" name="action" value="delete_vehicle"><input type="hidden" name="vehicle_id" value="{{ v.id }}"><button class="danger-button">Delete</button></form></div>{% else %}<p>No vehicles.</p>{% endfor %}<p class="integration-help">Purchases are queued in dayz_spawn_queue.json. A server-side spawn adapter/mod is required to physically create items or vehicles in the DayZ world.</p></section>{% endblock %}
+{% extends "dayz/base.html" %}
+{% block dayz_content %}
+<section class="integration-panel">
+  <div class="section-heading">
+    <div><h2>Shop settings</h2><p>Control whether players can use the Discord <code>/buy</code> command.</p></div>
+  </div>
+  <form method="post" class="content-grid">
+    <input type="hidden" name="action" value="save_settings">
+    <label><input type="checkbox" name="shop_enabled" {% if shop_settings.enabled %}checked{% endif %}> Shop open for purchases</label>
+    <label>Shop title<input name="shop_title" maxlength="100" value="{{ shop_settings.title }}"></label>
+    <label>Description<input name="shop_description" maxlength="500" value="{{ shop_settings.description }}"></label>
+    <button type="submit">Save shop settings</button>
+  </form>
+</section>
 
+<section class="integration-panel">
+  <h2>Add an item from the DayZ catalogue</h2>
+  <p class="integration-help">Choose a category, then select a vanilla DayZ item. Its display name and class name are filled in automatically.</p>
+  <form method="post" id="dayz-shop-add-form" class="content-grid two">
+    <input type="hidden" name="action" value="add_item">
+    <input type="hidden" name="key" id="shop-item-key">
+    <input type="hidden" name="class_name" id="shop-item-class">
+    <input type="hidden" name="display_name" id="shop-item-name">
+    <label>Category
+      <select id="shop-category" name="category" required>
+        <option value="">Choose a category…</option>
+        {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Item
+      <select id="shop-catalogue-item" required disabled><option value="">Choose a category first…</option></select>
+    </label>
+    <label>Price (coins)<input type="number" name="price" min="1" step="1" required placeholder="e.g. 500"></label>
+    <label>Stock <span class="integration-help">(-1 = unlimited)</span><input type="number" name="stock" min="-1" step="1" value="-1" required></label>
+    <label>Who can buy?
+      <select name="who_can_buy">
+        <option value="everyone">Everyone</option>
+        <option value="admin">Admin only</option>
+      </select>
+    </label>
+    <label>Description (optional)<input name="description" maxlength="500" placeholder="Short item description"></label>
+    <label><input type="checkbox" name="enabled" checked> Available for purchase</label>
+    <div><button type="submit">Add item to shop</button></div>
+  </form>
+</section>
+
+<section class="integration-panel">
+  <h2>Current shop catalogue</h2>
+  {% for item in shop.items %}
+    <div class="dayz-list-row">
+      <div>
+        <strong>{{ item.name }}</strong>
+        <div class="integration-help">{{ item.category }} · <code>{{ item.classname }}</code> · {{ item.price }} coins · {% if item.stock == -1 %}Unlimited stock{% else %}{{ item.stock }} in stock{% endif %} · {% if item.who_can_buy == "admin" %}Admin only{% else %}Everyone{% endif %} · {% if item.enabled %}Available{% else %}Disabled{% endif %}</div>
+      </div>
+      <form method="post">
+        <input type="hidden" name="action" value="delete_item">
+        <input type="hidden" name="key" value="{{ item.key }}">
+        <button class="danger-button" type="submit">Remove</button>
+      </form>
+    </div>
+  {% else %}
+    <p>No items added yet. Choose items from the catalogue above to populate the shop.</p>
+  {% endfor %}
+</section>
+
+<section class="integration-panel">
+  <h2>Purchase orders</h2>
+  <p class="integration-help">Players pay with their Discord wallet. Admins arrange the in-game handover, then mark the order delivered. Refunds return the coins and restock the item.</p>
+  {% for order in orders|reverse %}
+    <div class="dayz-list-row">
+      <div>
+        <strong>{{ order.item_name }} · {{ order.price }} coins</strong>
+        <div class="integration-help">Order {{ order.id }} · <@{{ order.user_id }}> · X {{ order.position[0] }}, Y {{ order.position[1] }}, Z {{ order.position[2] }} · {{ order.status|title }}</div>
+      </div>
+      {% if order.status == "queued" %}
+        <div class="content-grid">
+          <form method="post"><input type="hidden" name="action" value="deliver_order"><input type="hidden" name="order_id" value="{{ order.id }}"><button type="submit">Mark delivered</button></form>
+          <form method="post"><input type="hidden" name="action" value="refund_order"><input type="hidden" name="order_id" value="{{ order.id }}"><button class="danger-button" type="submit">Refund</button></form>
+        </div>
+      {% endif %}
+    </div>
+  {% else %}
+    <p>No orders yet.</p>
+  {% endfor %}
+</section>
+
+<script>
+const dayzShopCatalog = {{ catalog|tojson }};
+const categorySelect = document.getElementById("shop-category");
+const itemSelect = document.getElementById("shop-catalogue-item");
+const keyInput = document.getElementById("shop-item-key");
+const classInput = document.getElementById("shop-item-class");
+const nameInput = document.getElementById("shop-item-name");
+categorySelect.addEventListener("change", () => {
+  const entries = dayzShopCatalog[categorySelect.value] || [];
+  itemSelect.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = entries.length ? "Choose an item…" : "No items in this category";
+  itemSelect.appendChild(placeholder);
+  entries.forEach(entry => {
+    const option = document.createElement("option");
+    option.value = entry.classname;
+    option.textContent = entry.name + " (" + entry.classname + ")";
+    option.dataset.name = entry.name;
+    itemSelect.appendChild(option);
+  });
+  itemSelect.disabled = entries.length === 0;
+  keyInput.value = classInput.value = nameInput.value = "";
+});
+itemSelect.addEventListener("change", () => {
+  const option = itemSelect.selectedOptions[0];
+  const entry = (dayzShopCatalog[categorySelect.value] || []).find(item => item.classname === itemSelect.value);
+  if (!entry) { keyInput.value = classInput.value = nameInput.value = ""; return; }
+  keyInput.value = entry.classname;
+  classInput.value = entry.classname;
+  nameInput.value = entry.name;
+});
+</script>
+{% endblock %}
