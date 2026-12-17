@@ -186,7 +186,11 @@ def register_music_commands(bot):
             options = [
                 discord.SelectOption(
                     label=_title(track.title, 95),
-                    description=_title(getattr(track, "author", None) or "SoundCloud", 90),
+                    description=_title(
+                        f"{getattr(track, 'author', None) or 'Unknown artist'} • "
+                        f"{getattr(getattr(track, 'source', None), 'name', getattr(track, 'source', 'Audio'))}",
+                        90,
+                    ),
                     value=str(index),
                 )
                 for index, track in enumerate(tracks[:5])
@@ -234,13 +238,41 @@ def register_music_commands(bot):
             return await reply(interaction, "Join a voice channel first, then use /play.")
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            result = await wavelink.Playable.search(song, source=wavelink.TrackSource.SoundCloud)
-            tracks = list(result.tracks) if isinstance(result, wavelink.Playlist) else list(result or [])
-            tracks = tracks[:5]
+            # YouTube is the reliable primary source; SoundCloud is included as an
+            # alternative because some SoundCloud uploads no longer expose playable formats.
+            results = await asyncio.gather(
+                wavelink.Playable.search(song, source=wavelink.TrackSource.YouTube),
+                wavelink.Playable.search(song, source=wavelink.TrackSource.SoundCloud),
+                return_exceptions=True,
+            )
+            grouped = []
+            for source_name, result in zip(("YouTube", "SoundCloud"), results):
+                if isinstance(result, Exception):
+                    log.warning("%s search failed for %r: %s", source_name, song, result)
+                    continue
+                found = list(result.tracks) if isinstance(result, wavelink.Playlist) else list(result or [])
+                grouped.append((source_name, found))
+            youtube_tracks = next((items for source, items in grouped if source == "YouTube"), [])
+            soundcloud_tracks = next((items for source, items in grouped if source == "SoundCloud"), [])
+            tracks = youtube_tracks[:3] + soundcloud_tracks[:2]
+            if len(tracks) < 5:
+                used = {getattr(track, "identifier", None) for track in tracks}
+                for _source, items in grouped:
+                    for track in items:
+                        if getattr(track, "identifier", None) not in used:
+                            tracks.append(track)
+                            used.add(getattr(track, "identifier", None))
+                        if len(tracks) >= 5:
+                            break
+                    if len(tracks) >= 5:
+                        break
             if not tracks:
-                return await interaction.followup.send("I couldn't find matching SoundCloud tracks. Try another search.", ephemeral=True)
+                return await interaction.followup.send(
+                    "I couldn't find playable tracks on YouTube or SoundCloud. Please try another search.",
+                    ephemeral=True,
+                )
             await interaction.followup.send(
-                f"SoundCloud results for **{_title(song, 150)}** — choose one:",
+                f"Music results for **{_title(song, 150)}** — choose a YouTube or SoundCloud result:",
                 view=SearchResultsView(tracks, interaction.user.id),
                 ephemeral=True,
             )
@@ -258,9 +290,11 @@ def register_music_commands(bot):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.SoundCloud)
+            results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.YouTube)
             if not results:
-                return await interaction.followup.send("I couldn't find a SoundCloud test tone.", ephemeral=True)
+                results = await wavelink.Playable.search("440 Hz test tone", source=wavelink.TrackSource.YouTubeMusic)
+            if not results:
+                return await interaction.followup.send("I couldn't find an audio test tone.", ephemeral=True)
             state = _state(interaction.guild_id)
             state["text_channel"] = interaction.channel
             async with _locks[interaction.guild_id]:
