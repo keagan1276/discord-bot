@@ -399,15 +399,40 @@ def prepare_delivery(config, queue_path, guild_id, order):
 
     # Write the custom JSON first. If the config reference is new, register it
     # only after the file is safely in place.
-    dayz_sources._api_write_file(
-        config, remote_path,
-        json.dumps({"Objects": objects}, ensure_ascii=False, indent=2) + "\n"
+    spawner_text = json.dumps({"Objects": objects}, ensure_ascii=False, indent=2) + "\n"
+    dayz_sources._api_write_file(config, remote_path, spawner_text)
+
+    # A successful upload-token response is not proof that Nitrado persisted
+    # the file. Read the exact remote path back before acknowledging the order.
+    written_spawner = dayz_rotator.validate_json_text(
+        dayz_sources._api_download_file(config, remote_path), filename
     )
-    if config_changed:
-        dayz_sources._api_write_file(
-            config, config_path,
-            json.dumps(gameplay, ensure_ascii=False, indent=4) + "\n"
+    if not isinstance(written_spawner, dict) or written_spawner.get("Objects") != objects:
+        raise RuntimeError(
+            f"Nitrado did not retain the shop spawner JSON at {remote_path}; "
+            "the order has not been confirmed for delivery."
         )
+
+    if config_changed:
+        gameplay_text = json.dumps(gameplay, ensure_ascii=False, indent=4) + "\n"
+        dayz_sources._api_write_file(config, config_path, gameplay_text)
+        written_gameplay = dayz_rotator.validate_json_text(
+            dayz_sources._api_download_file(config, config_path), "cfggameplay.json"
+        )
+        written_worlds = written_gameplay.get("WorldsData", {}) if isinstance(written_gameplay, dict) else {}
+        written_spawners = written_worlds.get("objectSpawnersArr", []) if isinstance(written_worlds, dict) else []
+        if not isinstance(written_spawners, list) or mission_path not in [str(value) for value in written_spawners]:
+            raise RuntimeError(
+                f"Nitrado did not retain the shop reference in cfggameplay.json at {config_path}; "
+                "the order has not been confirmed for delivery."
+            )
+
+    print(
+        "DayZ shop JSON verified: "
+        f"order_id={order_id}; spawner={remote_path}; "
+        f"objects={len(objects)}; gameplay={config_path}; "
+        f"reference={'present' if mission_path in [str(value) for value in worlds.get('objectSpawnersArr', [])] else 'missing'}"
+    )
 
     with _LOCK:
         queue_data = _read(queue_path)
