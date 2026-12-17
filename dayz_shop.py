@@ -99,6 +99,7 @@ def _normalise_item(raw):
     item.setdefault("price", 0)
     item.setdefault("stock", -1)
     item.setdefault("enabled", True)
+    item.setdefault("who_can_buy", "everyone")
     return item
 
 
@@ -134,6 +135,7 @@ def save_shop(path, guild_id, settings, items):
         if item["stock"] < -1:
             raise ValueError("Stock must be -1 (unlimited) or zero and above.")
         item["enabled"] = bool(item.get("enabled", True))
+        item["who_can_buy"] = "admin" if str(item.get("who_can_buy", "everyone")).lower() == "admin" else "everyone"
         clean[key] = item
     with _LOCK:
         data = _read(path)
