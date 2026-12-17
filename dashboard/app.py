@@ -3563,7 +3563,7 @@ def rules():
 
 
 # =================== DAYZ DASHBOARD ===================
-DAYZ_DEFAULTS={"enabled":False,"guild_id":"","server_name":"My DayZ Server","platform":"xbox","map_name":"Livonia","map_size":12800,"nitrado_api_base":"https://api.nitrado.net","nitrado_service_id":"","nitrado_api_token":"","ftp_host":"","ftp_port":21,"ftp_username":"","ftp_password":"","admin_log_path":"","poll_interval":60,"killfeed_channel":"","deathfeed_channel":"","player_activity_channel":"","bounty_channel":"","killfeed_title":"☠️ DayZ Killfeed","deathfeed_title":"💀 DayZ Deathfeed","embed_color":"991111","show_weapon":True,"show_distance":True,"show_location":True,"pay_per_kill_enabled":False,"pay_per_kill":25,"minimum_bounty":100,"maximum_bounty":10000,"factions":[]}
+DAYZ_DEFAULTS={"enabled":False,"guild_id":"","server_name":"My DayZ Server","platform":"xbox","map_name":"Livonia","map_size":12800,"nitrado_api_base":"https://api.nitrado.net","nitrado_service_id":"","nitrado_api_token":"","ftp_host":"","ftp_port":21,"ftp_username":"","ftp_password":"","admin_log_path":"","poll_interval":60,"killfeed_channel":"","deathfeed_channel":"","player_activity_channel":"","bounty_channel":"","killfeed_title":"☠️ DayZ Killfeed","deathfeed_title":"💀 DayZ Deathfeed","embed_color":"991111","show_weapon":True,"show_distance":True,"show_location":True,"pay_per_kill_enabled":False,"pay_per_kill":25,"minimum_bounty":100,"maximum_bounty":10000,"maximum_active_bounty":30000,"auto_bounty_enabled":False,"auto_bounty_killstreak":5,"auto_bounty_amount":250,"auto_bounty_increment":100,"auto_bounty_max":5000,"factions":[]}
 
 def load_dayz_settings():
     gid=str(session.get("selected_guild_id",""))
@@ -3753,10 +3753,23 @@ def dayz_economy():
     gid,s=require_dayz_guild()
     if request.method=="POST":
         s["pay_per_kill_enabled"]="pay_per_kill_enabled" in request.form
-        for k,d,lo,hi in (("pay_per_kill",25,0,1000000),("minimum_bounty",100,1,100000000),("maximum_bounty",10000,1,100000000)):
+        s["auto_bounty_enabled"]="auto_bounty_enabled" in request.form
+        for k,d,lo,hi in (
+            ("pay_per_kill",25,0,1000000),
+            ("minimum_bounty",100,1,100000000),
+            ("maximum_bounty",10000,1,100000000),
+            ("maximum_active_bounty",30000,1,500000000),
+            ("auto_bounty_killstreak",5,2,1000),
+            ("auto_bounty_amount",250,1,100000000),
+            ("auto_bounty_increment",100,0,100000000),
+            ("auto_bounty_max",5000,1,500000000),
+        ):
             try:s[k]=max(lo,min(int(request.form.get(k,d) or d),hi))
             except ValueError:s[k]=d
-        s["maximum_bounty"]=max(s["minimum_bounty"],s["maximum_bounty"]);save_dayz_settings(s);return redirect(url_for("dayz_economy"))
+        s["maximum_bounty"]=max(s["minimum_bounty"],s["maximum_bounty"])
+        s["maximum_active_bounty"]=max(s["maximum_bounty"],s["maximum_active_bounty"])
+        s["auto_bounty_max"]=max(s["auto_bounty_amount"],s["auto_bounty_max"])
+        save_dayz_settings(s);return redirect(url_for("dayz_economy"))
     return render_template("dayz/economy.html",dayz=s,dayz_tab="economy")
 
 @app.route("/integrations/dayz/shop", methods=["GET", "POST"])
