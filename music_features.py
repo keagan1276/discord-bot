@@ -15,7 +15,7 @@ def extract(query):
 
 def register_music_commands(bot):
     def state(gid):
-        return sessions.setdefault(gid, {"queue": [], "current": None, "channel": None})
+        return sessions.setdefault(gid, {"queue": [], "current": None, "channel": None, "volume": 0.5, "source": None})
 
     async def next_track(gid):
         s = state(gid)
@@ -32,7 +32,7 @@ def register_music_commands(bot):
                 info = next((x for x in info["entries"] if x), {})
             if not info.get("url"):
                 raise RuntimeError("No playable audio stream.")
-            source = discord.FFmpegPCMAudio(info["url"], before_options=FFMPEG_BEFORE, options="-vn")
+            audio = discord.FFmpegPCMAudio(info["url"], before_options=FFMPEG_BEFORE, options="-vn")\n            source = discord.PCMVolumeTransformer(audio, volume=s["volume"])\n            s["source"] = source
             def after(error):
                 if error:
                     print(f"[music] {error}")
@@ -115,6 +115,18 @@ def register_music_commands(bot):
             await interaction.followup.send(f"Search results for **{song[:100]}**:", view=ResultsView(tracks, interaction.user.id))
         except Exception as exc:
             await interaction.followup.send(f"Search failed: {str(exc)[:200]}")
+
+    @bot.tree.command(name="volume", description="Set music volume from 0 to 200 percent")
+    @app_commands.describe(level="Volume percentage (0 = mute, 100 = normal, 200 = maximum)")
+    async def music_volume(interaction: discord.Interaction, level: app_commands.Range[int, 0, 200]):
+        if not interaction.guild:
+            return await interaction.response.send_message("Use this in a server.", ephemeral=True)
+        s = state(interaction.guild_id)
+        s["volume"] = level / 100
+        source = s.get("source")
+        if source and isinstance(source, discord.PCMVolumeTransformer):
+            source.volume = s["volume"]
+        await interaction.response.send_message(f"🔊 Music volume set to **{level}%**.")
 
     @bot.tree.command(name="pause", description="Pause music")
     async def music_pause(interaction: discord.Interaction):
