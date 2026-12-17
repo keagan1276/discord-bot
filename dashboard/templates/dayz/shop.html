@@ -25,7 +25,7 @@
     </label>
     <div id="shop-single-fields" class="content-grid two">
       <label>Category
-        <select id="shop-category"><option value="">Choose a category…</option>
+        <select id="shop-category" name="category"><option value="">Choose a category…</option>
           {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
         </select>
       </label>
@@ -166,7 +166,8 @@ document.getElementById("dayz-shop-add-form").addEventListener("submit", event =
     if (!title || !components.length || components.some(c => !c.name || !Number.isInteger(Number(c.quantity)) || Number(c.quantity) < 1 || Number(c.quantity) > 99)) {
       event.preventDefault(); alert("Enter a pack name and add at least one valid catalogue item with a quantity from 1 to 99."); return;
     }
-    keyInput.value = "pack:" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom-pack";
+    keyInput.value = "pack:" + slug;
     classInput.value = "PACK"; nameInput.value = title;
     componentsInput.value = JSON.stringify(components);
   } else {
