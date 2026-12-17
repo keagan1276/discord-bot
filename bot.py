@@ -7517,23 +7517,48 @@ async def on_member_join(member):
         }
     )
 
-    # Welcome settings are stored in the per-guild {"guilds": {guild_id: ...}}
-    # structure. Read this guild's entry explicitly; treating the wrapper as
-    # the settings made channel/message lookups empty and silently skipped joins.
+    # Load this guild's welcome configuration from the persistent per-guild store.
     welcome_data = _guild_feature_read(WELCOME_FILE, member.guild.id, {})
-    if welcome_data and welcome_data.get("enabled", True):
-        channel_value = welcome_data.get("channel", welcome_data.get("channel_id", ""))
-        channel = member.guild.get_channel(int(channel_value)) if str(channel_value).isdigit() else None
-        if channel:
-            content = str(welcome_data.get("message", "Welcome {user} to {server}!"))
+    if not welcome_data:
+        print(f"[WELCOME] No saved welcome settings for guild {member.guild.id}")
+    elif not welcome_data.get("enabled", True):
+        print(f"[WELCOME] Disabled for guild {member.guild.id}")
+    else:
+        channel_value = welcome_data.get("channel") or welcome_data.get("channel_id") or ""
+        channel = None
+        if str(channel_value).isdigit():
+            channel_id = int(channel_value)
+            channel = member.guild.get_channel(channel_id)
+            # Cache misses can happen after reconnects; fetch the configured
+            # channel from Discord instead of silently dropping the greeting.
+            if channel is None:
+                try:
+                    channel = await bot.fetch_channel(channel_id)
+                except discord.NotFound:
+                    print(f"[WELCOME] Configured channel {channel_id} does not exist")
+                except discord.Forbidden:
+                    print(f"[WELCOME] Bot cannot access configured channel {channel_id}")
+                except discord.HTTPException as error:
+                    print(f"[WELCOME] Could not fetch channel {channel_id}: {error}")
+
+        if channel is None:
+            print(f"[WELCOME] No usable channel for guild {member.guild.id}; configured value={channel_value!r}")
+        else:
+            content = str(welcome_data.get("message") or "Welcome {user} to {server}!")
             content = content.replace("{user}", member.mention).replace("{server}", member.guild.name)
             image_url = welcome_data.get("banner_url") or welcome_data.get("image_url") or welcome_data.get("image")
-            if image_url:
-                embed = discord.Embed(description=content, color=discord.Color.red())
-                embed.set_image(url=image_url)
-                await channel.send(embed=embed)
-            else:
-                await channel.send(content)
+            try:
+                if image_url:
+                    embed = discord.Embed(description=content, color=discord.Color.red())
+                    embed.set_image(url=image_url)
+                    await channel.send(embed=embed)
+                else:
+                    await channel.send(content)
+                print(f"[WELCOME] Sent greeting for member {member.id} in guild {member.guild.id} to channel {channel.id}")
+            except discord.Forbidden as error:
+                print(f"[WELCOME] Missing send/embed permissions in channel {getattr(channel, 'id', channel_value)}: {error}")
+            except discord.HTTPException as error:
+                print(f"[WELCOME] Discord rejected greeting in guild {member.guild.id}: {error}")
 
             dm_settings = welcome_data.get("dm", {})
             if dm_settings.get("enabled"):
@@ -7541,7 +7566,9 @@ async def on_member_join(member):
                     dm_text = str(dm_settings.get("message", content)).replace("{user}", member.name).replace("{server}", member.guild.name)
                     await member.send(dm_text)
                 except discord.Forbidden:
-                    pass
+                    print(f"[WELCOME] Could not DM member {member.id}; their DMs are closed")
+                except discord.HTTPException as error:
+                    print(f"[WELCOME] DM failed for member {member.id}: {error}")
 
     # Apply auto role
     autoroles = get_auto_roles()
