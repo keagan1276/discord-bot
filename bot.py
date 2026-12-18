@@ -4836,7 +4836,8 @@ async def apply_dashboard_feature(feature, guild_id=None):
                 "The ticket system is currently disabled."
             )
 
-        channel = _find_text_channel(
+        channel = _find_guild_text_channel(
+            guild_id,
             data.get("ticket_channel")
         )
 
