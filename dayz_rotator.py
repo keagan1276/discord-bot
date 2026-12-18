@@ -22,11 +22,24 @@ def nitrado_restart_detected(previous, current):
     return bool(previous_change and current_change and previous_change != current_change)
 
 
-ROTATION_INTERVAL_SECONDS = 90 * 60
+ROTATION_SETTLE_DELAY_SECONDS = 2 * 60
 
 
-def queue_rotation_after_reset(state, reset_at, delay=ROTATION_INTERVAL_SECONDS):
-    """Schedule the next JSON change shortly after a detected server reset, allowing startup to settle."""
+def nitrado_reset_starting(previous, current):
+    """Recognize Nitrado status transitions that announce an imminent restart."""
+    previous = previous if isinstance(previous, dict) else {}
+    current = current if isinstance(current, dict) else {}
+    previous_status = str(previous.get("status") or "").strip().casefold()
+    current_status = str(current.get("status") or "").strip().casefold()
+    pre_reset_statuses = {
+        "stopping", "restarting", "rebooting", "shutting_down",
+        "shutting down", "scheduled_restart", "scheduled restart",
+    }
+    return previous_status == "started" and current_status in pre_reset_statuses
+
+
+def queue_rotation_after_reset(state, reset_at, delay=ROTATION_SETTLE_DELAY_SECONDS):
+    """Queue rotation for shortly after Nitrado confirms the server is back online."""
     state["pending_rotation"] = True
     state["pending_rotation_at"] = float(reset_at) + delay
     state["last_reset_detected_at"] = float(reset_at)
