@@ -540,7 +540,7 @@ def execute_rotation(config, state, guild_id=None):
     cleanup_failed = []
     for old_path in dict.fromkeys(state.get("managed_paths", [])):
         try:
-            old_name = posixpath.basename(str(old_path).replace("\\\\", "/"))
+            old_name = posixpath.basename(str(old_path).replace("\\", "/"))
             if old_name.startswith("dpp_rotator_") and old_name.lower().endswith(".json"):
                 dayz_sources._api_delete_file(
                     config, posixpath.join(remote_custom_directory, old_name)
@@ -581,6 +581,7 @@ def cleanup_pending_files(config, state):
     pending = list((state or {}).get("cleanup_pending_paths", []))
     if not pending:
         return []
+    import dayz_shop
     settings = config.get("json_rotator", {})
     _config_path, remote_custom_directory = dayz_shop._resolve_remote_delivery_paths(config, settings)
     remaining = []
