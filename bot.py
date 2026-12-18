@@ -5909,7 +5909,14 @@ async def on_ready():
 
         bot._persistent_views_registered = True
 
-    await tree.sync()
+    # Publish the current global command set, then clear stale guild-scoped
+    # registrations left behind by older versions of the bot.
+    synced = await tree.sync()
+    print(f"✅ Synced {len(synced)} global application commands")
+    for guild in bot.guilds:
+        tree.clear_commands(guild=guild)
+        removed = await tree.sync(guild=guild)
+        print(f"✅ Cleared stale guild commands for {guild.id}; {len(removed)} current guild commands")
 
     if not auto_announcement_loop.is_running():
         auto_announcement_loop.start()
