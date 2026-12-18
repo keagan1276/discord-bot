@@ -3627,6 +3627,20 @@ def member_shop_directory():
     return render_template("member_shop_directory.html", guilds=available)
 
 
+@app.route("/member-shops", methods=["GET"])
+@login_required
+def member_shops():
+    shops = []
+    for guild_id in session.get("member_guild_ids", []):
+        result = bot_api_get(f"/api/member/dayz/{guild_id}/shop?user_id={current_user().get('id')}")
+        if isinstance(result, dict) and result.get("ok"):
+            settings = result.get("settings", {})
+            shops.append({"guild_id": str(guild_id), "title": settings.get("title", "Survivor Supply"),
+                "description": settings.get("description", ""), "map_name": result.get("map_name", "DayZ"),
+                "item_count": len(result.get("items", []))})
+    return render_template("member_shops.html", shops=shops)
+
+
 @app.route("/member-shop/<guild_id>", methods=["GET"])
 @login_required
 def member_shop(guild_id):
