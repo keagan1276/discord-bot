@@ -36,7 +36,7 @@ import dayz_rotator
 import dayz_shop
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
-from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, process_zone_player_event as dayz_process_zone_player_event, guild_data as dayz_guild_data
+from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_death as dayz_record_death, record_activity_positions as dayz_record_activity_positions, leaderboard_data as dayz_leaderboard_data, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, process_zone_player_event as dayz_process_zone_player_event, guild_data as dayz_guild_data
 
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
@@ -1652,6 +1652,191 @@ async def bounty_list(interaction: discord.Interaction):
 
 def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
 
+def _dz_format_duration(seconds):
+    seconds = max(0, int(seconds or 0))
+    days, remainder = divmod(seconds, 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes = remainder // 60
+    if days:
+        return f"{days}d {hours}h"
+    if hours:
+        return f"{hours}h {minutes}m"
+    return f"{minutes}m"
+
+
+async def _dz_upsert_feed(guild_id, channel_id, feed_key, embed, file=None):
+    channel = _find_guild_text_channel(guild_id, channel_id)
+    if channel is None:
+        raise RuntimeError(f"Configured {feed_key} channel is unavailable.")
+    root = _dz_state()
+    server_state = root.setdefault("servers", {}).setdefault(str(guild_id), {})
+    feeds = server_state.setdefault("feed_messages", {})
+    record = feeds.get(feed_key, {}) if isinstance(feeds.get(feed_key), dict) else {}
+    message = None
+    if str(record.get("channel_id", "")) == str(channel_id) and record.get("message_id"):
+        try:
+            message = await channel.fetch_message(int(record["message_id"]))
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException, ValueError):
+            message = None
+    upload = discord.File(file, filename="dayz-heatmap.png") if file is not None else None
+    if message is None:
+        message = await channel.send(embed=embed, file=upload)
+    else:
+        await message.edit(embed=embed, attachments=[upload] if upload else [])
+    feeds[feed_key] = {
+        "channel_id": str(channel_id),
+        "message_id": str(message.id),
+        "updated_at": time.time(),
+    }
+    _write_config(DAYZ_STATE_FILE, root)
+
+
+def _dz_leaderboard_embed(guild_id, config):
+    records = dayz_leaderboard_data(guild_id)
+    embed = discord.Embed(
+        title=f"🏆 {str(config.get('leaderboard_title') or 'DayZ Server Leaderboard')[:230]}",
+        colour=parse_colour(config.get("embed_color", "991111")),
+        timestamp=datetime.now(timezone.utc),
+    )
+    top_kills = sorted(records, key=lambda r: int(r.get("kills", 0)), reverse=True)[:5]
+    top_deaths = sorted(records, key=lambda r: int(r.get("deaths", 0)), reverse=True)[:5]
+    top_alive = sorted(records, key=lambda r: int(r.get("current_life_seconds", 0)), reverse=True)[:5]
+    def ranking(rows, value):
+        return "\n".join(
+            f"**{i}.** {discord.utils.escape_markdown(str(row.get('name', 'Unknown')))} — **{value(row)}**"
+            for i, row in enumerate(rows, 1)
+        ) or "No stats recorded yet."
+    embed.add_field(name="☠️ Top Kills", value=ranking(top_kills, lambda r: int(r.get("kills", 0))), inline=True)
+    embed.add_field(name="💀 Top Deaths", value=ranking(top_deaths, lambda r: int(r.get("deaths", 0))), inline=True)
+    links = dayz_guild_data(guild_id).get("player_links", {})
+    balances = get_bank(guild_id)
+    balance_rows = []
+    seen = set()
+    for player_name, discord_id in links.items():
+        uid = str(discord_id)
+        if uid in seen:
+            continue
+        seen.add(uid)
+        account = balances.get(uid, {})
+        total = int(account.get("wallet", 0) or 0) + int(account.get("bank", 0) or 0)
+        balance_rows.append({"name": player_name, "balance": total})
+    balance_rows.sort(key=lambda r: r["balance"], reverse=True)
+    embed.add_field(
+        name="💰 Top Balance",
+        value="\n".join(
+            f"**{i}.** {discord.utils.escape_markdown(str(row['name']))} — **\${row['balance']:,}**"
+            for i, row in enumerate(balance_rows[:5], 1)
+        ) or "Link players with /link-player to include their Discord economy balance.",
+        inline=True,
+    )
+    embed.add_field(
+        name="⏱️ Longest Alive",
+        value="\n".join(
+            f"**{i}.** {discord.utils.escape_markdown(str(row.get('name', 'Unknown')))} — "
+            f"Now **{_dz_format_duration(row.get('current_life_seconds', 0))}** "
+            f"• PB {_dz_format_duration(row.get('longest_life_seconds', 0))}"
+            for i, row in enumerate(top_alive, 1)
+        ) or "No survival records yet.",
+        inline=False,
+    )
+    embed.set_footer(text="Current life resets on death • PB keeps each player's longest uninterrupted life")
+    return embed
+
+
+def _dz_heatmap_image(guild_id, config):
+    from PIL import Image, ImageDraw
+    size = 900
+    image = Image.new("RGB", (size, size), "#101815")
+    draw = ImageDraw.Draw(image, "RGBA")
+    map_size = max(1.0, float(config.get("map_size", 15360) or 15360))
+    for step in range(0, size, 45):
+        draw.line((step, 0, step, size), fill=(190, 210, 190, 22), width=1)
+        draw.line((0, step, size, step), fill=(190, 210, 190, 22), width=1)
+    draw.rectangle((1, 1, size - 2, size - 2), outline=(180, 200, 185, 90), width=2)
+    points = dayz_heatmap_data(guild_id, limit=2000)
+    palette = {
+        "kill": (255, 65, 55, 220),
+        "activity": (55, 155, 255, 210),
+        "death": (185, 90, 255, 230),
+    }
+    counts = {"kill": 0, "activity": 0, "death": 0}
+    for point in points:
+        kind = str(point.get("type", "kill"))
+        if kind not in palette:
+            continue
+        try:
+            x = float(point["x"]) / map_size * (size - 30) + 15
+            y = (1 - float(point["z"]) / map_size) * (size - 30) + 15
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not (15 <= x <= size - 15 and 15 <= y <= size - 15):
+            continue
+        colour = palette[kind]
+        radius = 7 if kind == "activity" else 10
+        draw.ellipse((x-radius-5, y-radius-5, x+radius+5, y+radius+5), fill=(*colour[:3], 35))
+        draw.ellipse((x-radius, y-radius, x+radius, y+radius), fill=colour, outline=(245, 245, 245, 190), width=1)
+        counts[kind] += 1
+    draw.rectangle((18, 18, 420, 82), fill=(5, 10, 8, 210), outline=(180, 200, 185, 75))
+    draw.text((30, 28), f"{config.get('map_name', 'DayZ')} • logged coordinates", fill=(235, 240, 232, 255))
+    draw.text((30, 51), f"Kill {counts['kill']}  Activity {counts['activity']}  Death {counts['death']}", fill=(220, 225, 220, 255))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG", optimize=True)
+    buffer.seek(0)
+    return buffer, counts
+
+
+@tasks.loop(seconds=30)
+async def dayz_feed_loop():
+    root = _dz_state()
+    now = time.time()
+    for guild_id, config in _dz_servers().items():
+        if not isinstance(config, dict) or not config.get("enabled"):
+            continue
+        settings = root.setdefault("servers", {}).setdefault(str(guild_id), {})
+        feeds = settings.setdefault("feed_messages", {})
+        for feed_key, enabled_key, channel_key, interval_key in (
+            ("leaderboard", "leaderboard_enabled", "leaderboard_channel", "leaderboard_interval"),
+            ("heatmap", "heatmap_feed_enabled", "heatmap_feed_channel", "heatmap_interval"),
+        ):
+            if not config.get(enabled_key) or not str(config.get(channel_key, "")).isdigit():
+                continue
+            try:
+                interval = max(60, min(86400, int(config.get(interval_key, 5) or 5) * 60))
+            except (TypeError, ValueError):
+                interval = 300
+            record = feeds.get(feed_key, {}) if isinstance(feeds.get(feed_key), dict) else {}
+            if now - float(record.get("updated_at", 0) or 0) < interval:
+                continue
+            try:
+                if feed_key == "leaderboard":
+                    embed = _dz_leaderboard_embed(guild_id, config)
+                    await _dz_upsert_feed(guild_id, config[channel_key], feed_key, embed)
+                else:
+                    image_buffer, counts = _dz_heatmap_image(guild_id, config)
+                    embed = discord.Embed(
+                        title="🗺️ DayZ Activity Heat Map",
+                        description=(
+                            "🔴 **Red:** kill hotspots\n"
+                            "🔵 **Blue:** player activity\n"
+                            "🟣 **Purple:** death hotspots\n\n"
+                            f"Recorded points — {counts['kill']} kills • "
+                            f"{counts['activity']} activity samples • {counts['death']} deaths"
+                        ),
+                        colour=parse_colour(config.get("embed_color", "991111")),
+                        timestamp=datetime.now(timezone.utc),
+                    )
+                    embed.set_image(url="attachment://dayz-heatmap.png")
+                    embed.set_footer(text=f"{config.get('map_name', 'DayZ')} • Approximate positions from Nitrado admin logs")
+                    await _dz_upsert_feed(guild_id, config[channel_key], feed_key, embed, image_buffer)
+            except Exception as error:
+                print(f"DayZ {feed_key} feed update failed for guild {guild_id}: {error}")
+
+
+@dayz_feed_loop.before_loop
+async def before_dayz_feed_loop():
+    await bot.wait_until_ready()
+
+
 async def _dz_rotator_notify(guild_id, channel_id, message):
     channel = _find_guild_text_channel(guild_id, channel_id)
     if channel is None:
@@ -1758,6 +1943,7 @@ async def dayz_log_loop():
                 if positions:
                     stat_changed = True
                     if filename == latest_filename:
+                        dayz_record_activity_positions(gid, positions)
                         await dayz_process_zone_positions(bot, gid, positions, config.get("map_name", "Livonia"))
                     bounty_channel_id = config.get("bounty_alert_channel_id") or config.get("bounty_channel")
                     bounty_channel_obj = _find_guild_text_channel(gid, bounty_channel_id) if bounty_channel_id else None
@@ -1918,6 +2104,8 @@ async def dayz_log_loop():
                         if event["type"] == "kill":
                             dayz_record_kill(gid, event)
                             await _dz_economy(gid, config, event)
+                        elif event["type"] == "pve_death":
+                            dayz_record_death(gid, event)
                     delivered_set.add(event["id"])
                     delivered_ids.append(event["id"])
                     seen_by_file[filename] = delivered_ids[-1000:]
@@ -6141,6 +6329,9 @@ async def on_ready():
 
     if not dayz_log_loop.is_running():
         dayz_log_loop.start()
+
+    if not dayz_feed_loop.is_running():
+        dayz_feed_loop.start()
 
     start_dayz_reset_loop(bot)
 
