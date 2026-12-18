@@ -252,8 +252,29 @@ def register_music_commands(bot):
                     timeout=SEARCH_TIMEOUT,
                 )
                 alternatives = list(alternatives or [])
-                if alternatives:
-                    fallback = alternatives[0]
+                # Avoid substituting instrumental/karaoke/backing tracks for the
+                # requested vocal recording. Prefer candidates whose title closely
+                # matches the failed track title.
+                unwanted_version = re.compile(
+                    r"\\b(instrumental|karaoke|backing\\s+track|minus\\s+one|"
+                    r"karaoke\\s+version|cover\\s+version|tribute\\s+version)\\b",
+                    re.IGNORECASE,
+                )
+                requested_title = str(getattr(failed, "title", "") or "").casefold()
+                safe_alternatives = [
+                    item for item in alternatives
+                    if not unwanted_version.search(str(getattr(item, "title", "") or ""))
+                ]
+                if requested_title:
+                    exact = [
+                        item for item in safe_alternatives
+                        if requested_title in str(getattr(item, "title", "") or "").casefold()
+                        or str(getattr(item, "title", "") or "").casefold() in requested_title
+                    ]
+                    if exact:
+                        safe_alternatives = exact
+                if safe_alternatives:
+                    fallback = safe_alternatives[0]
                     log.info("Retrying failed track via JioSaavn: %s", _title(fallback.title))
                     await announce(
                         player.guild.id,
@@ -261,6 +282,7 @@ def register_music_commands(bot):
                     )
                     await player.play(fallback, replace=True, volume=_state(player.guild.id)["volume"])
                     return
+                log.warning("No suitable non-instrumental JioSaavn result for %s", _title(requested_title))
         except Exception:
             log.exception("Alternate-source retry failed in guild %s", player.guild.id)
         await announce(player.guild.id, "⚠️ That track failed on all available sources. I'll skip it and continue the queue.")
