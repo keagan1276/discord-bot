@@ -93,8 +93,8 @@ def save_shop(path, guild_id, settings, items):
         item = _normalise_item(raw)
         key = str(item.get("key", "")).strip()
         classname = str(item.get("classname", "")).strip()
-        if not key or not classname:
-            raise ValueError("Every shop item needs an item key and DayZ class name.")
+        if not key:
+            raise ValueError("Every shop item needs an item key.")
         item_type = str(item.get("type", "single")).lower()
         if item_type not in {"single", "pack", "rental"}:
             item_type = "single"
