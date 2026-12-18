@@ -576,6 +576,26 @@ class _OrderedRandom:
         return None
 
 
+def cleanup_pending_files(config, state):
+    """Retry deletion of old rotator files that Nitrado could not remove earlier."""
+    pending = list((state or {}).get("cleanup_pending_paths", []))
+    if not pending:
+        return []
+    settings = config.get("json_rotator", {})
+    _config_path, remote_custom_directory = dayz_shop._resolve_remote_delivery_paths(config, settings)
+    remaining = []
+    for old_path in pending:
+        old_name = posixpath.basename(str(old_path).replace("\\\\", "/"))
+        if not old_name.startswith("dpp_rotator_") or not old_name.lower().endswith(".json"):
+            continue
+        try:
+            dayz_sources._api_delete_file(config, posixpath.join(remote_custom_directory, old_name))
+        except Exception as exc:
+            remaining.append(f"{old_path}: {str(exc)[:180]}")
+    state["cleanup_pending_paths"] = remaining
+    return remaining
+
+
 def restore_original(config, state):
     """Restore the exact original cfggameplay.json backup when configured."""
     backup_path = str(state.get("backup_path") or "").strip()
