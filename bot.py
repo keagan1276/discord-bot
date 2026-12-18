@@ -2165,8 +2165,7 @@ async def dayz_log_loop():
                             await _dz_post(config, event, stats, gid)
                         _dz_update_online(online_players, event)
                         dayz_record_playtime(gid, event)
-                        if event["type"] == "leave":
-                            stats["servers"].setdefault(str(gid), {"players": {}, "positions": {}}).setdefault("positions", {}).pop(player_guid, None)
+                        # Preserve the last parsed position after disconnect for member-shop delivery.
                     else:
                         await _dz_post(config, event, stats, gid)
                         if event["type"] in {"kill", "death", "pve_death"}:
@@ -2430,7 +2429,8 @@ def member_dayz_shop(guild_id):
     config = _dz_config(guild_id)
     return jsonify({"ok": True, "settings": shop.get("settings", {}), "items": items,
         "orders": orders, "wallet": wallet, "map_name": config.get("map_name", "Chernarus"),
-        "map_size": int(config.get("map_size", 15360) or 15360)})
+        "map_size": int(config.get("map_size", 15360) or 15360),
+        "last_known_position": _dz_shop_position(guild_id, user_id)})
 
 
 @app.route("/api/member/dayz/<guild_id>/checkout", methods=["POST"])
