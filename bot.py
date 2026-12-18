@@ -1313,43 +1313,70 @@ def _dz_wallet_balance(guild_id, uid):
 
 
 def _dz_shop_position(guild_id, user_id):
+    """Return the newest saved position for any DayZ identity linked to this Discord user."""
     guild_dayz = dayz_guild_data(guild_id)
+    user_id = str(user_id)
     linked_names = {
         str(name).strip().casefold()
-        for name, discord_id in guild_dayz.get("player_links", {}).items()
-        if str(discord_id) == str(user_id)
+        for name, owner in (guild_dayz.get("player_links", {}) or {}).items()
+        if str(owner) == user_id and str(name).strip()
     }
-    server = _dz_stats().get("servers", {}).get(str(guild_id), {})
-    positions = server.get("positions", {})
-    matches = []
+    server = _dz_stats().get("servers", {}).get(str(guild_id), {}) or {}
+    positions = server.get("positions", {}) or {}
+    positions_by_guid = {
+        str(guid).strip().casefold(): value
+        for guid, value in positions.items()
+        if str(guid).strip() and isinstance(value, dict)
+    }
+    candidates = []
 
-    # Resolve by Discord ID when playtime records have already been linked.
-    for guid, record in guild_dayz.get("playtime", {}).items():
-        if str(record.get("discord_id", "")) == str(user_id):
-            position = positions.get(str(guid))
-            if position:
-                matches.append((float(position.get("updated_at", 0) or 0), position))
-
-    # A player can have position snapshots before their first join/playtime
-    # record or PvP stat exists. The ADM parser stores the gamertag on each
-    # position, so match the linked gamertag directly as a fallback.
-    for position in positions.values():
+    def add_position(position):
         if not isinstance(position, dict):
-            continue
-        position_name = str(position.get("name", "")).strip().casefold()
-        if position_name and position_name in linked_names:
-            matches.append((float(position.get("updated_at", 0) or 0), position))
+            return
+        try:
+            x, z = float(position["x"]), float(position["z"])
+            y = float(position.get("y", position.get("height", 0)) or 0)
+        except (KeyError, TypeError, ValueError):
+            return
+        if not (0 <= x <= 20000 and 0 <= z <= 20000 and -100 <= y <= 2000):
+            return
+        try:
+            updated = float(position.get("updated_at", 0) or 0)
+        except (TypeError, ValueError):
+            updated = 0
+        candidates.append((updated, {
+            "x": x, "y": y, "z": z, "updated_at": updated,
+            "name": str(position.get("name", "")).strip(),
+        }))
 
-    # Keep compatibility with older PvP player records that only have a GUID.
-    for name, record in server.get("players", {}).items():
-        if str(name).strip().casefold() in linked_names:
-            position = positions.get(str(record.get("guid", "")))
-            if position:
-                matches.append((float(position.get("updated_at", 0) or 0), position))
+    def by_guid(guid):
+        if guid is None:
+            return None
+        return positions_by_guid.get(str(guid).strip().casefold())
 
-    if not matches:
+    for guid, record in (guild_dayz.get("playtime", {}) or {}).items():
+        if isinstance(record, dict) and str(record.get("discord_id", "")) == user_id:
+            add_position(by_guid(guid) or by_guid(record.get("guid")))
+
+    for records_key in ("player_stats", "playtime"):
+        for record in (guild_dayz.get(records_key, {}) or {}).values():
+            if not isinstance(record, dict):
+                continue
+            name = str(record.get("name", "")).strip().casefold()
+            if str(record.get("discord_id", "")) == user_id or name in linked_names:
+                add_position(by_guid(record.get("guid")))
+
+    for position in positions.values():
+        if isinstance(position, dict) and str(position.get("name", "")).strip().casefold() in linked_names:
+            add_position(position)
+
+    for name, record in (server.get("players", {}) or {}).items():
+        if str(name).strip().casefold() in linked_names and isinstance(record, dict):
+            add_position(by_guid(record.get("guid")))
+
+    if not candidates:
         return None
-    return dict(max(matches, key=lambda item: item[0])[1])
+    return max(candidates, key=lambda item: item[0])[1]
 
 
 dayz_shop.register_commands(
