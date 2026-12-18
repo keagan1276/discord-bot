@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from functools import wraps
 from urllib.parse import urlencode
 from dotenv import load_dotenv
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 
 load_dotenv()
@@ -408,8 +409,14 @@ def login():
             500,
         )
 
-    state = secrets.token_urlsafe(32)
-    session["oauth_state"] = state
+    # OAuth state is a signed, short-lived token rather than a Flask-session
+    # value. This avoids losing the CSRF check when mobile browsers drop or
+    # partition the session cookie during Discord's cross-site redirect.
+    state_serializer = URLSafeTimedSerializer(app.secret_key)
+    state = state_serializer.dumps(
+        {"nonce": secrets.token_urlsafe(32)},
+        salt="discord-oauth-state",
+    )
 
     query = urlencode({
         "client_id": DISCORD_CLIENT_ID,
@@ -426,13 +433,17 @@ def login():
 @app.route("/callback")
 def callback():
     returned_state = request.args.get("state", "")
-    expected_state = session.pop("oauth_state", "")
-
-    if not returned_state or not secrets.compare_digest(
-        returned_state,
-        expected_state
-    ):
-        abort(400, "Invalid OAuth state.")
+    try:
+        state_serializer = URLSafeTimedSerializer(app.secret_key)
+        state_payload = state_serializer.loads(
+            returned_state,
+            salt="discord-oauth-state",
+            max_age=600,
+        )
+        if not isinstance(state_payload, dict) or not state_payload.get("nonce"):
+            raise BadSignature("Invalid OAuth state payload")
+    except (BadSignature, SignatureExpired):
+        abort(400, "Invalid or expired OAuth state.")
 
     code_value = request.args.get("code")
 
