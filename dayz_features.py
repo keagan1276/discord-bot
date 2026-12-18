@@ -223,7 +223,7 @@ def record_activity_positions(guild_id, positions):
             old = previous.get(str(guid), {})
             moved = math.hypot(x - float(old.get("x", x)), z - float(old.get("z", z)))
             elapsed = now - float(old.get("timestamp", 0) or 0)
-            if old and moved < 100 and elapsed < 300:
+            if old and moved < 25 and elapsed < 60:
                 continue
             points.append({
                 "type": "activity", "x": x, "z": z,
