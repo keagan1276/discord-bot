@@ -7,6 +7,7 @@
     <label><input type="checkbox" name="shop_enabled" {% if shop_settings.enabled %}checked{% endif %}> Shop open for purchases</label>
     <label>Shop title<input name="shop_title" maxlength="100" value="{{ shop_settings.title }}"></label>
     <label>Description<input name="shop_description" maxlength="500" value="{{ shop_settings.description }}"></label>
+    <label>Shop categories (comma separated)<input name="shop_categories" maxlength="1200" value="{{ shop_settings.categories|join(', ') }}" placeholder="Weapons, Medical, Vehicle Supplies, Rentals"></label>
     <button type="submit">Save shop settings</button>
   </form>
 </section>
