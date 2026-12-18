@@ -356,6 +356,7 @@ def register_music_commands(bot):
 
     @bot.tree.command(name="join", description="Join the voice channel you're currently in")
     async def music_join(interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
         player = await connect_member(interaction)
         if player is None:
             return
