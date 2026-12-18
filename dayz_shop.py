@@ -82,6 +82,10 @@ def get_shop(path, guild_id):
         items = {_normalise_item(item)["key"]: _normalise_item(item) for item in raw_items}
     else:
         items = {str(key): _normalise_item(item) for key, item in raw_items.items()}
+    items = {
+        key: item for key, item in items.items()
+        if str(item.get("type", "single")).lower() in {"single", "pack"}
+    }
     guild["items"] = items
     guild.setdefault("settings", {}).setdefault("enabled", False)
     return {"settings": dict(guild["settings"]), "items": [dict(item) for item in items.values()]}
@@ -96,10 +100,8 @@ def save_shop(path, guild_id, settings, items):
         if not key:
             raise ValueError("Every shop item needs an item key.")
         item_type = str(item.get("type", "single")).lower()
-        if item_type == "rental":
-            raise ValueError("Rental listings are no longer supported.")
         if item_type not in {"single", "pack"}:
-            item_type = "single"
+            raise ValueError("Only single items and fixed-content packs are supported.")
         components = []
         if item_type == "pack":
             raw_components = item.get("components", [])
@@ -151,7 +153,7 @@ def list_items(path, guild_id, category=None, user_is_admin=False):
     items = get_shop(path, guild_id)["items"]
     result = [
         item for item in items
-        if item.get("type") != "rental" and item.get("enabled", True) and int(item.get("stock", -1)) != 0 and (item.get("who_can_buy", "everyone") != "admin" or user_is_admin)
+        if item.get("enabled", True) and int(item.get("stock", -1)) != 0 and (item.get("who_can_buy", "everyone") != "admin" or user_is_admin)
     ]
     if category:
         result = [item for item in result if item.get("category") == category]
