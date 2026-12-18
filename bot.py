@@ -1680,7 +1680,10 @@ async def _dz_upsert_feed(guild_id, channel_id, feed_key, embed, file=None):
             message = None
     upload = discord.File(file, filename="dayz-heatmap.png") if file is not None else None
     if message is None:
-        message = await channel.send(embed=embed, file=upload)
+        if upload is not None:
+            message = await channel.send(embed=embed, file=upload)
+        else:
+            message = await channel.send(embed=embed)
     else:
         await message.edit(embed=embed, attachments=[upload] if upload else [])
     feeds[feed_key] = {
