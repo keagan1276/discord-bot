@@ -34,6 +34,7 @@ import posixpath
 import dayz_features
 import dayz_rotator
 import dayz_shop
+import dayz_sources
 import dayz_events
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
