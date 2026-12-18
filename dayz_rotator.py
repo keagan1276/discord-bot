@@ -33,7 +33,7 @@ def nitrado_reset_starting(previous, current):
     current_status = str(current.get("status") or "").strip().casefold()
     pre_reset_statuses = {
         "stopping", "restarting", "rebooting", "shutting_down",
-        "shutting down", "scheduled_restart", "scheduled restart",
+        "shutting down", "stopped", "scheduled_restart", "scheduled restart",
     }
     return previous_status == "started" and current_status in pre_reset_statuses
 
