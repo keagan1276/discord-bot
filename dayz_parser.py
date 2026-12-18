@@ -117,7 +117,10 @@ def parse_admin_log(raw):
                 "hitzone": (group.get("hitzone") or "Unknown").strip(),
                 "damage": float(group["damage"]) if group.get("damage") else None,
                 "ammo": (group.get("ammo") or "").strip(),
-                "weapon": (group.get("weapon") or "").strip(),
+                "weapon": (
+                    (group.get("weapon") or "").strip()
+                    or (group.get("ammo") or "").strip()
+                ),
                 "distance": float(group["distance"]) if group.get("distance") else None,
                 "hp": float(group["hp"]),
                 "raw": line,
@@ -140,8 +143,13 @@ def parse_admin_log(raw):
                 "killer_guid": group["killer_id"],
                 "victim": group["victim"],
                 "victim_guid": group["victim_id"],
-                "weapon": (group.get("weapon") or "Unknown").strip(),
-                "distance": float(group.get("distance") or 0),
+                "weapon": (
+                    (group.get("weapon") or "").strip()
+                    or (recent_hits.get(group["victim_id"], {}).get("weapon") or "").strip()
+                    or (recent_hits.get(group["victim_id"], {}).get("ammo") or "").strip()
+                    or "Unknown"
+                ),
+                "distance": float(group.get("distance") or recent_hits.get(group["victim_id"], {}).get("distance") or 0),
                 "killer_pos": _position(group["kx"], group["kz"], group["ky"]),
                 "victim_pos": _position(group["vx"], group["vz"], group["vy"]),
                 # A hit record may omit weapon or distance. Do not let
