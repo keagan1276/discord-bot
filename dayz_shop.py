@@ -588,15 +588,50 @@ def register_commands(bot, shop_path, queue_path, balance_fn, debit_fn, credit_f
 
     @bot.tree.command(name="buy", description="Browse and buy items from the DayZ shop")
     @app_commands.guild_only()
-    async def buy_item(interaction: discord.Interaction):
+    async def buy_item(interaction: discord.Interaction, item: str):
         shop = get_shop(shop_path, interaction.guild_id)
         if not shop["settings"].get("enabled", False):
             return await interaction.response.send_message("The DayZ shop is currently closed.", ephemeral=True)
-        if not list_items(shop_path, interaction.guild_id, user_is_admin=is_admin(interaction)):
-            return await interaction.response.send_message("The DayZ shop is empty right now. Check back later.", ephemeral=True)
-        view = discord.ui.View(timeout=120)
-        view.add_item(CategorySelect(interaction.user.id, interaction.guild_id, is_admin(interaction)))
-        await interaction.response.send_message("🛒 **DayZ Shop** — choose a category:", view=view, ephemeral=True)
+        available = list_items(shop_path, interaction.guild_id, user_is_admin=is_admin(interaction))
+        selected = next(
+            (entry for entry in available if str(entry.get("key", "")).casefold() == item.casefold()),
+            None,
+        )
+        if selected is None:
+            return await interaction.response.send_message(
+                "That item is no longer available. Run /buy and choose an item from the suggestions.",
+                ephemeral=True,
+            )
+        position = position_fn(interaction.guild_id, interaction.user.id) if callable(position_fn) else None
+        await interaction.response.send_modal(CoordinateModal(selected, position))
+
+    @buy_item.autocomplete("item")
+    async def buy_item_autocomplete(
+        interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        if not interaction.guild_id:
+            return []
+        shop = get_shop(shop_path, interaction.guild_id)
+        if not shop["settings"].get("enabled", False):
+            return []
+        query = current.casefold().strip()
+        available = list_items(
+            shop_path, interaction.guild_id, user_is_admin=is_admin(interaction)
+        )
+        matches = [
+            entry for entry in available
+            if not query
+            or query in str(entry.get("name", "")).casefold()
+            or query in str(entry.get("key", "")).casefold()
+            or query in str(entry.get("category", "")).casefold()
+        ]
+        return [
+            app_commands.Choice(
+                name=f"{entry['name']} · {int(entry['price']):,} coins"[:100],
+                value=str(entry["key"])[:100],
+            )
+            for entry in matches[:25]
+        ]
 
     @bot.tree.command(name="my-orders", description="View your DayZ shop orders")
     @app_commands.guild_only()
