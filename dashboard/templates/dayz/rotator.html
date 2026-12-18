@@ -5,7 +5,7 @@
   <div>
     <span class="rotator-eyebrow">DAYZ SERVER TOOLS</span>
     <h2>🔁 JSON Event Rotator</h2>
-    <p>Choose the custom event files your server should use. The rotator prepares managed copies and updates <code>cfggameplay.json</code> after a detected restart.</p>
+    <p>Choose the event files your server should use. Every enabled group keeps rotating independently after each detected server reset; paused groups remember their place.</p>
   </div>
   <div class="rotator-state {% if rotator.enabled %}is-on{% else %}is-off{% endif %}">
     <span class="rotator-state-dot"></span>
@@ -15,7 +15,7 @@
 
 <div class="rotator-steps" aria-label="Setup steps">
   <div><span>1</span><strong>Upload your files</strong><small>Upload JSON files directly into your dashboard library.</small></div>
-  <div><span>2</span><strong>Create event groups</strong><small>Pick JSON files and choose how many should be active.</small></div>
+  <div><span>2</span><strong>Create event groups</strong><small>Pick JSON files, set how many are active, and choose which groups stay in rotation.</small></div>
   <div><span>3</span><strong>Enable when ready</strong><small>Nothing changes on your server while the rotator is off.</small></div>
 </div>
 
@@ -141,13 +141,13 @@
         <p>Enter the exact JSON filenames stored in your custom folder, one per line.</p>
         <textarea name="manual_files" rows="3" placeholder="Airdrop_East.json&#10;Airdrop_West.json"></textarea>
       </details>
-      <label class="toggle-row rotator-group-enabled"><input type="checkbox" name="group_enabled" checked><span><strong>Enable this event group</strong><small>The group is only used when the main rotator is enabled.</small></span></label>
+      <label class="toggle-row rotator-group-enabled"><input type="checkbox" name="group_enabled" checked><span><strong>Keep this group rotating</strong><small>When ticked, this group stays in rotation on every server reset. Untick to pause it and save its place.</small></span></label>
       <button class="primary-button" type="submit">Create event group</button>
     </form>
   </section>
 
   <section class="integration-panel rotator-panel rotator-groups-panel">
-    <div class="rotator-section-heading"><div><span class="rotator-kicker">STEP 3 · REVIEW YOUR SETUP</span><h3>Your event groups</h3></div><p>Manage which files can be selected on each restart.</p></div>
+    <div class="rotator-section-heading"><div><span class="rotator-kicker">STEP 3 · REVIEW YOUR SETUP</span><h3>Your event groups</h3></div><p>Enabled groups rotate on every server reset. Paused groups keep their saved position and resume there when re-enabled.</p></div>
     {% if rotator.groups %}
       {% for group in rotator.groups %}
         <div class="rotator-group-card">
@@ -157,7 +157,7 @@
             <input type="hidden" name="action" value="update_group"><input type="hidden" name="group_id" value="{{ group.id }}">
             {% for filename in group.selected_files %}<input type="hidden" name="selected_files" value="{{ filename }}">{% endfor %}
             <div class="form-grid two"><label>Group name<input name="group_name" value="{{ group.name }}" maxlength="64"></label><label>Files active each restart<input type="number" name="active_count" min="1" max="100" value="{{ group.active_count|default(2) }}"></label></div>
-            <label class="toggle-row"><input type="checkbox" name="group_enabled" {% if group.enabled %}checked{% endif %}><span>Enable this group</span></label>
+            <label class="toggle-row"><input type="checkbox" name="group_enabled" {% if group.enabled %}checked{% endif %}><span><strong>Keep this group rotating</strong><small>Ticked = rotate on every server reset. Unticked = pause and remember this group's position.</small></span></label>
             <button class="secondary-button" type="submit">Save group changes</button>
           </form>
           <form method="post" onsubmit="return confirm('Remove this event group?');"><input type="hidden" name="action" value="delete_group"><input type="hidden" name="group_id" value="{{ group.id }}"><button class="secondary-button" type="submit">Remove group</button></form>
