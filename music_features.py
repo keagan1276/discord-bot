@@ -340,14 +340,23 @@ def register_music_commands(bot):
             tracks = list(result or [])
             return "direct", tracks[:1]
 
-        # Use Wavelink's source argument so it sends jssearch: directly.
-        # Prefixing the query itself makes Wavelink prepend ytmsearch: too.
-        result = await asyncio.wait_for(
-            wavelink.Playable.search(query, source="jssearch"),
-            timeout=SEARCH_TIMEOUT,
-        )
-        items = list(result.tracks) if isinstance(result, wavelink.Playlist) else list(result or [])
-        return "search", items[:5]
+        # Search YouTube first for broad catalogue coverage, then JioSaavn as
+        # a fallback. Explicit source= prevents Wavelink adding its own prefix.
+        for source in ("ytsearch", "jssearch"):
+            try:
+                result = await asyncio.wait_for(
+                    wavelink.Playable.search(query, source=source),
+                    timeout=SEARCH_TIMEOUT,
+                )
+                items = list(result.tracks) if isinstance(result, wavelink.Playlist) else list(result or [])
+                if items:
+                    log.info("Music search found %s results using %s", len(items), source)
+                    return "search", items[:5]
+            except asyncio.TimeoutError:
+                log.warning("Music search timed out using %s", source)
+            except Exception:
+                log.exception("Music search failed using %s", source)
+        return "search", []
 
     @bot.tree.command(name="join", description="Join the voice channel you're currently in")
     async def music_join(interaction: discord.Interaction):
