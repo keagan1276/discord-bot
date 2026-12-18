@@ -533,7 +533,8 @@ def callback():
 
     session["manageable_guilds"] = guilds
     session["member_guild_ids"] = [str(guild.get("id")) for guild in all_user_guilds]
-    session["member_guilds"] = all_user_guilds
+    # Do not copy every full Discord guild object into Flask's signed cookie.
+    # That payload can exceed browsers' 4 KB cookie limit and break OAuth login.
     return redirect(url_for("servers"))
 
 
