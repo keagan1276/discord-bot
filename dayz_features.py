@@ -219,6 +219,7 @@ def record_activity_positions(guild_id, positions):
                 x, z = float(player["x"]), float(player["z"])
             except (KeyError, TypeError, ValueError):
                 continue
+            _life_record(g, player.get("name", "Player"), now)
             old = previous.get(str(guid), {})
             moved = math.hypot(x - float(old.get("x", x)), z - float(old.get("z", z)))
             elapsed = now - float(old.get("timestamp", 0) or 0)
