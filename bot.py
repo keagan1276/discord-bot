@@ -4691,7 +4691,6 @@ https://amusing-inspiration-production-eab1.up.railway.app/
 
 ECONOMY:
 - `/balance` shows wallet and bank.
-- `/work` earns money.
 - `/daily` claims the daily reward.
 - `/deposit amount:<amount>` moves wallet money into bank.
 - `/withdraw amount:<amount>` moves bank money into wallet.
@@ -4700,14 +4699,12 @@ ECONOMY:
 - `/leaderboard` shows the richest users.
 - `/slots bet:<amount>` plays slots.
 - `/blackjack bet:<amount>` plays blackjack.
-- `/roulette amount:<amount> choice:<red|black|green|0-36>` plays roulette.\n- `/crime bet:<amount>` takes a risky crime run.\n- `/slut bet:<amount>` tries a nightlife hustle.\n- `/horse-races bet:<amount> horse:<horse>` bets on a horse race.\n- `/coin-flip bet:<amount> call:<heads|tails>` flips a coin.\n- Admins use `/economy-payouts` to set each games minimum and maximum winnings.
-
-PIRATE JOBS:
-- `/jobs` lists jobs.
-- `/choosejob job:<job id>` selects a job.
-- `/jobwork` works the selected job.
-- `/jobinfo` shows job progress.
-- `/jobleaderboard` shows top workers.
+- `/roulette amount:<amount> choice:<red|black|green|0-36>` plays roulette.
+- `/crime bet:<amount>` takes a risky crime run.
+- `/slut bet:<amount>` tries a nightlife hustle.
+- `/horse-races bet:<amount> horse:<horse>` bets on a horse race.
+- `/coin-flip bet:<amount> call:<heads|tails>` flips a coin.
+- Admins use `/economy-payouts` to set each game's minimum and maximum winnings.
 
 COMMUNITY:
 - `/poll question:<question>` creates a poll.
