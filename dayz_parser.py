@@ -144,7 +144,13 @@ def parse_admin_log(raw):
                 "distance": float(group.get("distance") or 0),
                 "killer_pos": _position(group["kx"], group["kz"], group["ky"]),
                 "victim_pos": _position(group["vx"], group["vz"], group["vy"]),
-                **recent_hits.get(group["victim_id"], {}),
+                # A hit record may omit weapon or distance. Do not let
+                # empty hit metadata overwrite values parsed from the kill line.
+                **{
+                    key: value
+                    for key, value in recent_hits.get(group["victim_id"], {}).items()
+                    if value is not None and value != ""
+                },
                 "raw": line,
             })
             recent_hits.pop(group["victim_id"], None)
