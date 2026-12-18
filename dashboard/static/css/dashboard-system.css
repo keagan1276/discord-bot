@@ -2728,3 +2728,54 @@ MOBILE SLIDE-OUT SIDEBAR
   .ds-settings-grid{grid-template-columns:1fr}
   .ds-save-bar{position:static}
 }
+
+
+/* Pirates Bot identity: use the supplied artwork across every dashboard page. */
+.brand-logo {
+    display: block;
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    border-radius: 12px;
+    filter: drop-shadow(0 0 12px rgba(213, 162, 72, .28));
+}
+.brand-skull {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    min-width: 52px;
+    height: 52px;
+    font-size: 0;
+}
+.page-hero {
+    position: relative;
+    min-height: 156px;
+    padding: 24px 26px;
+    overflow: hidden;
+    border: 1px solid rgba(213, 162, 72, .22);
+    border-radius: 14px;
+    background:
+        linear-gradient(90deg, rgba(5, 7, 9, .94), rgba(5, 7, 9, .70) 55%, rgba(5, 7, 9, .84)),
+        url("../images/pirates-bot-banner.png") center 43% / cover no-repeat;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, .24);
+}
+.page-hero > div,
+.page-hero-actions {
+    position: relative;
+    z-index: 1;
+}
+.page-hero h1 {
+    color: #f0d49d;
+    text-shadow: 0 3px 18px rgba(0, 0, 0, .72);
+}
+.connection-badge {
+    color: #e8c27d;
+    border-color: rgba(213, 162, 72, .28);
+}
+.connection-badge i {
+    background: #d5a248;
+}
+@media (max-width: 700px) {
+    .page-wrap { padding: 16px; }
+    .page-hero { min-height: 132px; padding: 18px; align-items: flex-start; }
+}
