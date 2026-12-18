@@ -22,7 +22,7 @@ def nitrado_restart_detected(previous, current):
     return bool(previous_change and current_change and previous_change != current_change)
 
 
-ROTATION_INTERVAL_SECONDS = 3 * 60
+ROTATION_INTERVAL_SECONDS = 90 * 60
 
 
 def queue_rotation_after_reset(state, reset_at, delay=ROTATION_INTERVAL_SECONDS):
