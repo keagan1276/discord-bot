@@ -487,11 +487,8 @@ def callback():
     guilds_response.raise_for_status()
 
     user = user_response.json()
-    guilds = [
-        guild
-        for guild in guilds_response.json()
-        if guild_is_manageable(guild)
-    ]
+    all_user_guilds = guilds_response.json()
+    guilds = [guild for guild in all_user_guilds if guild_is_manageable(guild)]
 
     # Do not store the OAuth access token in Flask's client-side session.
     session.clear()
@@ -502,6 +499,7 @@ def callback():
         "avatar": user.get("avatar"),
     }
     session["manageable_guilds"] = guilds
+    session["member_guild_ids"] = [str(guild.get("id")) for guild in all_user_guilds]
 
     return redirect(url_for("servers"))
 
@@ -3610,6 +3608,41 @@ def dayz_shop():
         shop_settings=shop_settings, categories=categories,
         catalog=catalog, orders=orders, dayz_tab="shop"
     )
+
+
+@app.route("/member-shop/<guild_id>", methods=["GET"])
+@login_required
+def member_shop(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    response = bot_api_get(f"/api/member/dayz/{guild_id}/shop?user_id={current_user().get('id')}")
+    if not isinstance(response, dict) or not response.get("ok"):
+        abort(503, "The member shop is unavailable. Please try again shortly.")
+    settings = response.get("settings", {})
+    map_name = str(response.get("map_name", "Chernarus")).casefold()
+    if "livonia" in map_name or "enoch" in map_name:
+        map_image_url = "https://raw.githubusercontent.com/Samg381/DayZ-Map-DL/main/maps/DayZ_1.19.0_livonia_map_32x32_sat.jpg"
+    elif "sakhal" in map_name:
+        map_image_url = "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/Sakhal/map.png"
+    elif "nasdara" in map_name or "badlands" in map_name:
+        map_image_url = "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/Nasdara/map.png"
+    else:
+        map_image_url = "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/ChernarusPlus/map.png"
+    return render_template("member_shop.html", guild_id=guild_id, shop=response,
+        map_image_url=map_image_url, map_size=int(response.get("map_size", 15360)),
+        shop_title=settings.get("title", "Survivor Supply"), shop_description=settings.get("description", ""),
+        discord_user=current_user())
+
+
+@app.route("/member-shop/<guild_id>/checkout", methods=["POST"])
+@login_required
+def member_shop_checkout(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    payload = request.get_json(silent=True) or {}
+    payload["user_id"] = str(current_user().get("id"))
+    result = bot_api_post(f"/api/member/dayz/{guild_id}/checkout", payload)
+    return jsonify(result), (200 if result.get("ok") else 400)
 
 
 @app.route("/integrations/dayz/factions",methods=["GET","POST"])
