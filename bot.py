@@ -1314,20 +1314,39 @@ def _dz_wallet_balance(guild_id, uid):
 
 def _dz_shop_position(guild_id, user_id):
     guild_dayz = dayz_guild_data(guild_id)
-    linked_names = {str(name).casefold() for name, discord_id in guild_dayz.get("player_links", {}).items() if str(discord_id) == str(user_id)}
+    linked_names = {
+        str(name).strip().casefold()
+        for name, discord_id in guild_dayz.get("player_links", {}).items()
+        if str(discord_id) == str(user_id)
+    }
     server = _dz_stats().get("servers", {}).get(str(guild_id), {})
     positions = server.get("positions", {})
     matches = []
+
+    # Resolve by Discord ID when playtime records have already been linked.
     for guid, record in guild_dayz.get("playtime", {}).items():
         if str(record.get("discord_id", "")) == str(user_id):
             position = positions.get(str(guid))
             if position:
-                matches.append((float(position.get("updated_at", 0)), position))
+                matches.append((float(position.get("updated_at", 0) or 0), position))
+
+    # A player can have position snapshots before their first join/playtime
+    # record or PvP stat exists. The ADM parser stores the gamertag on each
+    # position, so match the linked gamertag directly as a fallback.
+    for position in positions.values():
+        if not isinstance(position, dict):
+            continue
+        position_name = str(position.get("name", "")).strip().casefold()
+        if position_name and position_name in linked_names:
+            matches.append((float(position.get("updated_at", 0) or 0), position))
+
+    # Keep compatibility with older PvP player records that only have a GUID.
     for name, record in server.get("players", {}).items():
-        if str(name).casefold() in linked_names:
+        if str(name).strip().casefold() in linked_names:
             position = positions.get(str(record.get("guid", "")))
             if position:
-                matches.append((float(position.get("updated_at", 0)), position))
+                matches.append((float(position.get("updated_at", 0) or 0), position))
+
     if not matches:
         return None
     return dict(max(matches, key=lambda item: item[0])[1])
