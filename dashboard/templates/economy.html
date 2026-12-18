@@ -58,7 +58,18 @@
         <div class="form-group"><label>Cooldown</label><input type="number" name="roulette_cooldown" value="{{ economy.roulette.cooldown }}"></div>
     </section>
 
-    <section class="panel">
+        <section class="panel">
+        <div class="panel-heading"><div><span class="panel-icon">🎲</span><h2>Casino Payouts</h2></div></div>
+        <p class="muted">Set the profit awarded on a win. These settings apply to the Discord casino commands.</p>
+        {% for game, label in [("crime", "Crime"), ("slut", "Slut / Nightlife"), ("horse_races", "Horse Races"), ("coin_flip", "Coin Flip")] %}
+        <h3 class="subheading">{{ label }}</h3>
+        <div class="form-row">
+            <div class="form-group"><label>Minimum winnings</label><input type="number" min="0" max="1000000" name="{{ game }}_min_payout" value="{{ economy.casino_payouts[game].min_payout }}"></div>
+            <div class="form-group"><label>Maximum winnings</label><input type="number" min="0" max="1000000" name="{{ game }}_max_payout" value="{{ economy.casino_payouts[game].max_payout }}"></div>
+        </div>
+        {% endfor %}
+    </section>
+<section class="panel">
         <div class="panel-heading"><div><span class="panel-icon">🎁</span><h2>Rewards</h2></div></div>
         <div class="form-row">
             <div class="form-group"><label>Daily reward</label><input type="number" name="daily_reward" value="{{ economy.daily.reward }}"></div>
