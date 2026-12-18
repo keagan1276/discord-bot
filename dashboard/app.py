@@ -499,7 +499,10 @@ def callback():
     all_user_guilds = guilds_response.json()
     guilds = [guild for guild in all_user_guilds if guild_is_manageable(guild)]
 
-    # Do not store the OAuth access token in Flask's client-side session.
+    # Do not store the OAuth access token or full Discord guild objects in
+    # Flask's client-side cookie. The member portal only needs IDs for guilds
+    # where this bot is installed; keeping the full guild payload can exceed
+    # browsers' 4 KB cookie limit and cause an endless login redirect.
     session.clear()
     session["discord_user"] = {
         "id": str(user.get("id")),
@@ -507,12 +510,24 @@ def callback():
         "global_name": user.get("global_name"),
         "avatar": user.get("avatar"),
     }
+
+    if os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
+        bot_guilds = bot_api_get("/api/guilds") or []
+        bot_guild_ids = {
+            str(guild.get("id"))
+            for guild in bot_guilds
+            if isinstance(guild, dict) and guild.get("id")
+        }
+        session["member_guild_ids"] = [
+            str(guild.get("id"))
+            for guild in all_user_guilds
+            if isinstance(guild, dict) and str(guild.get("id")) in bot_guild_ids
+        ]
+        return redirect(url_for("member_shops"))
+
     session["manageable_guilds"] = guilds
     session["member_guild_ids"] = [str(guild.get("id")) for guild in all_user_guilds]
     session["member_guilds"] = all_user_guilds
-
-    if os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
-        return redirect(url_for("member_shops"))
     return redirect(url_for("servers"))
 
 
