@@ -325,8 +325,13 @@ def register_music_commands(bot):
             self.add_item(SongSelect(tracks, requester_id))
 
     async def search_tracks(query):
-        """Resolve links directly; for text, search YouTube then YouTube Music."""
+        """Resolve Deezer/SoundCloud links; search Deezer first, then SoundCloud."""
         if _is_url(query):
+            host = (urlparse(query).hostname or "").lower()
+            is_deezer = host == "deezer.com" or host.endswith(".deezer.com") or host == "dzr.page.link"
+            is_soundcloud = host == "soundcloud.com" or host.endswith(".soundcloud.com")
+            if not (is_deezer or is_soundcloud):
+                raise ValueError("Please use a Deezer or SoundCloud link. YouTube links are not supported.")
             result = await asyncio.wait_for(
                 wavelink.Playable.search(query), timeout=SEARCH_TIMEOUT
             )
@@ -335,25 +340,19 @@ def register_music_commands(bot):
             tracks = list(result or [])
             return "direct", tracks[:1]
 
-        # Prefer SoundCloud because YouTube is currently enforcing login on
-        # this Lavalink host. Keep YouTube as a fallback for tracks that are
-        # available without authentication.
-        sources = (
-            ("SoundCloud", wavelink.TrackSource.SoundCloud),
-            ("YouTube", wavelink.TrackSource.YouTube),
+        searches = (
+            ("Deezer", wavelink.Playable.search("dzsearch:" + query)),
+            ("SoundCloud", wavelink.Playable.search(query, source=wavelink.TrackSource.SoundCloud)),
         )
         results = await asyncio.gather(
             *(
-                asyncio.wait_for(
-                    wavelink.Playable.search(query, source=source),
-                    timeout=SEARCH_TIMEOUT,
-                )
-                for _, source in sources
+                asyncio.wait_for(search, timeout=SEARCH_TIMEOUT)
+                for _name, search in searches
             ),
             return_exceptions=True,
         )
         found, seen = [], set()
-        for (source_name, _source), result in zip(sources, results):
+        for (source_name, _search), result in zip(searches, results):
             if isinstance(result, Exception):
                 log.warning("%s search failed for %r: %s", source_name, query, result)
                 continue
@@ -393,7 +392,7 @@ def register_music_commands(bot):
             kind, tracks = await search_tracks(song.strip())
             if not tracks:
                 return await interaction.followup.send(
-                    "I couldn't find a playable track. Try another title or a SoundCloud link.",
+                    "I couldn't find a playable track. Try another title or a Deezer/SoundCloud link.",
                     ephemeral=True,
                 )
             player = await connect_member(interaction)
@@ -443,7 +442,7 @@ def register_music_commands(bot):
             kind, tracks = await search_tracks("440 Hz test tone")
             if not tracks:
                 return await interaction.followup.send(
-                    "I couldn't find a playable test tone. The YouTube search source may be unavailable.",
+                    "I couldn't find a playable test tone. The configured music sources may be unavailable.",
                     ephemeral=True,
                 )
             state = _state(interaction.guild_id)

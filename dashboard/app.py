@@ -3672,47 +3672,6 @@ def dayz_shop():
     )
 
 
-@app.route("/integrations/dayz/events", methods=["GET", "POST"])
-def dayz_events_manager():
-    guild_id, settings = require_dayz_guild()
-    if not guild_id:
-        return redirect(url_for("servers"))
-    if request.method == "POST":
-        action = request.form.get("action", "save")
-        if action == "save":
-            payload = {
-                "name": request.form.get("name", "").strip(),
-                "description": request.form.get("description", "").strip(),
-                "price": request.form.get("price", "0"),
-                "duration": request.form.get("duration", "manual"),
-                "maps": request.form.getlist("maps"),
-                "fulfilment": request.form.get("fulfilment", "admin"),
-                "enabled": "enabled" in request.form,
-            }
-            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/events", payload)
-            flash("Event offer saved." if result.get("ok") else result.get("error", "Could not save event offer."),
-                  "success" if result.get("ok") else "warning")
-        elif action == "delete":
-            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/events", {
-                "action": "delete", "offer_id": request.form.get("offer_id", "")})
-            flash("Event offer removed." if result.get("ok") else result.get("error", "Could not remove offer."),
-                  "success" if result.get("ok") else "warning")
-        elif action == "order_status":
-            order_id = request.form.get("order_id", "")
-            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/events/orders/{order_id}", {
-                "status": request.form.get("status", "preparing"),
-                "note": request.form.get("note", "")})
-            flash("Event order updated." if result.get("ok") else result.get("error", "Could not update order."),
-                  "success" if result.get("ok") else "warning")
-        return redirect(url_for("dayz_events_manager"))
-    data = bot_api_get(f"/api/dashboard/dayz/{guild_id}/events") or {}
-    return render_template("dayz/events.html", guild_id=guild_id, dayz=settings,
-        offers=data.get("offers", []), orders=data.get("orders", []),
-        maps=data.get("maps", ["Chernarus", "Livonia", "Sakhal", "Nasdara"]),
-        durations=data.get("durations", ["one_reset", "1_hour", "6_hours", "12_hours", "24_hours", "manual"]),
-        dayz_tab="events")
-
-
 @app.route("/member-shop", methods=["GET"])
 @login_required
 def member_shop_directory():
@@ -3765,26 +3724,6 @@ def member_shop(guild_id):
         map_image_url=map_image_url, map_size=int(response.get("map_size", 15360)),
         shop_title=settings.get("title", "Survivor Supply"), shop_description=settings.get("description", ""),
         discord_user=current_user())
-
-
-@app.route("/member-shop/<guild_id>/events", methods=["GET", "POST"])
-@login_required
-def member_shop_events(guild_id):
-    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
-        abort(403)
-    user_id = str(current_user().get("id"))
-    if request.method == "POST":
-        result = bot_api_post(f"/api/member/dayz/{guild_id}/events/checkout", {
-            "user_id": user_id, "offer_id": request.form.get("offer_id", ""),
-            "map": request.form.get("map", ""), "location": request.form.get("location", "")})
-        flash("Event purchase placed in the admin queue." if result.get("ok") else result.get("error", "Could not place event order."),
-              "success" if result.get("ok") else "warning")
-        return redirect(url_for("member_shop_events", guild_id=guild_id))
-    response = bot_api_get(f"/api/member/dayz/{guild_id}/events?user_id={user_id}")
-    if not isinstance(response, dict) or not response.get("ok"):
-        abort(503, "The Events area is unavailable. Please try again shortly.")
-    return render_template("member_events.html", guild_id=guild_id, events=response,
-        discord_user=current_user(), maps=["Chernarus", "Livonia", "Sakhal", "Nasdara"])
 
 
 @app.route("/member-shop/<guild_id>/bounties", methods=["GET", "POST"])
