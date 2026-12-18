@@ -1310,12 +1310,12 @@ def economy():
             economy["roulette"]["cooldown"]
         )
 
-                for game in ("crime", "slut", "horse_races", "coin_flip"):
+        for game in ("crime", "slut", "horse_races", "coin_flip"):
             payout_settings = economy["casino_payouts"].setdefault(game, {"min_payout": 0, "max_payout": 0})
             payout_settings["min_payout"] = form_int(f"{game}_min_payout", payout_settings.get("min_payout", 0), 0)
             payout_settings["max_payout"] = form_int(f"{game}_max_payout", payout_settings.get("max_payout", 0), 0)
             payout_settings["max_payout"] = max(payout_settings["min_payout"], payout_settings["max_payout"])
-economy["daily"]["reward"] = form_int(
+        economy["daily"]["reward"] = form_int(
             "daily_reward",
             economy["daily"]["reward"]
         )
