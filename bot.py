@@ -5918,9 +5918,7 @@ async def on_ready():
         removed = await tree.sync(guild=guild)
         print(f"✅ Cleared stale guild commands for {guild.id}; {len(removed)} current guild commands")
 
-    if not auto_announcement_loop.is_running():
-        auto_announcement_loop.start()
-        
+
     if not reminder_loop.is_running():
         reminder_loop.start()
 
