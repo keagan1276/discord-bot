@@ -55,6 +55,7 @@ def _position(x, z, y):
 def parse_admin_log(raw):
     events = []
     positions = {}
+    recent_hits = {}
     for original_line in str(raw or "").splitlines():
         line = original_line.strip()
         if not line:
@@ -121,6 +122,13 @@ def parse_admin_log(raw):
                 "hp": float(group["hp"]),
                 "raw": line,
             })
+            recent_hits[group["victim_id"]] = {
+                "hitzone": (group.get("hitzone") or "Unknown").strip(),
+                "damage": float(group["damage"]) if group.get("damage") else None,
+                "weapon": (group.get("weapon") or "").strip(),
+                "ammo": (group.get("ammo") or "").strip(),
+                "distance": float(group["distance"]) if group.get("distance") else None,
+            }
 
         kill = _KILL.search(line)
         if kill:
@@ -136,8 +144,10 @@ def parse_admin_log(raw):
                 "distance": float(group.get("distance") or 0),
                 "killer_pos": _position(group["kx"], group["kz"], group["ky"]),
                 "victim_pos": _position(group["vx"], group["vz"], group["vy"]),
+                **recent_hits.get(group["victim_id"], {}),
                 "raw": line,
             })
+            recent_hits.pop(group["victim_id"], None)
             continue
 
         death = _DEATH.search(line)
