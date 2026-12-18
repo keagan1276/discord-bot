@@ -35,15 +35,29 @@ class DayZRotatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Enable at least one event group"):
             dayz_rotator.execute_rotation(config, {}, "12345")
 
-    def test_rotation_is_queued_ninety_minutes_after_each_reset(self):
+    def test_detects_pre_reset_nitrado_status_transition(self):
+        self.assertTrue(dayz_rotator.nitrado_reset_starting(
+            {"status": "started"}, {"status": "restarting"}
+        ))
+        self.assertTrue(dayz_rotator.nitrado_reset_starting(
+            {"status": "started"}, {"status": "stopping"}
+        ))
+        self.assertFalse(dayz_rotator.nitrado_reset_starting(
+            {"status": "stopped"}, {"status": "restarting"}
+        ))
+        self.assertFalse(dayz_rotator.nitrado_reset_starting(
+            {"status": "started"}, {"status": "started"}
+        ))
+
+    def test_rotation_is_queued_two_minutes_after_server_returns_online(self):
         state = {}
         self.assertTrue(dayz_rotator.rotation_due(state, 1000))
         dayz_rotator.record_rotation_success(state, 1000)
         self.assertFalse(dayz_rotator.rotation_due(state, 2000))
         due_at = dayz_rotator.queue_rotation_after_reset(state, 2000)
-        self.assertEqual(due_at, 7400)
-        self.assertFalse(dayz_rotator.rotation_due(state, 7399))
-        self.assertTrue(dayz_rotator.rotation_due(state, 7400))
+        self.assertEqual(due_at, 2120)
+        self.assertFalse(dayz_rotator.rotation_due(state, 2119))
+        self.assertTrue(dayz_rotator.rotation_due(state, 2120))
 
     def test_pending_rotation_schedule_survives_bot_restart(self):
         persisted = {
