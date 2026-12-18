@@ -34,6 +34,7 @@ import posixpath
 import dayz_features
 import dayz_rotator
 import dayz_shop
+import dayz_events
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
 from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_death as dayz_record_death, record_activity_positions as dayz_record_activity_positions, leaderboard_data as dayz_leaderboard_data, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, process_zone_player_event as dayz_process_zone_player_event, guild_data as dayz_guild_data
@@ -724,6 +725,7 @@ DAYZ_PLAYERS_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_players.json")
 DAYZ_BOUNTIES_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_bounties.json")
 DAYZ_SHOP_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_shop.json")
 DAYZ_SPAWN_QUEUE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_spawn_queue.json")
+DAYZ_EVENTS_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_events.json")
 XBOX_PLAYERS_FILE = os.path.join(DAYZ_DATA_DIR, "xbox_players.json")
 OPENXBL_API_KEY = os.getenv("OPENXBL_API_KEY", "").strip()
 OPENXBL_BASE_URL = os.getenv(
@@ -2475,6 +2477,82 @@ def member_dayz_shop_checkout(guild_id):
         return jsonify({"ok": False, "error": str(error)[:300]}), 400
     except Exception as error:
         return jsonify({"ok": False, "error": str(error)[:300]}), 500
+
+
+@app.route("/api/dashboard/dayz/<guild_id>/events", methods=["GET", "POST"])
+def dashboard_dayz_events(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    if request.method == "GET":
+        return jsonify({"ok": True, **dayz_events.get_events(DAYZ_EVENTS_FILE, guild_id),
+                        "maps": list(dayz_events.MAPS), "durations": list(dayz_events.DURATIONS)})
+    payload = request.get_json(silent=True) or {}
+    action = str(payload.get("action", "save")).lower()
+    try:
+        if action == "delete":
+            dayz_events.delete_offer(DAYZ_EVENTS_FILE, guild_id, payload.get("offer_id", ""))
+            return jsonify({"ok": True})
+        offer = dayz_events.save_offer(DAYZ_EVENTS_FILE, guild_id, payload)
+        return jsonify({"ok": True, "offer": offer})
+    except (TypeError, ValueError) as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
+
+
+@app.route("/api/dashboard/dayz/<guild_id>/events/orders/<order_id>", methods=["POST"])
+def dashboard_dayz_event_order(guild_id, order_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    try:
+        order = dayz_events.update_order(DAYZ_EVENTS_FILE, guild_id, order_id,
+            str(payload.get("status", "")), payload.get("note", ""))
+        return jsonify({"ok": True, "order": order})
+    except ValueError as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
+
+
+@app.route("/api/member/dayz/<guild_id>/events", methods=["GET"])
+def member_dayz_events(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    user_id = str(request.args.get("user_id", "")).strip()
+    if not str(guild_id).isdigit() or not user_id.isdigit():
+        return jsonify({"ok": False, "error": "Invalid server or member"}), 400
+    data = dayz_events.get_events(DAYZ_EVENTS_FILE, guild_id)
+    config = _dz_config(guild_id)
+    offers = [x for x in data["offers"] if x.get("enabled")]
+    orders = [x for x in data["orders"] if str(x.get("user_id")) == user_id]
+    return jsonify({"ok": True, "offers": offers, "orders": orders,
+        "wallet": _dz_wallet_balance(guild_id, user_id), "map_name": config.get("map_name", "Chernarus")})
+
+
+@app.route("/api/member/dayz/<guild_id>/events/checkout", methods=["POST"])
+def member_dayz_events_checkout(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    user_id = str(payload.get("user_id", "")).strip()
+    if not str(guild_id).isdigit() or not user_id.isdigit():
+        return jsonify({"ok": False, "error": "Invalid purchase details."}), 400
+    try:
+        data = dayz_events.get_events(DAYZ_EVENTS_FILE, guild_id)
+        offer = next((x for x in data["offers"] if str(x.get("id")) == str(payload.get("offer_id")) and x.get("enabled")), None)
+        if not offer:
+            raise ValueError("That event offer is no longer available.")
+        price = int(offer["price"])
+        if not _dz_take_money(guild_id, user_id, price):
+            return jsonify({"ok": False, "error": "Your wallet does not have enough coins."}), 400
+        try:
+            order = dayz_events.create_order(DAYZ_EVENTS_FILE, guild_id, user_id,
+                payload.get("offer_id"), str(payload.get("map", "")), payload.get("location", ""))
+        except Exception:
+            _dz_add_money(guild_id, user_id, price)
+            raise
+        return jsonify({"ok": True, "order": order, "wallet": _dz_wallet_balance(guild_id, user_id)})
+    except (TypeError, ValueError, RuntimeError) as error:
+        return jsonify({"ok": False, "error": str(error)[:300]}), 400
 
 
 @app.route("/api/member/dayz/<guild_id>/bounties", methods=["GET", "POST"])
