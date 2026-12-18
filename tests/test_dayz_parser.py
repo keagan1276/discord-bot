@@ -77,14 +77,14 @@ class DayZParserTests(unittest.TestCase):
     def test_hit_without_weapon_does_not_erase_kill_weapon(self):
         hit = ('Player "Victim" (id=V123 pos=<100, 200, 3>)[HP: 74] hit by Player "Shooter" (id=K456 pos=<110, 210, 4>) into Head(0) for 26 damage (Bullet_45ACP)')
         kill = ('Player "Victim" (id=V123, pos=<100, 200, 3>) killed by Player "Shooter" (id=K456, pos=<110, 210, 4>) with M4-A1 from 25.5 meters')
-        events, _ = parse_admin_log(hit + "\\n" + kill)
+        events, _ = parse_admin_log(hit + "\n" + kill)
         kill_event = next(event for event in events if event["type"] == "kill")
         self.assertEqual(kill_event["weapon"], "M4-A1")
 
     def test_hit_weapon_is_used_when_kill_line_omits_weapon(self):
         hit = ('Player "Victim" (id=V123 pos=<100, 200, 3>)[HP: 74] hit by Player "Shooter" (id=K456 pos=<110, 210, 4>) into Head(0) for 26 damage (Bullet_45ACP) with FX-45 from 12.5 meters')
         kill = ('Player "Victim" (id=V123, pos=<100, 200, 3>) killed by Player "Shooter" (id=K456, pos=<110, 210, 4>)')
-        events, _ = parse_admin_log(hit + "\\n" + kill)
+        events, _ = parse_admin_log(hit + "\n" + kill)
         kill_event = next(event for event in events if event["type"] == "kill")
         self.assertEqual(kill_event["weapon"], "FX-45")
 
