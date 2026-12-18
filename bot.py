@@ -1819,7 +1819,14 @@ def _dz_heatmap_image(guild_id, config):
         "death": (185, 90, 255, 230),
     }
     counts = {"kill": 0, "activity": 0, "death": 0}
-    for point in points:
+    # Draw kills first, deaths next, and activity last so blue samples
+    # cannot be hidden by later event markers at the same coordinates.
+    marker_offsets = {"kill": (0, 0), "death": (9, -7), "activity": (-9, 7)}
+    ordered_points = sorted(
+        points,
+        key=lambda item: {"kill": 0, "death": 1, "activity": 2}.get(str(item.get("type", "kill")), 0),
+    )
+    for point in ordered_points:
         kind = str(point.get("type", "kill"))
         if kind not in palette:
             continue
@@ -1830,10 +1837,13 @@ def _dz_heatmap_image(guild_id, config):
             continue
         if not (15 <= x <= size - 15 and 15 <= y <= size - 15):
             continue
+        dx, dy = marker_offsets[kind]
+        x = min(size - 15, max(15, x + dx))
+        y = min(size - 15, max(15, y + dy))
         colour = palette[kind]
         radius = 7 if kind == "activity" else 10
-        draw.ellipse((x-radius-5, y-radius-5, x+radius+5, y+radius+5), fill=(*colour[:3], 35))
-        draw.ellipse((x-radius, y-radius, x+radius, y+radius), fill=colour, outline=(245, 245, 245, 190), width=1)
+        draw.ellipse((x-radius-5, y-radius-5, x+radius+5, y+radius+5), fill=(*colour[:3], 45))
+        draw.ellipse((x-radius, y-radius, x+radius, y+radius), fill=colour, outline=(245, 245, 245, 220), width=1)
         counts[kind] += 1
     draw.rectangle((18, 18, 470, 88), fill=(5, 10, 8, 215), outline=(230, 235, 230, 130), width=1)
     draw.text((30, 27), f"{map_name} • DayZ terrain map", fill=(255, 255, 255, 255))
