@@ -1693,6 +1693,15 @@ async def _dz_upsert_feed(guild_id, channel_id, feed_key, embed, file=None):
 
 def _dz_leaderboard_embed(guild_id, config):
     records = dayz_leaderboard_data(guild_id)
+    # Keep the established DayZ stats history visible while the new life tracker
+    # begins collecting current-life and personal-best records.
+    legacy_players = _dz_stats().get("servers", {}).get(str(guild_id), {}).get("players", {})
+    by_name = {str(row.get("name", "")).casefold(): row for row in records}
+    for player_name, legacy in legacy_players.items():
+        row = by_name.setdefault(str(player_name).casefold(), {"name": str(player_name), "kills": 0, "deaths": 0, "current_life_seconds": 0, "longest_life_seconds": 0})
+        row["kills"] = max(int(row.get("kills", 0) or 0), int(legacy.get("kills", 0) or 0))
+        row["deaths"] = max(int(row.get("deaths", 0) or 0), int(legacy.get("deaths", 0) or 0))
+    records = list(by_name.values())
     embed = discord.Embed(
         title=f"🏆 {str(config.get('leaderboard_title') or 'DayZ Server Leaderboard')[:230]}",
         colour=parse_colour(config.get("embed_color", "991111")),
