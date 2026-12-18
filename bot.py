@@ -45,7 +45,7 @@ DASHBOARD_API_KEY = os.getenv("DASHBOARD_API_KEY", "")
 
 def dashboard_authorized():
     supplied_key = request.headers.get("X-Dashboard-Key", "")
-    return bool(DASHBOARD_API_KEY and supplied_key == DASHBOARD_API_KEY)
+    return bool(DASHBOARD_API_KEY) and secrets.compare_digest(supplied_key, DASHBOARD_API_KEY)
 
 
 @app.route("/")
