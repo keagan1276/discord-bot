@@ -39,6 +39,15 @@
     <div class="form-row">
         <div class="form-group"><label>Button text</label><input name="{{ section_key }}_button_label" value="{{ section.get('button_label','') }}"></div>
         <div class="form-group"><label>Button emoji</label><input name="{{ section_key }}_button_emoji" value="{{ section.get('button_emoji','') }}"></div>
+        <div class="form-group"><label>Button colour</label>
+            <select name="{{ section_key }}_button_color">
+                <option value="blue" {% if section.get('button_color','red') == 'blue' %}selected{% endif %}>Blurple</option>
+                <option value="green" {% if section.get('button_color','red') == 'green' %}selected{% endif %}>Green</option>
+                <option value="red" {% if section.get('button_color','red') == 'red' %}selected{% endif %}>Red</option>
+                <option value="grey" {% if section.get('button_color','red') == 'grey' %}selected{% endif %}>Grey</option>
+            </select>
+            <small>Discord only supports these four button colours.</small>
+        </div>
     </div>
     <div class="form-group"><label>Section title</label><input name="{{ section_key }}_title" value="{{ section.get('title','') }}"></div>
     <div class="form-group"><label>Rules text</label><textarea name="{{ section_key }}_description">{{ section.get('description','') }}</textarea></div>
