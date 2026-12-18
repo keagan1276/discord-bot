@@ -27,6 +27,14 @@ class DayZRotatorTests(unittest.TestCase):
             {"status": "started", "last_status_change": "200"},
         ))
 
+    def test_rotation_rejects_when_all_event_groups_are_disabled(self):
+        config = {"json_rotator": {
+            "enabled": True,
+            "groups": [{"id": "airdrops", "enabled": False, "selected_files": ["event.json"]}],
+        }}
+        with self.assertRaisesRegex(ValueError, "Enable at least one event group"):
+            dayz_rotator.execute_rotation(config, {}, "12345")
+
     def test_rotation_is_queued_ninety_minutes_after_each_reset(self):
         state = {}
         self.assertTrue(dayz_rotator.rotation_due(state, 1000))
@@ -125,22 +133,21 @@ class DayZRotatorTests(unittest.TestCase):
             ["custom/admin.json", "custom/old.json"],
         )
 
-    def test_execute_rotation_uses_absolute_nitrado_paths_and_verifies_replacement(self):
+    def test_execute_rotation_stages_unique_files_before_switching_gameplay(self):
         config_path = "/games/test/ftproot/mission/cfggameplay.json"
-        source_path = "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/Airdrop_A.json"
-        output_path = "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom/dpp_rotator_airdrops_1_1.json"
+        custom_dir = "/games/test/ftproot/dayzxb_missions/dayzOffline.enoch/custom"
+        source_path = custom_dir + "/Airdrop_A.json"
+        old_output_path = custom_dir + "/dpp_rotator_airdrops_previous_1.json"
+        old_mission_path = "custom/dpp_rotator_airdrops_previous_1.json"
         original = {
-            "WorldsData": {
-                "objectSpawnersArr": [
-                    "custom/admin.json",
-                    "custom/dpp_rotator_airdrops_1_1.json",
-                ]
-            },
+            "WorldsData": {"objectSpawnersArr": ["custom/admin.json", old_mission_path]},
             "OtherSettings": {"keep": True},
         }
+        old_payload = '{"Objects": [{"name": "Previous event"}]}'
         remote = {
             config_path: __import__("json").dumps(original),
-            source_path: __import__("json").dumps({"Objects": [{"name": "Airdrop"}]}),
+            source_path: __import__("json").dumps({"Objects": [{"name": "New event"}]}),
+            old_output_path: old_payload,
         }
         writes = []
         def download(_config, path):
@@ -158,28 +165,33 @@ class DayZRotatorTests(unittest.TestCase):
                     "name": "Airdrops",
                     "selected_files": ["Airdrop_A.json"],
                     "active_count": 1,
-                    "random_without_repeats": False,
                 }],
             }
         }
-        state = {"managed_paths": ["custom/dpp_rotator_airdrops_1_1.json"]}
-        with patch("dayz_shop._resolve_remote_delivery_paths", return_value=(config_path, source_path.rsplit("/", 1)[0])), \
-             patch.object(dayz_rotator, "list_json_files", return_value=[
-                 {"name": "Airdrop_A.json", "path": source_path}
-             ]), \
-             patch.object(dayz_rotator.dayz_sources, "_api_download_file", side_effect=download), \
+        state = {"managed_paths": [old_mission_path]}
+        with patch("dayz_shop._resolve_remote_delivery_paths", return_value=(config_path, custom_dir)), \\
+             patch.object(dayz_rotator, "list_uploaded_json_files", return_value=[{"name": "Airdrop_A.json"}]), \\
+             patch.object(dayz_rotator, "read_uploaded_json_file", return_value=remote[source_path]), \\
+             patch.object(dayz_rotator.dayz_sources, "_api_download_file", side_effect=download), \\
              patch.object(dayz_rotator.dayz_sources, "_api_write_file", side_effect=upload):
-            result = dayz_rotator.execute_rotation(config, state)
+            result = dayz_rotator.execute_rotation(config, state, "12345")
 
         self.assertTrue(result["verified"])
-        self.assertEqual(writes, [output_path, config_path])
+        self.assertEqual(len(writes), 2)
+        self.assertEqual(writes[-1], config_path)
+        new_output_path = writes[0]
+        new_name = new_output_path.rsplit("/", 1)[-1]
+        self.assertTrue(new_name.startswith("dpp_rotator_airdrops_"))
+        self.assertTrue(new_name.endswith("_1.json"))
+        self.assertNotEqual(new_output_path, old_output_path)
+        self.assertEqual(remote[old_output_path], old_payload)
         saved = __import__("json").loads(remote[config_path])
         self.assertEqual(
             saved["WorldsData"]["objectSpawnersArr"],
-            ["custom/admin.json", "custom/dpp_rotator_airdrops_1_1.json"],
+            ["custom/admin.json", "custom/" + new_name],
         )
         self.assertTrue(saved["OtherSettings"]["keep"])
-        self.assertEqual(state["managed_paths"], ["custom/dpp_rotator_airdrops_1_1.json"])
+        self.assertEqual(state["managed_paths"], ["custom/" + new_name])
 
     def test_dashboard_upload_library_validates_and_persists_json(self):
         import tempfile

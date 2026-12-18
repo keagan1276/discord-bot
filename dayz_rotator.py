@@ -382,6 +382,8 @@ def execute_rotation(config, state, guild_id=None):
     groups = settings.get("groups", [])
     if not isinstance(groups, list) or not groups:
         raise ValueError("Create at least one event group and select its JSON files.")
+    if not any(isinstance(group, dict) and group.get("enabled", True) for group in groups):
+        raise ValueError("Enable at least one event group before running a rotation.")
 
     # Resolve the actual ftproot paths from Nitrado's file browser. Relative
     # dashboard paths are not valid upload destinations on this Xbox server.
@@ -427,8 +429,7 @@ def execute_rotation(config, state, guild_id=None):
     if not available_names:
         raise ValueError("Upload at least one JSON file to the dashboard library before enabling rotation.")
 
-    managed_paths = []
-    selected_by_group = {}
+    # Use a fresh generation name for every attempt. The currently active files\n    # stay untouched until the new generation is fully uploaded and cfggameplay\n    # has been switched and read back successfully.\n    rotation_id = format(time.time_ns(), "x")\n    managed_paths = []\n    selected_by_group = {}
     announcements = []
     next_groups = next_state.setdefault("groups", {})
     for index, group in enumerate(groups):
@@ -449,7 +450,7 @@ def execute_rotation(config, state, guild_id=None):
                 raise ValueError(f"Selected dashboard JSON file is no longer available: {source_name}")
             raw = read_uploaded_json_file(guild_id, source_name)
             validate_json_text(raw, source_name)
-            output_name = f"dpp_rotator_{key}_{slot}.json"
+            output_name = f"dpp_rotator_{key}_{rotation_id}_{slot}.json"
             remote_output_path = posixpath.join(remote_custom_directory, output_name)
             mission_path = "custom/" + output_name
 
@@ -516,6 +517,10 @@ def restore_original(config, state):
     original = dayz_sources._api_download_file(config, backup_path)
     validate_json_text(original, "Original cfggameplay.json backup")
     dayz_sources._api_write_file(config, config_path, original)
+    restored = dayz_sources._api_download_file(config, config_path)
+    validate_json_text(restored, "Restored cfggameplay.json")
+    if restored.strip() != original.strip():
+        raise RuntimeError(f"Nitrado did not verify the restored cfggameplay.json at {config_path}.")
     state["managed_paths"] = []
     state["restored_at"] = __import__("time").time()
     return {"ok": True, "config_file": config_path, "backup_path": backup_path}
