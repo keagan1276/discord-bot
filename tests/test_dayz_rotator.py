@@ -1,4 +1,6 @@
 import unittest
+
+# Regression coverage for Nitrado restart detection and safe JSON rotation.
 from unittest.mock import patch
 
 import dayz_rotator
