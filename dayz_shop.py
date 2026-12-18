@@ -95,7 +95,11 @@ def save_shop(path, guild_id, settings, items):
         classname = str(item.get("classname", "")).strip()
         if not key or not classname:
             raise ValueError("Every shop item needs an item key and DayZ class name.")
-        item_type = "pack" if str(item.get("type", "single")).lower() == "pack" else "single"
+        item_type = str(item.get("type", "single")).lower()
+        if item_type not in {"single", "pack", "rental"}:
+            item_type = "single"
+        if item_type == "rental":
+            classname = "RENTAL"
         components = []
         if item_type == "pack":
             raw_components = item.get("components", [])
@@ -115,12 +119,17 @@ def save_shop(path, guild_id, settings, items):
                     raise ValueError(f"{component_class} is a CE entity/world object and cannot be bought as an item.")
                 components.append({"classname": component_class[:120], "name": component_name[:100], "quantity": quantity})
             classname = "PACK"
-        elif not classname:
+        elif item_type == "single" and not classname:
             raise ValueError("Every shop item needs an item key and DayZ class name.")
-        elif classname in CATALOG_META and classname not in PURCHASABLE_CLASSNAMES:
+        elif item_type == "single" and classname in CATALOG_META and classname not in PURCHASABLE_CLASSNAMES:
             raise ValueError(f"{classname} is a CE entity/world object and cannot be bought as an item.")
         item["type"] = item_type
         item["components"] = components
+        if item_type == "rental":
+            rental_duration = str(item.get("rental_duration", "24_hours"))
+            if rental_duration not in {"1_hour", "6_hours", "12_hours", "24_hours", "7_days", "30_days"}:
+                raise ValueError("Choose a supported rental duration.")
+            item["rental_duration"] = rental_duration
         item["key"] = key[:100]
         item["classname"] = classname[:120]
         item["name"] = str(item.get("name", key)).strip()[:100]
@@ -187,6 +196,7 @@ def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z, user_i
             "category": str(current.get("category", "General")),
             "type": str(current.get("type", "single")),
             "components": [dict(component) for component in current.get("components", [])],
+            "rental_duration": current.get("rental_duration", ""),
             "price": int(current["price"]),
             "position": [round(x, 2), round(y, 2), round(z, 2)],
             "status": "queued",
