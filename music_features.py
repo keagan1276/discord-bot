@@ -340,33 +340,14 @@ def register_music_commands(bot):
             tracks = list(result or [])
             return "direct", tracks[:1]
 
-        searches = (
-            ("JioSaavn", wavelink.Playable.search("jssearch:" + query)),
-            ("SoundCloud", wavelink.Playable.search(query, source=wavelink.TrackSource.SoundCloud)),
+        # Use Wavelink's source argument so it sends jssearch: directly.
+        # Prefixing the query itself makes Wavelink prepend ytmsearch: too.
+        result = await asyncio.wait_for(
+            wavelink.Playable.search(query, source="jssearch"),
+            timeout=SEARCH_TIMEOUT,
         )
-        results = await asyncio.gather(
-            *(
-                asyncio.wait_for(search, timeout=SEARCH_TIMEOUT)
-                for _name, search in searches
-            ),
-            return_exceptions=True,
-        )
-        found, seen = [], set()
-        for (source_name, _search), result in zip(searches, results):
-            if isinstance(result, Exception):
-                log.warning("%s search failed for %r: %s", source_name, query, result)
-                continue
-            items = list(result.tracks) if isinstance(result, wavelink.Playlist) else list(result or [])
-            for track in items:
-                key = getattr(track, "identifier", None) or getattr(track, "encoded", None)
-                if key and key in seen:
-                    continue
-                if key:
-                    seen.add(key)
-                found.append(track)
-                if len(found) >= 5:
-                    return "search", found
-        return "search", found
+        items = list(result.tracks) if isinstance(result, wavelink.Playlist) else list(result or [])
+        return "search", items[:5]
 
     @bot.tree.command(name="join", description="Join the voice channel you're currently in")
     async def music_join(interaction: discord.Interaction):
