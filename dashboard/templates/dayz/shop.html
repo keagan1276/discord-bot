@@ -1,5 +1,31 @@
 {% extends "dayz/base.html" %}
 {% block dayz_content %}
+<style>
+.dayz-shop-admin{display:grid;gap:18px}
+.dayz-shop-admin .dayz-shop-admin-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.8fr);gap:22px;align-items:center;padding:24px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:linear-gradient(135deg,rgba(30,55,68,.9),rgba(17,27,38,.96))}
+.dayz-shop-admin .dayz-shop-admin-hero h2{font-size:clamp(24px,3vw,32px);margin:5px 0}
+.dayz-shop-admin .dayz-shop-admin-hero p{max-width:680px;opacity:.78}
+.dayz-shop-admin .dayz-shop-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.dayz-shop-admin .dayz-shop-summary>div{padding:14px;border:1px solid rgba(255,255,255,.1);border-radius:13px;background:rgba(0,0,0,.16)}
+.dayz-shop-admin .dayz-shop-summary span{display:block;font-size:12px;opacity:.7}
+.dayz-shop-admin .dayz-shop-summary strong{display:block;font-size:22px;margin-top:5px}
+.dayz-shop-admin .dayz-shop-quicklinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.dayz-shop-admin .dayz-shop-quicklinks a{padding:8px 12px;border:1px solid rgba(255,255,255,.15);border-radius:9px;text-decoration:none;color:inherit;font-size:13px}
+.dayz-shop-admin .integration-panel,.dayz-shop-admin .dayz-shop-settings{padding:20px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(15,25,35,.7)}
+.dayz-shop-admin .dayz-shop-settings summary{display:flex;justify-content:space-between;gap:12px;align-items:center;cursor:pointer;list-style:none}
+.dayz-shop-admin .dayz-shop-settings-body{padding-top:16px}
+.dayz-shop-admin .dayz-shop-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.dayz-shop-admin .dayz-shop-section-heading h2{margin:0}
+.dayz-shop-admin .dayz-shop-section-heading p{margin:4px 0 0;opacity:.7}
+.dayz-shop-admin .dayz-list-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-top:1px solid rgba(255,255,255,.09)}
+.dayz-shop-admin .dayz-list-row>div:first-child{min-width:0}
+.dayz-shop-admin .dayz-list-row form{margin:0}
+.dayz-shop-admin input[type=search]{width:min(100%,420px);padding:10px 12px;margin:8px 0 12px}
+.dayz-shop-admin .dayz-shop-empty{padding:20px;border:1px dashed rgba(255,255,255,.2);border-radius:12px;opacity:.7}
+.dayz-shop-admin .is-open{color:#69d9a7}.dayz-shop-admin .is-closed{color:#e7a36b}
+@media(max-width:760px){.dayz-shop-admin .dayz-shop-admin-hero{grid-template-columns:1fr}.dayz-shop-admin .dayz-shop-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.dayz-shop-admin .dayz-list-row{align-items:flex-start;flex-direction:column}.dayz-shop-admin .dayz-shop-section-heading{align-items:flex-start;flex-direction:column}}
+</style>
+
 <div class="dayz-shop-admin">
 <section class="dayz-shop-admin-hero">
   <div>
@@ -81,6 +107,7 @@
 </section>
 
 <section id="shop-catalogue" class="integration-panel">
+  <input id="shop-listing-search" type="search" placeholder="Search listings by name, category or item code…" aria-label="Search shop listings">
   <div class="dayz-shop-section-heading"><div><h2>Shop catalogue</h2><p>Review active and disabled listings. Remove anything you no longer sell.</p></div><span>{{ shop['items']|length }} LISTINGS</span></div>
   {% for item in shop['items'] %}
     <div class="dayz-list-row">
@@ -97,6 +124,7 @@
 </section>
 
 <section id="shop-orders" class="integration-panel">
+  <label class="integration-help" for="shop-order-filter">Show orders</label><select id="shop-order-filter" style="display:block;max-width:220px;margin:6px 0 12px"><option value="all">All orders</option><option value="queued">Waiting</option><option value="delivered">Delivered</option><option value="cancelled">Refunded / cancelled</option></select>
   <div class="dayz-shop-section-heading"><div><h2>Order queue</h2><p>Mark completed handovers or refund and restock a purchase.</p></div><span>{{ orders|selectattr('status','equalto','queued')|list|length }} WAITING</span></div>
   <p class="integration-help">Players pay with their Discord wallet. Arrange the in-game handover, then mark the order delivered. Refunds return the coins and restock the listing.</p>
   {% for order in orders|reverse %}
@@ -117,6 +145,21 @@
 </section>
 
 <script>
+const listingSearch = document.getElementById("shop-listing-search");
+if (listingSearch) listingSearch.addEventListener("input", () => {
+  const query = listingSearch.value.trim().toLocaleLowerCase();
+  document.querySelectorAll("#shop-catalogue .dayz-list-row").forEach(row => {
+    row.hidden = !row.textContent.toLocaleLowerCase().includes(query);
+  });
+});
+const orderFilter = document.getElementById("shop-order-filter");
+if (orderFilter) orderFilter.addEventListener("change", () => {
+  document.querySelectorAll("#shop-orders .dayz-list-row").forEach(row => {
+    const text = row.textContent.toLocaleLowerCase();
+    const matches = orderFilter.value === "all" || (orderFilter.value === "queued" ? text.includes("queued") : orderFilter.value === "delivered" ? text.includes("delivered") : text.includes("cancelled"));
+    row.hidden = !matches;
+  });
+});
 const dayzShopCatalog = {{ catalog|tojson }};
 const itemType = document.getElementById("shop-item-type");
 const singleFields = document.getElementById("shop-single-fields");
