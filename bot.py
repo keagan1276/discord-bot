@@ -2412,6 +2412,71 @@ def dashboard_dayz_shop(guild_id):
         return jsonify({"ok": False, "error": str(error)}), 400
 
 
+@app.route("/api/member/dayz/<guild_id>/shop", methods=["GET"])
+def member_dayz_shop(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    user_id = str(request.args.get("user_id", "")).strip()
+    if not user_id.isdigit():
+        return jsonify({"ok": False, "error": "Invalid member"}), 400
+    shop = dayz_shop.get_shop(DAYZ_SHOP_FILE, guild_id)
+    if not shop.get("settings", {}).get("enabled", False):
+        return jsonify({"ok": False, "error": "The shop is currently closed."}), 403
+    items = dayz_shop.list_items(DAYZ_SHOP_FILE, guild_id, user_is_admin=False)
+    orders = [o for o in dayz_shop.list_orders(DAYZ_SPAWN_QUEUE_FILE, guild_id) if str(o.get("user_id")) == user_id]
+    wallet = _dz_wallet_balance(guild_id, user_id)
+    config = _dz_config(guild_id)
+    return jsonify({"ok": True, "settings": shop.get("settings", {}), "items": items,
+        "orders": orders, "wallet": wallet, "map_name": config.get("map_name", "Chernarus"),
+        "map_size": int(config.get("map_size", 15360) or 15360)})
+
+
+@app.route("/api/member/dayz/<guild_id>/checkout", methods=["POST"])
+def member_dayz_shop_checkout(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    user_id = str(payload.get("user_id", "")).strip()
+    item_key = str(payload.get("item_key", "")).strip()
+    if not str(guild_id).isdigit() or not user_id.isdigit() or not item_key:
+        return jsonify({"ok": False, "error": "Invalid purchase details."}), 400
+    shop = dayz_shop.get_shop(DAYZ_SHOP_FILE, guild_id)
+    if not shop.get("settings", {}).get("enabled", False):
+        return jsonify({"ok": False, "error": "The shop is currently closed."}), 403
+    item = next((i for i in dayz_shop.list_items(DAYZ_SHOP_FILE, guild_id, user_is_admin=False)
+        if str(i.get("key")) == item_key), None)
+    if not item:
+        return jsonify({"ok": False, "error": "That item is unavailable."}), 404
+    try:
+        x, y, z = [float(payload.get(k)) for k in ("x", "y", "z")]
+        price = int(item["price"])
+        if not (0 <= x <= 20000 and -100 <= y <= 2000 and 0 <= z <= 20000):
+            raise ValueError("Choose a valid point on the map.")
+        if not _dz_take_money(guild_id, user_id, price):
+            return jsonify({"ok": False, "error": "Your wallet does not have enough coins."}), 400
+        order = None
+        try:
+            order = dayz_shop.create_order(DAYZ_SHOP_FILE, DAYZ_SPAWN_QUEUE_FILE,
+                guild_id, user_id, item, x, y, z, user_is_admin=False)
+            dayz_shop.prepare_delivery(_dz_config(guild_id), DAYZ_SPAWN_QUEUE_FILE, guild_id, order)
+        except Exception:
+            if order:
+                try:
+                    dayz_shop.update_order(DAYZ_SPAWN_QUEUE_FILE, guild_id, order["id"], "cancelled")
+                    dayz_shop.restock_item(DAYZ_SHOP_FILE, guild_id, item_key)
+                except Exception as cleanup_error:
+                    print(f"Member shop rollback error: {cleanup_error}")
+            _dz_add_money(guild_id, user_id, price)
+            raise
+        return jsonify({"ok": True, "order": order, "wallet": _dz_wallet_balance(guild_id, user_id)})
+    except (TypeError, ValueError, RuntimeError) as error:
+        return jsonify({"ok": False, "error": str(error)[:300]}), 400
+    except Exception as error:
+        return jsonify({"ok": False, "error": str(error)[:300]}), 500
+
+
 @app.route("/api/dashboard/dayz/<guild_id>/shop/orders/<order_id>", methods=["POST"])
 def dashboard_dayz_shop_order(guild_id, order_id):
     if not dashboard_authorized():
