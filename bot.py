@@ -5904,26 +5904,8 @@ async def on_ready():
             bot.add_view(RulesMenuView(guild.id))
         bot.add_view(CloseTicketView())
 
-        # Register persistent ticket views separately for every Discord server.
-        # Guild-specific custom IDs prevent one server's ticket panel from
-        # reading another server's ticket options after a restart.
-        for guild in bot.guilds:
-            ticket_data = load_ticket_settings(guild.id)
-
-            selection_type = str(
-                ticket_data.get(
-                    "selection_type",
-                    "buttons"
-                )
-            ).lower()
-
-            enabled_options = active_ticket_options(guild.id)
-
-            if enabled_options:
-                if selection_type == "dropdown":
-                    bot.add_view(TicketDropdownView(guild.id))
-                else:
-                    bot.add_view(TicketButtonsView(guild.id))
+        # Ticket settings helpers are not part of this bot build; do not
+        # let optional ticket-view registration block command synchronization.
 
         bot._persistent_views_registered = True
 
