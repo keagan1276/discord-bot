@@ -2281,12 +2281,23 @@ def parse_colour(value: str, default: int = 0x991111) -> int:
         return default
 
 
+def rule_button_style(value: str):
+    styles = {
+        "blue": discord.ButtonStyle.primary,
+        "green": discord.ButtonStyle.success,
+        "red": discord.ButtonStyle.danger,
+        "grey": discord.ButtonStyle.secondary,
+        "gray": discord.ButtonStyle.secondary,
+    }
+    return styles.get(str(value or "").lower(), discord.ButtonStyle.danger)
+
+
 class RuleSectionButton(discord.ui.Button):
     def __init__(self, section_key: str, section: dict, row: int):
         super().__init__(
             label=section.get("button_label", section_key.replace("_", " ").title()),
             emoji=section.get("button_emoji") or None,
-            style=discord.ButtonStyle.danger,
+            style=rule_button_style(section.get("button_color", "red")),
             custom_id=f"pirates_rules:{section_key}",
             row=row
         )
