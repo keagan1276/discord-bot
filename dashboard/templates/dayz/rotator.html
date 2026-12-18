@@ -72,8 +72,7 @@
       <div><span class="rotator-kicker">STEP 1 · UPLOAD YOUR FILES</span><h3>Dashboard JSON library</h3></div>
       <p>Upload valid .json files here. They are stored with the bot and kept between restarts.</p>
     </div>
-    <form method="post" enctype="multipart/form-data" class="rotator-group-form" id="rotatorUploadForm">
-      <input type="hidden" name="action" value="upload_json">
+    <form method="post" action="{{ url_for('dayz_rotator_upload') }}" enctype="multipart/form-data" class="rotator-group-form" id="rotatorUploadForm">
       <label>Choose JSON files<input type="file" name="json_files" accept=".json,application/json" multiple required></label>
       <button class="primary-button" type="submit" id="rotatorUploadButton">Upload JSON files</button>
       <p id="rotatorUploadStatus" class="rotator-file-message" role="status" aria-live="polite" hidden></p>
@@ -196,7 +195,7 @@ document.addEventListener("DOMContentLoaded", function () {
         data.append("action", "upload_json");
         data.append("json_files", file, file.name);
         try {
-          const response = await fetch(window.location.href, {
+          const response = await fetch(uploadForm.action, {
             method: "POST",
             body: data,
             headers: { "X-Requested-With": "XMLHttpRequest" },
