@@ -5,6 +5,20 @@ import dayz_rotator
 
 
 class DayZRotatorTests(unittest.TestCase):
+    def test_normalizes_nitrado_online_status_variants(self):
+        for status in ("started", "running", "online"):
+            with self.subTest(status=status):
+                self.assertTrue(dayz_rotator.nitrado_status_is_online(status))
+        for status in ("stopped", "offline", "stopping"):
+            with self.subTest(status=status):
+                self.assertFalse(dayz_rotator.nitrado_status_is_online(status))
+
+    def test_detects_restart_when_polling_misses_intermediate_offline_state(self):
+        self.assertTrue(dayz_rotator.nitrado_restart_detected(
+            {"status": "running", "last_status_change": "100"},
+            {"status": "online", "last_status_change": "200"},
+        ))
+
     def test_detects_nitrado_restart_from_stopped_or_restarted_status(self):
         self.assertTrue(dayz_rotator.nitrado_restart_detected(
             {"status": "stopped", "last_status_change": "100"},
