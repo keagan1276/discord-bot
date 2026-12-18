@@ -1,0 +1,54 @@
+{% extends "dayz/base.html" %}
+{% block dayz_content %}
+<section class="integration-panel">
+  <div class="section-heading"><div><h2>Events Manager</h2><p>Publish paid event offers to the separate member Events area. Purchases enter an admin fulfilment queue.</p></div></div>
+  <div class="alert warning">Xbox vanilla servers cannot guarantee arbitrary vehicle spawns or exact timed removals from an XML edit alone. Orders stay queued until an admin confirms real fulfilment. No server restart or live XML change is triggered by a purchase.</div>
+  <form method="post" class="content-grid two">
+    <input type="hidden" name="action" value="save">
+    <label>Offer name<input name="name" maxlength="100" required placeholder="e.g. Vehicle event request"></label>
+    <label>Price (coins)<input name="price" type="number" min="1" step="1" required placeholder="50000"></label>
+    <label>Description<textarea name="description" maxlength="500" rows="3" placeholder="What the member is purchasing and what admins will arrange."></textarea></label>
+    <label>Duration
+      <select name="duration">
+        <option value="one_reset">One server reset</option><option value="1_hour">1 hour</option>
+        <option value="6_hours">6 hours</option><option value="12_hours">12 hours</option>
+        <option value="24_hours">24 hours</option><option value="manual">Agreed with admin</option>
+      </select>
+    </label>
+    <fieldset><legend>Available maps</legend>
+      {% for map in maps %}<label><input type="checkbox" name="maps" value="{{ map }}" checked> {{ map }}{% if map == "Nasdara" %} (Badlands){% endif %}</label>{% endfor %}
+    </fieldset>
+    <label>Fulfilment route
+      <select name="fulfilment"><option value="admin">Admin arranged / manual</option><option value="xml_review">XML review required (not auto-applied)</option></select>
+    </label>
+    <label><input type="checkbox" name="enabled" checked> Publish offer in member Events</label>
+    <div><button type="submit">Save event offer</button></div>
+  </form>
+</section>
+<section class="integration-panel">
+  <h2>Published event offers</h2>
+  {% for offer in offers %}
+    <div class="dayz-list-row"><div><strong>{{ offer.name }}</strong>
+      <div class="integration-help">{{ "{:,}".format(offer.price) }} coins · {{ offer.duration|replace("_"," ") }} · {{ offer.maps|join(", ") }} · {{ "Published" if offer.enabled else "Hidden" }}</div>
+      <div class="integration-help">{{ offer.description }}</div></div>
+      <form method="post"><input type="hidden" name="action" value="delete"><input type="hidden" name="offer_id" value="{{ offer.id }}"><button class="danger-button" type="submit">Remove</button></form>
+    </div>
+  {% else %}<p>No event offers yet. Create the first offer above.</p>{% endfor %}
+</section>
+<section class="integration-panel">
+  <h2>Member event orders</h2>
+  <p class="integration-help">Mark an order active only after the event is genuinely running in-game. Use the note to record location, fulfilment details or why an order was cancelled.</p>
+  {% for order in orders|reverse %}
+    <div class="dayz-list-row"><div><strong>{{ order.name }} · {{ "{:,}".format(order.price) }} coins</strong>
+      <div class="integration-help">#{{ order.id }} · Member <code>{{ order.user_id }}</code> · {{ order.map }} · {{ order.duration|replace("_"," ") }} · {{ order.status|title }}</div>
+      <div class="integration-help">Location: {{ order.location or "To be agreed" }} · {{ order.note }}</div></div>
+      <form method="post" class="content-grid">
+        <input type="hidden" name="action" value="order_status"><input type="hidden" name="order_id" value="{{ order.id }}">
+        <select name="status"><option value="preparing">Preparing</option><option value="active">Active (confirmed)</option><option value="completed">Completed</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option></select>
+        <input name="note" maxlength="500" placeholder="Admin fulfilment note">
+        <button type="submit">Update order</button>
+      </form>
+    </div>
+  {% else %}<p>No event purchases yet.</p>{% endfor %}
+</section>
+{% endblock %}
