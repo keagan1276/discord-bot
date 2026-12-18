@@ -463,7 +463,12 @@ def execute_rotation(config, state, guild_id=None):
     if not available_names:
         raise ValueError("Upload at least one JSON file to the dashboard library before enabling rotation.")
 
-    # Use a fresh generation name for every attempt. The currently active files\n    # stay untouched until the new generation is fully uploaded and cfggameplay\n    # has been switched and read back successfully.\n    rotation_id = format(time.time_ns(), "x")\n    managed_paths = []\n    selected_by_group = {}
+    # Use a fresh generation name for every attempt. The currently active files
+    # stay untouched until the new generation is fully uploaded and cfggameplay
+    # has been switched and read back successfully.
+    rotation_id = format(time.time_ns(), "x")
+    managed_paths = []
+    selected_by_group = {}
     announcements = []
     next_groups = next_state.setdefault("groups", {})
     for index, group in enumerate(groups):
