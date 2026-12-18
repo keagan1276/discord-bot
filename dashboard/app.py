@@ -3548,18 +3548,23 @@ def dayz_rotator():
         action = request.form.get("action", "save")
         if action == "upload_json":
             uploads = request.files.getlist("json_files")
+            is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
             if not uploads or not any(item and item.filename for item in uploads):
-                flash("Choose at least one JSON file to upload.", "warning")
+                message = "Choose at least one JSON file to upload."
+                if is_ajax:
+                    return jsonify({"ok": False, "error": message}), 400
+                flash(message, "warning")
                 return redirect(url_for("dayz_rotator"))
             import base64
             uploaded_count = 0
+            errors = []
             for item in uploads:
                 if not item or not item.filename:
                     continue
                 filename = os.path.basename(item.filename)
                 raw_bytes = item.read(5 * 1024 * 1024 + 1)
                 if len(raw_bytes) > 5 * 1024 * 1024:
-                    flash(f"{filename}: files must be 5 MB or smaller.", "warning")
+                    errors.append(f"{filename}: files must be 5 MB or smaller.")
                     continue
                 try:
                     encoded = base64.b64encode(raw_bytes).decode("ascii")
@@ -3569,13 +3574,17 @@ def dayz_rotator():
                         timeout=45,
                     )
                     if not result or not result.get("ok"):
-                        flash(f"{filename}: {((result or {}).get('error') or 'Upload failed')[:180]}", "warning")
+                        errors.append(f"{filename}: {((result or {}).get('error') or 'Upload failed')[:180]}")
                     else:
                         uploaded_count += 1
                 except Exception as error:
-                    flash(f"{filename}: {str(error)[:180]}", "warning")
+                    errors.append(f"{filename}: {str(error)[:180]}")
+            if is_ajax:
+                return jsonify({"ok": uploaded_count > 0 and not errors, "uploaded": uploaded_count, "errors": errors})
             if uploaded_count:
                 flash(f"Uploaded {uploaded_count} JSON file(s) to your dashboard library.", "success")
+            for error in errors:
+                flash(error, "warning")
             return redirect(url_for("dayz_rotator"))
         if action == "save":
             group_name = request.form.get("group_name", "").strip()[:64]
