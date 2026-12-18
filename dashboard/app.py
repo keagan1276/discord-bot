@@ -499,7 +499,8 @@ def callback():
         "avatar": user.get("avatar"),
     }
     session["manageable_guilds"] = guilds
-    session["member_guild_ids"] = [str(guild.get("id")) for guild in all_user_guilds]\n    session["member_guilds"] = all_user_guilds
+    session["member_guild_ids"] = [str(guild.get("id")) for guild in all_user_guilds]
+    session["member_guilds"] = all_user_guilds
 
     return redirect(url_for("servers"))
 
