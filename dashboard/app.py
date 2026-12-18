@@ -3615,7 +3615,14 @@ def dayz_shop():
 def member_shop_directory():
     member_ids = set(session.get("member_guild_ids", []))
     bot_guilds = api_json("/api/guilds", [])
-    available = [g for g in bot_guilds if str(g.get("id")) in member_ids]
+    available = []
+    for guild in bot_guilds:
+        guild_id = str(guild.get("id"))
+        if guild_id not in member_ids:
+            continue
+        shop = bot_api_get(f"/api/member/dayz/{guild_id}/shop?user_id={current_user().get('id')}")
+        if isinstance(shop, dict) and shop.get("ok"):
+            available.append(guild)
     return render_template("member_shop_directory.html", guilds=available)
 
 
