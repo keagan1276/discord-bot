@@ -2268,6 +2268,21 @@ async def dayz_log_loop():
             # the Nitrado reset/offline window so the config is ready at startup.
             rotator_settings = config.get("json_rotator", {})
             rotator_state = server_state.setdefault("json_rotator", {})
+            if rotator_state.get("cleanup_pending_paths"):
+                try:
+                    remaining_cleanup = await asyncio.to_thread(
+                        dayz_rotator.cleanup_pending_files, config, rotator_state
+                    )
+                    if not remaining_cleanup:
+                        changed = True
+                    else:
+                        changed = True
+                        print(
+                            f"DayZ JSON rotator cleanup still pending for guild {gid}: "
+                            f"{remaining_cleanup[:3]}"
+                        )
+                except Exception as cleanup_error:
+                    print(f"DayZ JSON rotator cleanup retry failed for guild {gid}: {cleanup_error}")
             if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
                 retry_after = float(rotator_state.get("retry_after", 0) or 0)
                 nitrado_status = dayz_rotator.normalize_nitrado_status(
