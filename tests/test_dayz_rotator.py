@@ -27,6 +27,14 @@ class DayZRotatorTests(unittest.TestCase):
             {"status": "started", "last_status_change": "200"},
         ))
 
+    def test_rotation_rejects_when_all_event_groups_are_disabled(self):
+        config = {"json_rotator": {
+            "enabled": True,
+            "groups": [{"id": "airdrops", "enabled": False, "selected_files": ["event.json"]}],
+        }}
+        with self.assertRaisesRegex(ValueError, "Enable at least one event group"):
+            dayz_rotator.execute_rotation(config, {}, "12345")
+
     def test_rotation_is_queued_ninety_minutes_after_each_reset(self):
         state = {}
         self.assertTrue(dayz_rotator.rotation_due(state, 1000))
