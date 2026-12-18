@@ -5605,6 +5605,290 @@ async def warn_member_command_error(
 
 
 
+class TicketButton(discord.ui.Button):
+    def __init__(
+        self,
+        guild_id,
+        option_index: int,
+        option: dict,
+        row: int
+    ):
+        super().__init__(
+            label=str(
+                option.get(
+                    "name",
+                    f"Ticket {option_index + 1}"
+                )
+            )[:80],
+            emoji=option.get("emoji") or None,
+            style=ticket_button_style(
+                option.get("button_color", "grey")
+            ),
+            custom_id=f"pirates:ticket:{guild_id}:{option_index}",
+            row=row
+        )
+
+        self.option_index = option_index
+
+    async def callback(
+        self,
+        interaction: discord.Interaction
+    ):
+        try:
+            await create_dashboard_ticket(
+                interaction,
+                self.option_index
+            )
+        except Exception as error:
+            print(f"Ticket button error: {error}")
+            if interaction.response.is_done():
+                await interaction.followup.send(
+                    "❌ I could not open that ticket. Check the bot's "
+                    "Manage Channels permission and try again.",
+                    ephemeral=True
+                )
+            else:
+                await interaction.response.send_message(
+                    "❌ I could not open that ticket. Check the bot's "
+                    "Manage Channels permission and try again.",
+                    ephemeral=True
+                )
+
+
+class TicketButtonsView(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=None)
+        self.guild_id = str(guild_id)
+
+        enabled_options = active_ticket_options(self.guild_id)
+
+        for display_index, (
+            option_index,
+            option
+        ) in enumerate(enabled_options[:25]):
+
+            row = display_index // 5
+
+            self.add_item(
+                TicketButton(
+                    guild_id=self.guild_id,
+                    option_index=option_index,
+                    option=option,
+                    row=row
+                )
+            )
+
+
+class TicketDropdown(discord.ui.Select):
+    def __init__(self, guild_id):
+        self.guild_id = str(guild_id)
+        ticket_data = load_ticket_settings(self.guild_id)
+        panel = ticket_data.get("panel", {})
+
+        dropdown_options = []
+
+        for option_index, option in active_ticket_options(self.guild_id):
+            dropdown_options.append(
+                discord.SelectOption(
+                    label=str(
+                        option.get(
+                            "name",
+                            f"Ticket {option_index + 1}"
+                        )
+                    )[:100],
+                    value=str(option_index),
+                    description=str(
+                        option.get(
+                            "description",
+                            "Open this ticket"
+                        )
+                    )[:100],
+                    emoji=option.get("emoji") or None
+                )
+            )
+
+        if not dropdown_options:
+            dropdown_options.append(
+                discord.SelectOption(
+                    label="No ticket options configured",
+                    value="none",
+                    description=(
+                        "Configure ticket options "
+                        "from the dashboard"
+                    ),
+                    emoji="⚠️"
+                )
+            )
+
+        super().__init__(
+            placeholder=str(
+                panel.get(
+                    "placeholder",
+                    "Choose a ticket type..."
+                )
+            )[:150],
+            min_values=1,
+            max_values=1,
+            options=dropdown_options[:25],
+            custom_id=f"pirates:ticket_dropdown:{self.guild_id}"
+        )
+
+    async def callback(
+        self,
+        interaction: discord.Interaction
+    ):
+        selected_value = self.values[0]
+
+        if selected_value == "none":
+            await interaction.response.send_message(
+                "❌ No ticket options are configured.",
+                ephemeral=True
+            )
+            return
+
+        try:
+            await create_dashboard_ticket(
+                interaction,
+                int(selected_value)
+            )
+        except Exception as error:
+            print(f"Ticket dropdown error: {error}")
+            if interaction.response.is_done():
+                await interaction.followup.send(
+                    "❌ I could not open that ticket. Check the bot's "
+                    "Manage Channels permission and try again.",
+                    ephemeral=True
+                )
+            else:
+                await interaction.response.send_message(
+                    "❌ I could not open that ticket. Check the bot's "
+                    "Manage Channels permission and try again.",
+                    ephemeral=True
+                )
+
+
+class TicketDropdownView(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=None)
+        self.guild_id = str(guild_id)
+        self.add_item(TicketDropdown(self.guild_id))
+
+
+class CloseTicketButton(discord.ui.Button):
+    def __init__(self):
+        super().__init__(
+            label="Close Ticket",
+            emoji="🔒",
+            style=discord.ButtonStyle.danger,
+            custom_id="pirates:close_ticket"
+        )
+
+    async def callback(
+        self,
+        interaction: discord.Interaction
+    ):
+        channel = interaction.channel
+
+        if not isinstance(
+            channel,
+            discord.TextChannel
+        ):
+            await interaction.response.send_message(
+                "❌ This button only works in ticket channels.",
+                ephemeral=True
+            )
+            return
+
+        if not (
+            channel.topic
+            and channel.topic.startswith(
+                "pirates-ticket:"
+            )
+        ):
+            await interaction.response.send_message(
+                "❌ This is not a DayZ Discord Bot ticket channel.",
+                ephemeral=True
+            )
+            return
+
+        ticket_data = load_ticket_settings(interaction.guild_id)
+        settings = ticket_data.get("settings", {})
+
+        close_message = str(
+            settings.get(
+                "close_message",
+                "🔒 This ticket is now being closed."
+            )
+        )
+
+        delete_after_close = settings.get(
+            "delete_after_close",
+            True
+        )
+
+        await interaction.response.send_message(
+            close_message
+        )
+
+        if delete_after_close:
+            await asyncio.sleep(3)
+
+            try:
+                await channel.delete(
+                    reason=(
+                        "DayZ Discord Bot ticket closed by "
+                        f"{interaction.user}"
+                    )
+                )
+            except discord.Forbidden:
+                await interaction.followup.send(
+                    "❌ I do not have permission "
+                    "to delete this channel.",
+                    ephemeral=True
+                )
+
+        else:
+            closed_name = clean_ticket_channel_name(
+                f"closed-{channel.name}"
+            )
+
+            try:
+                await channel.edit(
+                    name=closed_name,
+                    reason=(
+                        "DayZ Discord Bot ticket closed by "
+                        f"{interaction.user}"
+                    )
+                )
+
+                for member, overwrite in (
+                    channel.overwrites.items()
+                ):
+                    if isinstance(member, discord.Member):
+                        if member.id != interaction.guild.me.id:
+                            overwrite.send_messages = False
+
+                            await channel.set_permissions(
+                                member,
+                                overwrite=overwrite
+                            )
+
+            except discord.Forbidden:
+                await interaction.followup.send(
+                    "❌ I do not have permission "
+                    "to lock this channel.",
+                    ephemeral=True
+                )
+
+
+class CloseTicketView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+        self.add_item(CloseTicketButton())
+# =========================================================
+# AUTO ANNOUNCEMENTS
+
+
 @bot.event
 async def on_ready():
     # Start Lavalink from the bot's primary ready hook so the connection
