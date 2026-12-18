@@ -1724,7 +1724,7 @@ def _dz_leaderboard_embed(guild_id, config):
     embed.add_field(
         name="💰 Top Balance",
         value="\n".join(
-            f"**{i}.** {discord.utils.escape_markdown(str(row['name']))} — **\${row['balance']:,}**"
+            f"**{i}.** {discord.utils.escape_markdown(str(row['name']))} — **${row['balance']:,}**"
             for i, row in enumerate(balance_rows[:5], 1)
         ) or "Link players with /link-player to include their Discord economy balance.",
         inline=True,
