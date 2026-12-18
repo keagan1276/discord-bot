@@ -853,8 +853,10 @@ def _dz_nitrado_status_snapshot(config):
     gameserver = data.get("gameserver", {}) if isinstance(data, dict) else {}
     if not isinstance(gameserver, dict):
         raise RuntimeError("Nitrado response did not contain gameserver status.")
+    raw_status = str(gameserver.get("status") or "").strip()
     return {
-        "status": str(gameserver.get("status") or "").strip().casefold(),
+        "status": dayz_rotator.normalize_nitrado_status(raw_status),
+        "raw_status": raw_status,
         "last_status_change": str(gameserver.get("last_status_change") or "").strip(),
     }
 
@@ -1121,14 +1123,15 @@ async def server_status(interaction: discord.Interaction):
         game_server = data.get("gameserver", {}) if isinstance(data, dict) else {}
         if not isinstance(game_server, dict):
             game_server = {}
-        raw_status = str(game_server.get("status", "unknown")).strip().casefold()
-        online = raw_status in {"started", "running", "online"}
-        if raw_status in {"stopped", "stopping", "offline"}:
-            status_label = "Offline"
+        raw_status = str(game_server.get("status", "unknown")).strip()
+        normalized_status = dayz_rotator.normalize_nitrado_status(raw_status)
+        online = dayz_rotator.nitrado_status_is_online(normalized_status)
+        if normalized_status in {"stopped", "stopping", "restarting", "rebooting", "shutting_down"}:
+            status_label = "Offline" if normalized_status == "stopped" else normalized_status.replace("_", " ").title()
         elif online:
             status_label = "Online"
         else:
-            status_label = raw_status.replace("_", " ").title() or "Unknown"
+            status_label = normalized_status.replace("_", " ").title() or "Unknown"
         query_data = game_server.get("query") if isinstance(game_server.get("query"), dict) else {}
         server_name = query_data.get("server_name") or config.get("server_name", "DayZ Server")
         embed = discord.Embed(
@@ -1687,6 +1690,19 @@ async def dayz_log_loop():
                 try:
                     current_status = await asyncio.to_thread(_dz_nitrado_status_snapshot, config)
                     previous_status = server_state.get("nitrado_status_snapshot", {})
+                    previous_status = previous_status if isinstance(previous_status, dict) else {}
+                    status_changed = (
+                        previous_status.get("status") != current_status.get("status")
+                        or previous_status.get("last_status_change") != current_status.get("last_status_change")
+                    )
+                    if status_changed:
+                        print(
+                            "DayZ Nitrado status poll: "
+                            f"status={current_status.get('status')!r}; "
+                            f"raw_status={current_status.get('raw_status')!r}; "
+                            f"last_status_change={current_status.get('last_status_change')!r}; "
+                            f"previous={previous_status.get('status')!r}."
+                        )
                     rotator_settings = config.get("json_rotator", {})
                     rotator_state = server_state.setdefault("json_rotator", {})
                     if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
@@ -1696,12 +1712,12 @@ async def dayz_log_loop():
                             rotator_state["nitrado_reset_start_marker"] = marker
                             changed = True
                             print(
-                                f"DayZ JSON rotator: Nitrado announced a reset transition "
+                                "DayZ JSON rotator: Nitrado reported a pre-reset state "
                                 f"({previous_status.get('status')} -> {current_status.get('status')}); "
                                 "waiting for the server to return online."
                             )
                         elif (
-                            current_status.get("status") == "started"
+                            dayz_rotator.nitrado_status_is_online(current_status.get("status"))
                             and (
                                 rotator_state.get("nitrado_reset_pending")
                                 or dayz_rotator.nitrado_restart_detected(previous_status, current_status)
@@ -1714,7 +1730,7 @@ async def dayz_log_loop():
                             )
                             if rotator_state.get("last_nitrado_restart_marker") != marker:
                                 rotator_state["last_nitrado_restart_marker"] = marker
-                                due_at = dayz_rotator.queue_rotation_after_reset(rotator_state, now)
+                                dayz_rotator.queue_rotation_after_reset(rotator_state, now)
                                 rotator_state["pending_reset_file"] = "nitrado-status:" + marker
                                 print(
                                     "DayZ JSON rotator: reset completed; rotation queued for "
@@ -1970,9 +1986,8 @@ async def dayz_log_loop():
             rotator_state = server_state.setdefault("json_rotator", {})
             if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
                 retry_after = float(rotator_state.get("retry_after", 0) or 0)
-                status_is_online = (
-                    str(server_state.get("nitrado_status_snapshot", {}).get("status") or "").casefold()
-                    == "started"
+                status_is_online = dayz_rotator.nitrado_status_is_online(
+                    server_state.get("nitrado_status_snapshot", {}).get("status")
                 )
                 should_prepare = not rotator_state.get("initialized") and status_is_online
                 should_rotate = (
