@@ -3646,6 +3646,47 @@ def dayz_shop():
     )
 
 
+@app.route("/integrations/dayz/events", methods=["GET", "POST"])
+def dayz_events_manager():
+    guild_id, settings = require_dayz_guild()
+    if not guild_id:
+        return redirect(url_for("servers"))
+    if request.method == "POST":
+        action = request.form.get("action", "save")
+        if action == "save":
+            payload = {
+                "name": request.form.get("name", "").strip(),
+                "description": request.form.get("description", "").strip(),
+                "price": request.form.get("price", "0"),
+                "duration": request.form.get("duration", "manual"),
+                "maps": request.form.getlist("maps"),
+                "fulfilment": request.form.get("fulfilment", "admin"),
+                "enabled": "enabled" in request.form,
+            }
+            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/events", payload)
+            flash("Event offer saved." if result.get("ok") else result.get("error", "Could not save event offer."),
+                  "success" if result.get("ok") else "warning")
+        elif action == "delete":
+            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/events", {
+                "action": "delete", "offer_id": request.form.get("offer_id", "")})
+            flash("Event offer removed." if result.get("ok") else result.get("error", "Could not remove offer."),
+                  "success" if result.get("ok") else "warning")
+        elif action == "order_status":
+            order_id = request.form.get("order_id", "")
+            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/events/orders/{order_id}", {
+                "status": request.form.get("status", "preparing"),
+                "note": request.form.get("note", "")})
+            flash("Event order updated." if result.get("ok") else result.get("error", "Could not update order."),
+                  "success" if result.get("ok") else "warning")
+        return redirect(url_for("dayz_events_manager"))
+    data = bot_api_get(f"/api/dashboard/dayz/{guild_id}/events") or {}
+    return render_template("dayz/events.html", dayz=settings,
+        offers=data.get("offers", []), orders=data.get("orders", []),
+        maps=data.get("maps", ["Chernarus", "Livonia", "Sakhal", "Nasdara"]),
+        durations=data.get("durations", ["one_reset", "1_hour", "6_hours", "12_hours", "24_hours", "manual"]),
+        dayz_tab="events")
+
+
 @app.route("/member-shop", methods=["GET"])
 @login_required
 def member_shop_directory():
