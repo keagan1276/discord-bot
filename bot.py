@@ -1704,6 +1704,8 @@ def _dz_leaderboard_embed(guild_id, config):
         row = by_name.setdefault(str(player_name).casefold(), {"name": str(player_name), "kills": 0, "deaths": 0, "current_life_seconds": 0, "longest_life_seconds": 0})
         row["kills"] = max(int(row.get("kills", 0) or 0), int(legacy.get("kills", 0) or 0))
         row["deaths"] = max(int(row.get("deaths", 0) or 0), int(legacy.get("deaths", 0) or 0))
+        row["pve_deaths"] = max(int(row.get("pve_deaths", 0) or 0), int(legacy.get("pve_deaths", 0) or 0))
+        row["longest_kill"] = max(float(row.get("longest_kill", 0) or 0), float(legacy.get("longest_kill", 0) or 0))
     records = list(by_name.values())
     embed = discord.Embed(
         title=f"🏆 {str(config.get('leaderboard_title') or 'DayZ Server Leaderboard')[:230]}",
@@ -1712,6 +1714,12 @@ def _dz_leaderboard_embed(guild_id, config):
     )
     top_kills = sorted(records, key=lambda r: int(r.get("kills", 0)), reverse=True)[:5]
     top_deaths = sorted(records, key=lambda r: int(r.get("deaths", 0)), reverse=True)[:5]
+    top_pve_deaths = sorted(records, key=lambda r: int(r.get("pve_deaths", 0)), reverse=True)[:5]
+    top_longest_kills = sorted(
+        (r for r in records if float(r.get("longest_kill", 0) or 0) > 0),
+        key=lambda r: float(r.get("longest_kill", 0) or 0),
+        reverse=True,
+    )[:5]
     top_alive = sorted(records, key=lambda r: int(r.get("current_life_seconds", 0)), reverse=True)[:5]
     def ranking(rows, value):
         return "\n".join(
@@ -1720,6 +1728,12 @@ def _dz_leaderboard_embed(guild_id, config):
         ) or "No stats recorded yet."
     embed.add_field(name="☠️ Top Kills", value=ranking(top_kills, lambda r: int(r.get("kills", 0))), inline=True)
     embed.add_field(name="💀 Top Deaths", value=ranking(top_deaths, lambda r: int(r.get("deaths", 0))), inline=True)
+    embed.add_field(name="🧟 Top PvE Deaths", value=ranking(top_pve_deaths, lambda r: int(r.get("pve_deaths", 0))), inline=True)
+    embed.add_field(
+        name="🎯 Longest Kills",
+        value=ranking(top_longest_kills, lambda r: f"{float(r.get('longest_kill', 0)):.1f} m"),
+        inline=True,
+    )
     links = dayz_guild_data(guild_id).get("player_links", {})
     balances = get_bank(guild_id)
     balance_rows = []
