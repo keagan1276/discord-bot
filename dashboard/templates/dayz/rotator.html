@@ -72,10 +72,11 @@
       <div><span class="rotator-kicker">STEP 1 · UPLOAD YOUR FILES</span><h3>Dashboard JSON library</h3></div>
       <p>Upload valid .json files here. They are stored with the bot and kept between restarts.</p>
     </div>
-    <form method="post" enctype="multipart/form-data" class="rotator-group-form">
+    <form method="post" enctype="multipart/form-data" class="rotator-group-form" id="rotatorUploadForm">
       <input type="hidden" name="action" value="upload_json">
       <label>Choose JSON files<input type="file" name="json_files" accept=".json,application/json" multiple required></label>
-      <button class="primary-button" type="submit">Upload JSON files</button>
+      <button class="primary-button" type="submit" id="rotatorUploadButton">Upload JSON files</button>
+      <p id="rotatorUploadStatus" class="rotator-file-message" role="status" aria-live="polite" hidden></p>
     </form>
     <div class="rotator-file-picker">
       <div class="rotator-file-heading">
@@ -171,6 +172,59 @@
 </div>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+  const uploadForm = document.getElementById("rotatorUploadForm");
+  if (uploadForm) {
+    const fileInput = uploadForm.querySelector('input[type="file"]');
+    const uploadButton = document.getElementById("rotatorUploadButton");
+    const status = document.getElementById("rotatorUploadStatus");
+    uploadForm.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const files = Array.from(fileInput.files || []);
+      if (!files.length) {
+        status.hidden = false;
+        status.textContent = "Choose one or more .json files first.";
+        return;
+      }
+      uploadButton.disabled = true;
+      status.hidden = false;
+      const errors = [];
+      let uploaded = 0;
+      for (let index = 0; index < files.length; index++) {
+        const file = files[index];
+        status.textContent = "Uploading " + (index + 1) + " of " + files.length + ": " + file.name;
+        const data = new FormData();
+        data.append("action", "upload_json");
+        data.append("json_files", file, file.name);
+        try {
+          const response = await fetch(window.location.href, {
+            method: "POST",
+            body: data,
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+            credentials: "same-origin"
+          });
+          const result = await response.json();
+          if (!response.ok || !result.ok) {
+            errors.push(file.name + ": " + ((result.errors || [result.error || "Upload failed"])[0]));
+          } else {
+            uploaded += Number(result.uploaded || 0);
+            if (result.errors) errors.push(...result.errors);
+          }
+        } catch (error) {
+          errors.push(file.name + ": " + (error.message || "Network error"));
+        }
+      }
+      if (uploaded && !errors.length) {
+        status.textContent = "Successfully uploaded " + uploaded + " JSON file(s). Refreshing your library…";
+        window.location.reload();
+        return;
+      }
+      status.textContent = (uploaded ? "Uploaded " + uploaded + " file(s). " : "") +
+        (errors.length ? errors.join(" | ") : "No files were uploaded.");
+      status.classList.toggle("is-error", errors.length > 0);
+      uploadButton.disabled = false;
+    });
+  }
+
   const button = document.getElementById("selectAllRotatorFiles");
   const boxes = Array.from(document.querySelectorAll('.rotator-file-list input[name="selected_files"]'));
   const count = document.getElementById("rotatorSelectedCount");
