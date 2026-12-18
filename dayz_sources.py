@@ -447,6 +447,39 @@ def _api_list_files(config, directory):
     return entries
 
 
+def _api_delete_file(config, remote_path):
+    """Delete one exact file through Nitrado's gameserver file-server API."""
+    remote_path = str(remote_path or "").replace("\\", "/").strip()
+    if not remote_path or remote_path.startswith("/") or ".." in remote_path.split("/"):
+        raise ValueError("A safe relative remote file path is required.")
+    token = str(config.get("nitrado_api_token", "")).strip()
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not token or not service_id.isdigit():
+        raise RuntimeError("Nitrado API credentials are not configured.")
+    base = str(config.get("nitrado_api_base", "https://api.nitrado.net")).rstrip("/")
+    query = urllib.parse.urlencode({"path": remote_path})
+    request = urllib.request.Request(
+        f"{base}/services/{service_id}/gameservers/file_server/delete?{query}",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "User-Agent": "PiratesBot-DayZ/1.0",
+        },
+        method="DELETE",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:300]
+        raise RuntimeError(f"Nitrado file delete failed (HTTP {exc.code}): {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Nitrado file delete request failed: {exc}") from exc
+    if not isinstance(payload, dict) or str(payload.get("status", "success")).casefold() not in {"success", "ok"}:
+        raise RuntimeError(str((payload or {}).get("message") or "Nitrado file delete failed."))
+    return True
+
+
 def _api_write_file(config, remote_path, content):
     """Upload UTF-8 content through Nitrado's short-lived file-server token."""
     remote_path = str(remote_path or "").replace("\\", "/").strip()
