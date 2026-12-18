@@ -1,10 +1,26 @@
 import unittest
+
+# Regression coverage for Nitrado restart detection and safe JSON rotation.
 from unittest.mock import patch
 
 import dayz_rotator
 
 
 class DayZRotatorTests(unittest.TestCase):
+    def test_normalizes_nitrado_online_status_variants(self):
+        for status in ("started", "running", "online"):
+            with self.subTest(status=status):
+                self.assertTrue(dayz_rotator.nitrado_status_is_online(status))
+        for status in ("stopped", "offline", "stopping"):
+            with self.subTest(status=status):
+                self.assertFalse(dayz_rotator.nitrado_status_is_online(status))
+
+    def test_detects_restart_when_polling_misses_intermediate_offline_state(self):
+        self.assertTrue(dayz_rotator.nitrado_restart_detected(
+            {"status": "running", "last_status_change": "100"},
+            {"status": "online", "last_status_change": "200"},
+        ))
+
     def test_detects_nitrado_restart_from_stopped_or_restarted_status(self):
         self.assertTrue(dayz_rotator.nitrado_restart_detected(
             {"status": "stopped", "last_status_change": "100"},
@@ -183,11 +199,13 @@ class DayZRotatorTests(unittest.TestCase):
             }
         }
         state = {"managed_paths": [old_mission_path]}
-        with patch("dayz_shop._resolve_remote_delivery_paths", return_value=(config_path, custom_dir)), \\
-             patch.object(dayz_rotator, "list_uploaded_json_files", return_value=[{"name": "Airdrop_A.json"}]), \\
-             patch.object(dayz_rotator, "read_uploaded_json_file", return_value=remote[source_path]), \\
-             patch.object(dayz_rotator.dayz_sources, "_api_download_file", side_effect=download), \\
-             patch.object(dayz_rotator.dayz_sources, "_api_write_file", side_effect=upload):
+        with (
+            patch("dayz_shop._resolve_remote_delivery_paths", return_value=(config_path, custom_dir)),
+            patch.object(dayz_rotator, "list_uploaded_json_files", return_value=[{"name": "Airdrop_A.json"}]),
+            patch.object(dayz_rotator, "read_uploaded_json_file", return_value=remote[source_path]),
+            patch.object(dayz_rotator.dayz_sources, "_api_download_file", side_effect=download),
+            patch.object(dayz_rotator.dayz_sources, "_api_write_file", side_effect=upload),
+        ):
             result = dayz_rotator.execute_rotation(config, state, "12345")
 
         self.assertTrue(result["verified"])

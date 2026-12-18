@@ -7,18 +7,39 @@ import os
 import dayz_sources
 
 
+def normalize_nitrado_status(value):
+    """Normalize Nitrado's status variants to a stable internal vocabulary."""
+    status = str(value or "").strip().casefold().replace("-", "_")
+    aliases = {
+        "running": "started",
+        "online": "started",
+        "offline": "stopped",
+        "shutting down": "shutting_down",
+        "scheduled restart": "scheduled_restart",
+    }
+    return aliases.get(status, status)
+
+
+def nitrado_status_is_online(value):
+    """Return whether a Nitrado status means the game server is online."""
+    return normalize_nitrado_status(value) == "started"
+
+
 def nitrado_restart_detected(previous, current):
-    """Detect a Nitrado server returning to started after a status change."""
+    """Detect a server return even when polling missed the intermediate downtime."""
     previous = previous if isinstance(previous, dict) else {}
     current = current if isinstance(current, dict) else {}
-    previous_status = str(previous.get("status") or "").strip().casefold()
-    current_status = str(current.get("status") or "").strip().casefold()
+    previous_status = normalize_nitrado_status(previous.get("status"))
+    current_status = normalize_nitrado_status(current.get("status"))
     if not previous_status or current_status != "started":
         return False
     if previous_status != "started":
         return True
     previous_change = str(previous.get("last_status_change") or "").strip()
     current_change = str(current.get("last_status_change") or "").strip()
+    # Nitrado can move through downtime between polls. A changed status marker
+    # while the server is started is evidence of a restart even if no offline
+    # state was sampled.
     return bool(previous_change and current_change and previous_change != current_change)
 
 
@@ -29,11 +50,11 @@ def nitrado_reset_starting(previous, current):
     """Recognize Nitrado status transitions that announce an imminent restart."""
     previous = previous if isinstance(previous, dict) else {}
     current = current if isinstance(current, dict) else {}
-    previous_status = str(previous.get("status") or "").strip().casefold()
-    current_status = str(current.get("status") or "").strip().casefold()
+    previous_status = normalize_nitrado_status(previous.get("status"))
+    current_status = normalize_nitrado_status(current.get("status"))
     pre_reset_statuses = {
         "stopping", "restarting", "rebooting", "shutting_down",
-        "shutting down", "stopped", "scheduled_restart", "scheduled restart",
+        "stopped", "scheduled_restart", "installing", "reinstalling",
     }
     return previous_status == "started" and current_status in pre_reset_statuses
 
@@ -442,7 +463,12 @@ def execute_rotation(config, state, guild_id=None):
     if not available_names:
         raise ValueError("Upload at least one JSON file to the dashboard library before enabling rotation.")
 
-    # Use a fresh generation name for every attempt. The currently active files\n    # stay untouched until the new generation is fully uploaded and cfggameplay\n    # has been switched and read back successfully.\n    rotation_id = format(time.time_ns(), "x")\n    managed_paths = []\n    selected_by_group = {}
+    # Use a fresh generation name for every attempt. The currently active files
+    # stay untouched until the new generation is fully uploaded and cfggameplay
+    # has been switched and read back successfully.
+    rotation_id = format(time.time_ns(), "x")
+    managed_paths = []
+    selected_by_group = {}
     announcements = []
     next_groups = next_state.setdefault("groups", {})
     for index, group in enumerate(groups):
