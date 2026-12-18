@@ -4578,6 +4578,191 @@ async def _send_or_edit(channel, config, message_key, *, content=None, embed=Non
 
 
 
+
+# ------------------- PER-GUILD TICKET SYSTEM -------------------
+def load_ticket_settings(guild_id) -> dict:
+    """Load ticket settings scoped to one Discord server."""
+    data = _guild_feature_read(TICKET_FILE, guild_id, {
+        "enabled": True, "guild_id": str(guild_id), "ticket_channel": "",
+        "panel_message_id": "", "selection_type": "buttons", "option_count": 0,
+        "panel": {}, "settings": {}, "options": [],
+    })
+    if not isinstance(data, dict):
+        data = {}
+    data.setdefault("enabled", True)
+    data.setdefault("guild_id", str(guild_id))
+    data.setdefault("ticket_channel", "")
+    data.setdefault("panel_message_id", "")
+    data.setdefault("selection_type", "buttons")
+    data.setdefault("option_count", 0)
+    data.setdefault("panel", {})
+    data.setdefault("settings", {})
+    data.setdefault("options", [])
+    if not isinstance(data["panel"], dict):
+        data["panel"] = {}
+    if not isinstance(data["settings"], dict):
+        data["settings"] = {}
+    if not isinstance(data["options"], list):
+        data["options"] = []
+    panel = data["panel"]
+    panel.setdefault("title", "🎟 Open a Ticket")
+    panel.setdefault("description", "Select the type of ticket you want to open.")
+    panel.setdefault("color", "991111")
+    panel.setdefault("placeholder", "Choose a ticket type...")
+    panel.setdefault("footer", "Pirates Bot Support")
+    panel.setdefault("image_url", "")
+    panel.setdefault("thumbnail_url", "")
+    settings = data["settings"]
+    settings.setdefault("close_message", "🔒 This ticket is now being closed.")
+    settings.setdefault("delete_after_close", True)
+    return data
+
+
+def save_ticket_settings(data: dict, guild_id=None) -> None:
+    """Persist ticket settings without overwriting another server's config."""
+    if not isinstance(data, dict):
+        raise ValueError("Ticket settings must be an object.")
+    target_guild = str(guild_id or data.get("guild_id", "")).strip()
+    if not target_guild.isdigit():
+        raise ValueError("A valid Discord server is required to save ticket settings.")
+    settings = dict(data)
+    settings["guild_id"] = target_guild
+    _guild_feature_write(TICKET_FILE, target_guild, settings)
+
+
+def clean_ticket_channel_name(value: str) -> str:
+    value = str(value or "").lower().strip()
+    value = re.sub(r"[^a-z0-9-]", "-", value)
+    value = re.sub(r"-+", "-", value)
+    return value.strip("-")[:90] or "ticket"
+
+
+def ticket_button_style(value: str):
+    styles = {
+        "blue": discord.ButtonStyle.primary,
+        "green": discord.ButtonStyle.success,
+        "red": discord.ButtonStyle.danger,
+        "grey": discord.ButtonStyle.secondary,
+        "gray": discord.ButtonStyle.secondary,
+    }
+    return styles.get(str(value or "").lower(), discord.ButtonStyle.secondary)
+
+
+def active_ticket_options(guild_id):
+    data = load_ticket_settings(guild_id)
+    return [
+        (index, option)
+        for index, option in enumerate(data.get("options", []))
+        if isinstance(option, dict) and option.get("enabled", True)
+    ]
+
+
+async def create_dashboard_ticket(interaction: discord.Interaction, option_index: int):
+    guild = interaction.guild
+    if guild is None:
+        await interaction.response.send_message(
+            "❌ Tickets can only be opened inside a server.", ephemeral=True
+        )
+        return
+
+    ticket_data = load_ticket_settings(guild.id)
+    options = ticket_data.get("options", [])
+    if option_index < 0 or option_index >= len(options):
+        await interaction.response.send_message(
+            "❌ This ticket option no longer exists.", ephemeral=True
+        )
+        return
+
+    option = options[option_index]
+    if not isinstance(option, dict) or not option.get("enabled", True):
+        await interaction.response.send_message(
+            "❌ This ticket option is currently disabled.", ephemeral=True
+        )
+        return
+
+    user = interaction.user
+    ticket_topic = f"pirates-ticket:{option_index}:{user.id}"
+    existing_ticket = discord.utils.find(
+        lambda channel: isinstance(channel, discord.TextChannel)
+        and channel.topic == ticket_topic,
+        guild.text_channels,
+    )
+    if existing_ticket:
+        await interaction.response.send_message(
+            f"❌ You already have this ticket open: {existing_ticket.mention}",
+            ephemeral=True,
+        )
+        return
+
+    category = None
+    category_id = str(option.get("category_id") or ticket_data.get("category_id") or "").strip()
+    if category_id.isdigit():
+        candidate = guild.get_channel(int(category_id))
+        if isinstance(candidate, discord.CategoryChannel):
+            category = candidate
+    if category is None:
+        category_name = str(option.get("category_name") or "Tickets").strip() or "Tickets"
+        category = discord.utils.get(guild.categories, name=category_name)
+        if category is None:
+            category = await guild.create_category(
+                category_name, reason="Ticket category created by the dashboard ticket system"
+            )
+
+    overwrites = {
+        guild.default_role: discord.PermissionOverwrite(view_channel=False),
+        user: discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, read_message_history=True,
+            attach_files=True,
+        ),
+    }
+    bot_member = guild.me
+    if bot_member is not None:
+        overwrites[bot_member] = discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, read_message_history=True,
+            manage_channels=True, manage_messages=True,
+        )
+
+    staff_role_id = str(option.get("staff_role_id") or ticket_data.get("staff_role_id") or "").strip()
+    staff_role = guild.get_role(int(staff_role_id)) if staff_role_id.isdigit() else None
+    if staff_role is not None:
+        overwrites[staff_role] = discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, read_message_history=True,
+            manage_messages=True,
+        )
+
+    prefix = clean_ticket_channel_name(option.get("channel_prefix") or option.get("name") or "ticket")
+    channel_name = clean_ticket_channel_name(f"{prefix}-{user.display_name}")
+    channel = await guild.create_text_channel(
+        name=channel_name, category=category, topic=ticket_topic,
+        overwrites=overwrites,
+        reason=f"{option.get('name', 'Ticket')} opened by {user}",
+    )
+
+    opening_message = str(option.get(
+        "opening_message",
+        "Welcome {user}. Please explain how we can help with your {type} ticket.",
+    ))
+    opening_message = opening_message.replace("{user}", user.mention).replace(
+        "{type}", str(option.get("name", "Ticket"))
+    )
+    embed = discord.Embed(
+        title=f"{option.get('emoji') or '🎟'} {option.get('name', 'Ticket')}",
+        description=opening_message,
+        colour=parse_colour(option.get("embed_color", "991111")),
+    )
+    embed.add_field(name="Opened by", value=user.mention, inline=True)
+    embed.add_field(name="Ticket type", value=str(option.get("name", "Ticket")), inline=True)
+    embed.set_footer(text="Use the button below when the ticket is resolved.")
+
+    mentions = [user.mention]
+    if staff_role is not None:
+        mentions.append(staff_role.mention)
+    await channel.send(content=" ".join(mentions), embed=embed, view=CloseTicketView())
+    await interaction.response.send_message(
+        f"✅ Your ticket was created: {channel.mention}", ephemeral=True
+    )
+
+
 async def apply_dashboard_feature(feature, guild_id=None):
     if feature == "dayz":
         if not str(guild_id or "").isdigit():
@@ -5904,8 +6089,17 @@ async def on_ready():
             bot.add_view(RulesMenuView(guild.id))
         bot.add_view(CloseTicketView())
 
-        # Ticket settings helpers are not part of this bot build; do not
-        # let optional ticket-view registration block command synchronization.
+        # Re-register each server's persistent ticket panel after restarts.
+        for guild in bot.guilds:
+            try:
+                ticket_data = load_ticket_settings(guild.id)
+                if ticket_data.get("enabled", True):
+                    if str(ticket_data.get("selection_type", "buttons")).lower() == "dropdown":
+                        bot.add_view(TicketDropdownView(guild.id))
+                    elif active_ticket_options(guild.id):
+                        bot.add_view(TicketButtonsView(guild.id))
+            except Exception as error:
+                print(f"Ticket view registration failed for guild {guild.id}: {error}")
 
         bot._persistent_views_registered = True
 
