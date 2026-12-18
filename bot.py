@@ -3214,17 +3214,6 @@ async def economy_payouts(interaction: discord.Interaction, game: app_commands.C
 
 
 # ---------- JSON HELPERS ----------
-def load_jobs():
-    try:
-        with open(JOB_FILE, "r") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return {}
-
-def save_jobs(data):
-    with open(JOB_FILE, "w") as f:
-        json.dump(data, f, indent=4)
-
 def load_activity():
     try:
         with open(ACTIVITY_FILE, "r") as f:
@@ -4751,7 +4740,7 @@ BOT / DASHBOARD SETUP:
   selected and DayZ Discord Bot can view those channels/roles.
 - Settings are server-specific.
 - The dashboard can configure Welcome, Tickets, Rules, Reaction Roles,
-  Moderation, Embeds, Polls, Giveaways, Economy, Jobs, Command Permissions,
+  Moderation, Embeds, Polls, Giveaways, Economy, Command Permissions,
   DayZ and the other enabled Discord modules.
 - `DASHBOARD_API_KEY` must match between the bot and dashboard services.
 - `BOT_API_URL` on the dashboard must point to the bot API service.
@@ -7451,7 +7440,6 @@ def _guild_economy_settings(guild_id):
     """Load economy settings from the selected Discord server's dashboard file."""
     gid = str(guild_id or "").strip()
     defaults = {
-        "work": {"min_reward": 10, "max_reward": 100, "cooldown": 600},
         "crime": {"success_chance": 50, "min_reward": 50, "max_reward": 250, "fail_loss": 50, "cooldown": 900},
         "rob": {"success_chance": 40, "min_reward": 10, "max_reward": 100, "fail_loss": 50, "cooldown": 900},
         "blackjack": {"min_bet": 10, "max_bet": 1000, "cooldown": 45},
