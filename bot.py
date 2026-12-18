@@ -1755,10 +1755,47 @@ def _dz_leaderboard_embed(guild_id, config):
     return embed
 
 
+def _dz_map_image_source(map_name):
+    name = str(map_name or "Chernarus").casefold()
+    if "livonia" in name or "enoch" in name:
+        return "https://raw.githubusercontent.com/Samg381/DayZ-Map-DL/main/maps/DayZ_1.19.0_livonia_map_32x32_sat.jpg"
+    if "sakhal" in name:
+        return "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/Sakhal/map.png"
+    if "nasdara" in name or "badlands" in name:
+        return "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/Nasdara/map.png"
+    return "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/ChernarusPlus/map.png"
+
+
+def _dz_load_map_base(map_name, size):
+    from PIL import Image
+    source = _dz_map_image_source(map_name)
+    cache_dir = os.path.join("/tmp", "dayz-map-cache")
+    os.makedirs(cache_dir, exist_ok=True)
+    cache_name = hashlib.sha256(source.encode("utf-8")).hexdigest()[:16] + ".jpg"
+    cache_path = os.path.join(cache_dir, cache_name)
+    if not os.path.isfile(cache_path) or os.path.getsize(cache_path) < 10000:
+        request = urllib.request.Request(source, headers={"User-Agent": "DayZ-Discord-Bot/1.0"})
+        with urllib.request.urlopen(request, timeout=25) as response:
+            raw = response.read(25 * 1024 * 1024 + 1)
+        if len(raw) > 25 * 1024 * 1024:
+            raise ValueError("DayZ map image is larger than the 25 MB safety limit.")
+        with open(cache_path, "wb") as handle:
+            handle.write(raw)
+    with Image.open(cache_path) as source_image:
+        base = source_image.convert("RGB")
+        # The official terrain exports are square and cover the playable world.
+        return base.resize((size, size), Image.Resampling.LANCZOS)
+
+
 def _dz_heatmap_image(guild_id, config):
     from PIL import Image, ImageDraw
     size = 900
-    image = Image.new("RGB", (size, size), "#101815")
+    map_name = config.get("map_name", "Chernarus")
+    try:
+        image = _dz_load_map_base(map_name, size)
+    except Exception as error:
+        print(f"Could not load DayZ terrain map {map_name}: {error}")
+        image = Image.new("RGB", (size, size), "#18251c")
     draw = ImageDraw.Draw(image, "RGBA")
     map_size = max(1.0, float(config.get("map_size", 15360) or 15360))
     for step in range(0, size, 45):
@@ -1788,9 +1825,10 @@ def _dz_heatmap_image(guild_id, config):
         draw.ellipse((x-radius-5, y-radius-5, x+radius+5, y+radius+5), fill=(*colour[:3], 35))
         draw.ellipse((x-radius, y-radius, x+radius, y+radius), fill=colour, outline=(245, 245, 245, 190), width=1)
         counts[kind] += 1
-    draw.rectangle((18, 18, 420, 82), fill=(5, 10, 8, 210), outline=(180, 200, 185, 75))
-    draw.text((30, 28), f"{config.get('map_name', 'DayZ')} • logged coordinates", fill=(235, 240, 232, 255))
-    draw.text((30, 51), f"Kill {counts['kill']}  Activity {counts['activity']}  Death {counts['death']}", fill=(220, 225, 220, 255))
+    draw.rectangle((18, 18, 470, 88), fill=(5, 10, 8, 215), outline=(230, 235, 230, 130), width=1)
+    draw.text((30, 27), f"{map_name} • DayZ terrain map", fill=(255, 255, 255, 255))
+    draw.text((30, 49), f"Kill {counts['kill']}  Activity {counts['activity']}  Death {counts['death']}", fill=(255, 255, 255, 255))
+    draw.text((30, 69), "Terrain image: Bohemia Interactive / iZurvive", fill=(235, 235, 235, 255))
     buffer = io.BytesIO()
     image.save(buffer, format="PNG", optimize=True)
     buffer.seek(0)
