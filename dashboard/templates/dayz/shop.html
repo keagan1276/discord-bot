@@ -65,11 +65,27 @@
 </section>
 
 <section class="integration-panel">
+  <h2>Add a rental listing</h2>
+  <p class="integration-help">Rentals are paid orders for admin fulfilment. They do not spawn an object automatically; admins confirm the handover and track the agreed rental period.</p>
+  <form method="post" class="content-grid two">
+    <input type="hidden" name="action" value="add_rental">
+    <label>Rental name<input name="rental_name" maxlength="100" required placeholder="e.g. Vehicle rental"></label>
+    <label>Price (coins)<input name="price" type="number" min="1" step="1" required></label>
+    <label>Category<input name="rental_category" maxlength="80" value="Rentals"></label>
+    <label>Rental duration<select name="rental_duration"><option value="1_hour">1 hour</option><option value="6_hours">6 hours</option><option value="12_hours">12 hours</option><option value="24_hours" selected>24 hours</option><option value="7_days">7 days</option><option value="30_days">30 days</option></select></label>
+    <label>Stock (-1 = unlimited)<input name="stock" type="number" min="-1" step="1" value="-1"></label>
+    <label>Description<input name="description" maxlength="500" placeholder="What is included in the rental"></label>
+    <label><input type="checkbox" name="enabled" checked> Available for purchase</label>
+    <div><button type="submit">Add rental</button></div>
+  </form>
+</section>
+
+<section class="integration-panel">
   <h2>Current shop catalogue</h2>
   {% for item in shop['items'] %}
     <div class="dayz-list-row">
       <div>
-        <strong>{{ item.name }}{% if item.type == "pack" %} <span class="integration-help">· PACK</span>{% endif %}</strong>
+        <strong>{{ item.name }}{% if item.type == "pack" %} <span class="integration-help">· PACK</span>{% elif item.type == "rental" %} <span class="integration-help">· RENTAL {{ item.rental_duration|replace("_"," ") }}</span>{% endif %}</strong>
         <div class="integration-help">{{ item.category }} · {{ item.price }} coins · {% if item.stock == -1 %}Unlimited stock{% else %}{{ item.stock }} in stock{% endif %} · {% if item.who_can_buy == "admin" %}Admin only{% else %}Everyone{% endif %} · {% if item.enabled %}Available{% else %}Disabled{% endif %}</div>
         {% if item.type == "pack" %}
           <ul class="integration-help">{% for component in item.components %}<li>{{ component.quantity }} × {{ component.name }} <code>{{ component.classname }}</code></li>{% endfor %}</ul>
