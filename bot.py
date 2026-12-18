@@ -1798,10 +1798,6 @@ def _dz_heatmap_image(guild_id, config):
         image = Image.new("RGB", (size, size), "#18251c")
     draw = ImageDraw.Draw(image, "RGBA")
     map_size = max(1.0, float(config.get("map_size", 15360) or 15360))
-    for step in range(0, size, 45):
-        draw.line((step, 0, step, size), fill=(190, 210, 190, 22), width=1)
-        draw.line((0, step, size, step), fill=(190, 210, 190, 22), width=1)
-    draw.rectangle((1, 1, size - 2, size - 2), outline=(180, 200, 185, 90), width=2)
     points = dayz_heatmap_data(guild_id, limit=2000)
     palette = {
         "kill": (255, 65, 55, 220),
