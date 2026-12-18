@@ -205,7 +205,7 @@ def register_music_commands(bot):
             return
         reason = getattr(payload, "reason", "")
         reason = str(getattr(reason, "value", reason)).casefold().replace("_", "")
-        if reason not in {"finished", "stopped", "loadfailed"}:
+        if reason not in {"finished", "stopped"}:
             return
         ended = getattr(payload, "original", None) or payload.track
         current = player.current
@@ -237,7 +237,16 @@ def register_music_commands(bot):
             ) if part
         ).strip()
         try:
-            if fallback_query and getattr(getattr(failed, "source", None), "name", "") == "youtube":
+            source_value = getattr(failed, "source", None)
+            source_name = str(getattr(source_value, "name", source_value) or "").casefold()
+            log.info(
+                "Failed track source in guild %s: %r (normalized=%s)",
+                player.guild.id, source_value, source_name,
+            )
+            # Always try JioSaavn for a failed track. Wavelink versions expose
+            # source as either a string or an enum, so do not gate fallback on
+            # a particular representation of the source field.
+            if fallback_query:
                 alternatives = await asyncio.wait_for(
                     wavelink.Playable.search(fallback_query, source="jssearch"),
                     timeout=SEARCH_TIMEOUT,
