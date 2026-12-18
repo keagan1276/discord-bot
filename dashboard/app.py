@@ -3632,7 +3632,16 @@ def dayz_map():
     active=[x for x in b.get("guilds",{}).get(str(gid),{}).get("items",[]) if x.get("status")=="active"]
     heatmap_response=bot_api_get(f"/api/dayz/heatmap/{gid}") or {}
     heatmap=heatmap_response.get("points",[]) if isinstance(heatmap_response,dict) else []
-    return render_template("dayz/map.html",dayz=s,positions=positions,events=events,bounties=active,heatmap=heatmap,dayz_tab="map")
+    map_name=str(s.get("map_name","Chernarus")).casefold()
+    if "livonia" in map_name or "enoch" in map_name:
+        map_image_url="https://raw.githubusercontent.com/Samg381/DayZ-Map-DL/main/maps/DayZ_1.19.0_livonia_map_32x32_sat.jpg"
+    elif "sakhal" in map_name:
+        map_image_url="https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/Sakhal/map.png"
+    elif "nasdara" in map_name or "badlands" in map_name:
+        map_image_url="https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/Nasdara/map.png"
+    else:
+        map_image_url="https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/ChernarusPlus/map.png"
+    return render_template("dayz/map.html",dayz=s,positions=positions,events=events,bounties=active,heatmap=heatmap,map_image_url=map_image_url,dayz_tab="map")
 
 @app.route("/integrations/dayz/stats")
 def dayz_stats_dashboard():
