@@ -43,7 +43,7 @@ def nitrado_restart_detected(previous, current):
     return bool(previous_change and current_change and previous_change != current_change)
 
 
-ROTATION_SETTLE_DELAY_SECONDS = 2 * 60
+ROTATION_SETTLE_DELAY_SECONDS = 0
 
 
 def nitrado_reset_starting(previous, current):
@@ -60,7 +60,7 @@ def nitrado_reset_starting(previous, current):
 
 
 def queue_rotation_after_reset(state, reset_at, delay=ROTATION_SETTLE_DELAY_SECONDS):
-    """Queue rotation for shortly after Nitrado confirms the server is back online."""
+    """Queue rotation immediately after Nitrado reports the reset has started."""
     state["pending_rotation"] = True
     state["pending_rotation_at"] = float(reset_at) + delay
     state["last_reset_detected_at"] = float(reset_at)
@@ -68,7 +68,7 @@ def queue_rotation_after_reset(state, reset_at, delay=ROTATION_SETTLE_DELAY_SECO
 
 
 def rotation_due(state, now):
-    """Initial activation runs immediately; later rotations wait for the post-reset startup delay."""
+    """Initial activation runs immediately; later rotations wait for the next reset window."""
     state = state if isinstance(state, dict) else {}
     if not state.get("initialized"):
         return True
