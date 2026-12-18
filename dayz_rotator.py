@@ -43,7 +43,7 @@ def nitrado_restart_detected(previous, current):
     return bool(previous_change and current_change and previous_change != current_change)
 
 
-ROTATION_SETTLE_DELAY_SECONDS = 0
+ROTATION_SETTLE_DELAY_SECONDS = 2 * 60
 
 
 def nitrado_reset_starting(previous, current):
