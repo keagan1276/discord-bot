@@ -325,13 +325,13 @@ def register_music_commands(bot):
             self.add_item(SongSelect(tracks, requester_id))
 
     async def search_tracks(query):
-        """Resolve Deezer/SoundCloud links; search Deezer first, then SoundCloud."""
+        """Resolve JioSaavn/SoundCloud links; search JioSaavn first."""
         if _is_url(query):
             host = (urlparse(query).hostname or "").lower()
-            is_deezer = host == "deezer.com" or host.endswith(".deezer.com") or host == "dzr.page.link"
+            is_jiosaavn = host == "jiosaavn.com" or host.endswith(".jiosaavn.com")
             is_soundcloud = host == "soundcloud.com" or host.endswith(".soundcloud.com")
-            if not (is_deezer or is_soundcloud):
-                raise ValueError("Please use a Deezer or SoundCloud link. YouTube links are not supported.")
+            if not (is_jiosaavn or is_soundcloud):
+                raise ValueError("Please use a JioSaavn or SoundCloud link. YouTube links are not supported.")
             result = await asyncio.wait_for(
                 wavelink.Playable.search(query), timeout=SEARCH_TIMEOUT
             )
@@ -341,7 +341,7 @@ def register_music_commands(bot):
             return "direct", tracks[:1]
 
         searches = (
-            ("Deezer", wavelink.Playable.search("dzsearch:" + query)),
+            ("JioSaavn", wavelink.Playable.search("jssearch:" + query)),
             ("SoundCloud", wavelink.Playable.search(query, source=wavelink.TrackSource.SoundCloud)),
         )
         results = await asyncio.gather(
@@ -392,7 +392,7 @@ def register_music_commands(bot):
             kind, tracks = await search_tracks(song.strip())
             if not tracks:
                 return await interaction.followup.send(
-                    "I couldn't find a playable track. Try another title or a Deezer/SoundCloud link.",
+                    "I couldn't find a playable track. Try another title or a JioSaavn/SoundCloud link.",
                     ephemeral=True,
                 )
             player = await connect_member(interaction)
