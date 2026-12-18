@@ -3560,7 +3560,7 @@ def dayz_shop():
             return redirect(url_for("dayz_shop"))
         current_shop = current.get("shop", {})
         shop_settings = dict(current_shop.get("settings", {}))
-        items = [item for item in current_shop.get("items", []) if item.get("type") != "rental"]
+        items = list(current_shop.get("items", []))
 
         if action == "save_settings":
             shop_settings["enabled"] = "shop_enabled" in request.form
@@ -3636,14 +3636,14 @@ def dayz_shop():
     if not response.get("ok") or not catalogue_response.get("ok"):
         flash("Could not load the shop from the bot. Check the dashboard-to-bot connection.", "warning")
     shop = response.get("shop", {"settings": {"enabled": False}, "items": []})
-    shop["items"] = [item for item in shop.get("items", []) if item.get("type") != "rental"]
+    shop["items"] = list(shop.get("items", []))
     shop_settings = shop.get("settings", {})
     shop_settings.setdefault("enabled", False)
     shop_settings.setdefault("title", "DayZ Online Shop")
     shop_settings.setdefault("description", "Buy DayZ items using your shared bot economy.")
     orders = response.get("orders", [])
     catalog = catalogue_response.get("categories", {})
-    categories = sorted(set(catalog.keys()) | set(shop_settings.get("categories", [])))
+    categories = sorted(category for category in (set(catalog.keys()) | set(shop_settings.get("categories", []))) if str(category).casefold() != "rentals")
     return render_template(
         "dayz/shop.html", dayz=settings, shop=shop,
         shop_settings=shop_settings, categories=categories,
