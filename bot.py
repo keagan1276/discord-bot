@@ -635,6 +635,7 @@ def run_web():
 print("BOT FILE STARTED")
 # ------------------- Bot Setup -------------------
 intents = discord.Intents.default()
+intents.voice_states = True
 intents.message_content = True
 intents.members = True
 
@@ -3005,6 +3006,12 @@ async def on_guild_role_delete(role):
 
 @bot.event
 async def on_voice_state_update(member, before, after):
+    if bot.user and member.id == bot.user.id:
+        print(
+            "BOT VOICE STATE UPDATE:",
+            "before=", before.channel.id if before.channel else None,
+            "after=", after.channel.id if after.channel else None,
+        )
     before_id = str(before.channel.id) if before.channel else ""
     after_id = str(after.channel.id) if after.channel else ""
 
