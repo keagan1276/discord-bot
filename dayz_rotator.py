@@ -535,6 +535,20 @@ def execute_rotation(config, state, guild_id=None):
     if active_rotator_entries != managed_paths:
         raise RuntimeError("Nitrado cfggameplay.json does not contain exactly the selected active group files.")
 
+    # The new cfggameplay.json is now verified. Remove only the exact
+    # dpp_rotator_*.json files previously owned by this rotator from custom/.
+    cleanup_failed = []
+    for old_path in dict.fromkeys(state.get("managed_paths", [])):
+        try:
+            old_name = posixpath.basename(str(old_path).replace("\\\\", "/"))
+            if old_name.startswith("dpp_rotator_") and old_name.lower().endswith(".json"):
+                dayz_sources._api_delete_file(
+                    config, posixpath.join(remote_custom_directory, old_name)
+                )
+        except Exception as cleanup_error:
+            cleanup_failed.append(f"{old_path}: {str(cleanup_error)[:180]}")
+    next_state["cleanup_pending_paths"] = cleanup_failed
+
     next_state["managed_paths"] = managed_paths
     next_state["last_selected"] = selected_by_group
     next_state["last_run_at"] = time.time()
