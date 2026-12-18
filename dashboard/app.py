@@ -499,7 +499,7 @@ def callback():
         "avatar": user.get("avatar"),
     }
     session["manageable_guilds"] = guilds
-    session["member_guild_ids"] = [str(guild.get("id")) for guild in all_user_guilds]
+    session["member_guild_ids"] = [str(guild.get("id")) for guild in all_user_guilds]\n    session["member_guilds"] = all_user_guilds
 
     return redirect(url_for("servers"))
 
@@ -3608,6 +3608,15 @@ def dayz_shop():
         shop_settings=shop_settings, categories=categories,
         catalog=catalog, orders=orders, dayz_tab="shop"
     )
+
+
+@app.route("/member-shop", methods=["GET"])
+@login_required
+def member_shop_directory():
+    member_ids = set(session.get("member_guild_ids", []))
+    bot_guilds = api_json("/api/guilds", [])
+    available = [g for g in bot_guilds if str(g.get("id")) in member_ids]
+    return render_template("member_shop_directory.html", guilds=available)
 
 
 @app.route("/member-shop/<guild_id>", methods=["GET"])
