@@ -13,6 +13,7 @@ import wavelink
 log = logging.getLogger("pirates.music")
 _sessions = {}
 _locks = defaultdict(asyncio.Lock)
+_voice_locks = defaultdict(asyncio.Lock)
 MAX_QUEUE = 100
 SEARCH_TIMEOUT = 20
 
@@ -109,32 +110,44 @@ def register_music_commands(bot):
             await reply(interaction, "The music server is reconnecting. Please try again in a moment.")
             return None
 
-        voice = interaction.guild.voice_client
-        try:
-            if isinstance(voice, wavelink.Player) and voice.connected:
-                if voice.channel != channel:
-                    if voice.current is not None:
-                        await reply(interaction, "I'm already playing in another voice channel. Use /stop there first.")
-                        return None
-                    await voice.move_to(channel)
-                return voice
-            if voice is not None:
-                try:
-                    await voice.disconnect(force=True)
-                except Exception:
-                    log.warning("Could not clear stale voice session.", exc_info=True)
-            player = await channel.connect(
-                cls=wavelink.Player, timeout=30, reconnect=True, self_deaf=True
-            )
-            player.inactive_timeout = 180
-            return player
-        except discord.Forbidden:
-            await reply(interaction, "Discord denied my voice connection. Check my Connect and Speak permissions.")
-            return None
-        except Exception:
-            log.exception("Voice connection failed in guild %s", interaction.guild_id)
-            await reply(interaction, "I couldn't connect to voice chat. Please try /join again.")
-            return None
+        # Serialize all /join, /play and search-menu connection attempts per guild.
+        # Concurrent channel.connect() calls race Discord's two-part voice handshake
+        # (VOICE_STATE_UPDATE and VOICE_SERVER_UPDATE) and can time out each other.
+        async with _voice_locks[interaction.guild_id]:
+            voice = interaction.guild.voice_client
+            try:
+                if isinstance(voice, wavelink.Player) and voice.connected:
+                    if voice.channel != channel:
+                        if voice.current is not None:
+                            await reply(interaction, "I'm already playing in another voice channel. Use /stop there first.")
+                            return None
+                        await voice.move_to(channel)
+                    return voice
+                if voice is not None:
+                    try:
+                        await voice.disconnect(force=True)
+                    except Exception:
+                        log.warning("Could not clear stale voice session.", exc_info=True)
+                log.info(
+                    "Starting voice handshake for guild %s in channel %s",
+                    interaction.guild_id, channel.id,
+                )
+                player = await channel.connect(
+                    cls=wavelink.Player, timeout=45, reconnect=True, self_deaf=True
+                )
+                player.inactive_timeout = 180
+                log.info(
+                    "Voice handshake completed for guild %s in channel %s",
+                    interaction.guild_id, channel.id,
+                )
+                return player
+            except discord.Forbidden:
+                await reply(interaction, "Discord denied my voice connection. Check my Connect and Speak permissions.")
+                return None
+            except Exception:
+                log.exception("Voice connection failed in guild %s", interaction.guild_id)
+                await reply(interaction, "I couldn't connect to voice chat. Please try /join again.")
+                return None
 
     async def announce(guild_id, message):
         channel = _state(guild_id)["text_channel"]
