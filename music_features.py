@@ -335,11 +335,13 @@ def register_music_commands(bot):
             tracks = list(result or [])
             return "direct", tracks[:1]
 
-        # The Lavalink plugin's regular YouTube search is backed by several
-        # playback-capable clients. Avoid ytmsearch here: it requires a
-        # separate MUSIC search client, which this Lavalink instance does not
-        # currently initialise reliably.
-        sources = (("YouTube", wavelink.TrackSource.YouTube),)
+        # Prefer SoundCloud because YouTube is currently enforcing login on
+        # this Lavalink host. Keep YouTube as a fallback for tracks that are
+        # available without authentication.
+        sources = (
+            ("SoundCloud", wavelink.TrackSource.SoundCloud),
+            ("YouTube", wavelink.TrackSource.YouTube),
+        )
         results = await asyncio.gather(
             *(
                 asyncio.wait_for(
@@ -376,8 +378,8 @@ def register_music_commands(bot):
         _state(interaction.guild_id)["text_channel"] = interaction.channel
         await reply(interaction, f"🏴‍☠️ Joined {player.channel.name}. Use /play to search for music.")
 
-    @bot.tree.command(name="play", description="Play a song or playlist, or search YouTube")
-    @app_commands.describe(song="Song title, artist, or a YouTube link")
+    @bot.tree.command(name="play", description="Play a song or playlist, or search for music")
+    @app_commands.describe(song="Song title, artist, or a music link")
     async def music_play(interaction: discord.Interaction, song: str):
         if not await in_guild(interaction):
             return
@@ -391,7 +393,7 @@ def register_music_commands(bot):
             kind, tracks = await search_tracks(song.strip())
             if not tracks:
                 return await interaction.followup.send(
-                    "I couldn't find a playable track. Try a different title or a YouTube link.",
+                    "I couldn't find a playable track. Try another title or a SoundCloud link.",
                     ephemeral=True,
                 )
             player = await connect_member(interaction)
