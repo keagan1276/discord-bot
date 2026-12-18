@@ -18,7 +18,7 @@
     {% for h in heatmap|default([]) %}
       {% if h.x is defined and h.z is defined %}
         {% set dot_color = '#459fff' if h.type == 'activity' else ('#b95aff' if h.type == 'death' else '#ff5145') %}
-        <div class="dayz-map-dot" style="left:{{ (h.x/dayz.map_size*100)|round(2) }}%;top:{{ (100-h.z/dayz.map_size*100)|round(2) }}%;background:{{ dot_color }};width:{% if h.type == 'activity' %}7px{% else %}11px{% endif %};height:{% if h.type == 'activity' %}7px{% else %}11px{% endif %};box-shadow:0 0 12px {{ dot_color }}" title="{{ h.type|default('kill')|capitalize }}: {{ h.player|default(h.killer|default('')) }} {{ h.victim|default('') }} ({{ h.weapon|default('') }})"></div>
+        <div class="dayz-map-dot" style="left:{{ ((h.x/dayz.map_size*100) + (0.6 if h.type == 'death' else (-0.6 if h.type == 'activity' else 0))|round(2) }}%;top:{{ ((100-h.z/dayz.map_size*100) + (-0.5 if h.type == 'death' else (0.5 if h.type == 'activity' else 0))|round(2) }}%;background:{{ dot_color }};width:{% if h.type == 'activity' %}7px{% else %}11px{% endif %};height:{% if h.type == 'activity' %}7px{% else %}11px{% endif %};box-shadow:0 0 12px {{ dot_color }}" title="{{ h.type|default('kill')|capitalize }}: {{ h.player|default(h.killer|default('')) }} {{ h.victim|default('') }} ({{ h.weapon|default('') }})"></div>
       {% endif %}
     {% endfor %}
     {% for p in positions %}
