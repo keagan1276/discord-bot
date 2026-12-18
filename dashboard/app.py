@@ -395,8 +395,14 @@ def protect_dashboard():
         else None
     )
 
+    member_guild_endpoints = {
+        "member_shop",
+        "member_shop_bounties",
+        "member_shop_checkout",
+    }
     if (
         guild_id
+        and endpoint not in member_guild_endpoints
         and not can_manage_guild(guild_id)
     ):
         abort(403)
