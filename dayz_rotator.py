@@ -421,7 +421,20 @@ def execute_rotation(config, state, guild_id=None):
         if isinstance(group, dict) and group.get("enabled")
     ]
     if not active_groups:
-        return {"ok": False, "message": "No event groups are enabled. Enable at least one group to rotate."}
+        # A deliberately fully-paused setup is a valid state: leave the live
+        # config untouched and keep every group's saved cursor exactly as-is.
+        return {
+            "ok": True,
+            "config_file": settings.get("config_file", ""),
+            "managed_paths": list((state or {}).get("managed_paths", [])),
+            "selected": {},
+            "announcements": [],
+            "verified": True,
+            "paused": True,
+            "message": "All event groups are paused; no files or group positions were changed.",
+            "active_groups": [],
+            "active_file_count": 0,
+        }
 
     config_path, remote_custom_directory = dayz_shop._resolve_remote_delivery_paths(config, settings)
     current_gameplay = dayz_sources._api_download_file(config, config_path)
