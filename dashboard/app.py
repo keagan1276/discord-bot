@@ -3568,7 +3568,7 @@ def dayz_shop():
             shop_settings["description"] = request.form.get("shop_description", "").strip()[:500]
             shop_settings["categories"] = list(dict.fromkeys(
                 value.strip()[:80] for value in request.form.get("shop_categories", "").split(",")
-                if value.strip() and value.strip().casefold() != "rentals"
+                if value.strip()
             ))[:30]
             result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items})
             flash("Shop settings saved." if result.get("ok") else result.get("error", "Could not save shop settings."), "success" if result.get("ok") else "warning")
@@ -3643,7 +3643,7 @@ def dayz_shop():
     shop_settings.setdefault("description", "Buy DayZ items using your shared bot economy.")
     orders = response.get("orders", [])
     catalog = catalogue_response.get("categories", {})
-    categories = sorted((set(catalog.keys()) | set(shop_settings.get("categories", []))) - {"Rentals"})
+    categories = sorted(set(catalog.keys()) | set(shop_settings.get("categories", [])))
     return render_template(
         "dayz/shop.html", dayz=settings, shop=shop,
         shop_settings=shop_settings, categories=categories,
