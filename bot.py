@@ -710,8 +710,6 @@ DASHBOARD_FILE = os.path.join(BOT_CONFIG_DIR, "dashboard.json")
 ECONOMY_FILE = os.path.join(BOT_CONFIG_DIR, "economy.json")
 POLL_FILE = os.path.join(BOT_CONFIG_DIR, "polls.json")
 GIVEAWAY_FILE = os.path.join(BOT_CONFIG_DIR, "giveaways.json")
-JOBS_CONFIG_FILE = os.path.join(BOT_CONFIG_DIR, "jobs_config.json")
-JOBS_USERS_FILE = os.path.join(BOT_CONFIG_DIR, "jobs_users.json")
 ACTIVITY_FILE = os.path.join(BOT_CONFIG_DIR, "activity.json")
 STICKY_FILE = os.path.join(BOT_CONFIG_DIR, "sticky_messages.json")
 ANNOUNCEMENTS_FILE = os.path.join(BOT_CONFIG_DIR, "auto_announcements.json")
@@ -3076,899 +3074,144 @@ async def on_voice_state_update(member, before, after):
 
 
 # =========================================================
-# PIRATE JOB SYSTEM
+# ECONOMY CASINO GAMES
 # =========================================================
 
-DEFAULT_PIRATE_JOBS = {
-    "deckhand": {
-        "name": "Deckhand",
-        "emoji": "⚓",
-        "description": "Maintain the ship and keep the decks seaworthy.",
-        "min_pay": 100,
-        "max_pay": 250,
-        "risk": 0,
-        "enabled": True
-    },
-    "fisherman": {
-        "name": "Fisherman",
-        "emoji": "🎣",
-        "description": "Catch food and valuable sea creatures.",
-        "min_pay": 150,
-        "max_pay": 350,
-        "risk": 5,
-        "enabled": True
-    },
-    "merchant": {
-        "name": "Merchant",
-        "emoji": "🪙",
-        "description": "Trade cargo between ports for profit.",
-        "min_pay": 250,
-        "max_pay": 500,
-        "risk": 10,
-        "enabled": True
-    },
-    "navigator": {
-        "name": "Navigator",
-        "emoji": "🧭",
-        "description": "Guide pirate ships safely across dangerous waters.",
-        "min_pay": 300,
-        "max_pay": 600,
-        "risk": 15,
-        "enabled": True
-    },
-    "treasure_hunter": {
-        "name": "Treasure Hunter",
-        "emoji": "🗺️",
-        "description": "Search lost islands for buried treasure.",
-        "min_pay": 400,
-        "max_pay": 900,
-        "risk": 25,
-        "enabled": True
-    },
-    "privateer": {
-        "name": "Privateer",
-        "emoji": "⚔️",
-        "description": "Hunt enemy vessels under a captain's command.",
-        "min_pay": 600,
-        "max_pay": 1300,
-        "risk": 35,
-        "enabled": True
-    }
+GAMBLING_PAYOUTS_FILE = os.path.join(BOT_CONFIG_DIR, "gambling_payouts.json")
+DEFAULT_GAMBLING_PAYOUTS = {
+    "crime": {"min_payout": 100, "max_payout": 500},
+    "slut": {"min_payout": 75, "max_payout": 400},
+    "horse_races": {"min_payout": 200, "max_payout": 1000},
+    "coin_flip": {"min_payout": 50, "max_payout": 500},
 }
 
 
-def load_jobs_config():
-    data = load_json(
-        JOBS_CONFIG_FILE,
-        {
-            "guilds": {}
-        }
-    )
-
-    if not isinstance(data, dict):
-        data = {
-            "guilds": {}
-        }
-
-    data.setdefault("guilds", {})
-
-    return data
-
-
-def save_jobs_config(data):
-    save_json(
-        JOBS_CONFIG_FILE,
-        data
-    )
-
-
-def get_guild_jobs_config(guild_id):
-    data = load_jobs_config()
-    guild_id = str(guild_id)
-
-    guild_settings = data["guilds"].setdefault(
-        guild_id,
-        {
-            "enabled": True,
-            "daily_cooldown": 86400,
-            "xp_min": 20,
-            "xp_max": 45,
-            "level_pay_bonus": 25,
-            "jobs": DEFAULT_PIRATE_JOBS.copy()
-        }
-    )
-
-    guild_settings.setdefault("enabled", True)
-    guild_settings.setdefault("daily_cooldown", 86400)
-    guild_settings.setdefault("xp_min", 20)
-    guild_settings.setdefault("xp_max", 45)
-    guild_settings.setdefault("level_pay_bonus", 25)
-    guild_settings.setdefault(
-        "jobs",
-        DEFAULT_PIRATE_JOBS.copy()
-    )
-
-    if not isinstance(guild_settings["jobs"], dict):
-        guild_settings["jobs"] = DEFAULT_PIRATE_JOBS.copy()
-
-    save_jobs_config(data)
-
-    return guild_settings
+def _gambling_payout_settings(guild_id):
+    root = load_json(GAMBLING_PAYOUTS_FILE, {"guilds": {}})
+    if not isinstance(root, dict):
+        root = {"guilds": {}}
+    guilds = root.setdefault("guilds", {})
+    settings = guilds.setdefault(str(guild_id), {})
+    changed = False
+    for game, defaults in DEFAULT_GAMBLING_PAYOUTS.items():
+        current = settings.get(game)
+        if not isinstance(current, dict):
+            current = {}
+            settings[game] = current
+            changed = True
+        minimum = max(0, min(1_000_000, int(current.get("min_payout", defaults["min_payout"]))))
+        maximum = max(minimum, min(1_000_000, int(current.get("max_payout", defaults["max_payout"]))))
+        if current.get("min_payout") != minimum or current.get("max_payout") != maximum:
+            changed = True
+        current["min_payout"] = minimum
+        current["max_payout"] = maximum
+    if changed:
+        save_json(GAMBLING_PAYOUTS_FILE, root)
+    return settings
 
 
-def load_jobs_users():
-    data = load_json(
-        JOBS_USERS_FILE,
-        {
-            "guilds": {}
-        }
-    )
-
-    if not isinstance(data, dict):
-        data = {
-            "guilds": {}
-        }
-
-    data.setdefault("guilds", {})
-
-    return data
+def _set_gambling_payout_settings(guild_id, game, minimum, maximum):
+    root = load_json(GAMBLING_PAYOUTS_FILE, {"guilds": {}})
+    if not isinstance(root, dict):
+        root = {"guilds": {}}
+    settings = root.setdefault("guilds", {}).setdefault(str(guild_id), {})
+    settings[game] = {"min_payout": int(minimum), "max_payout": int(maximum)}
+    save_json(GAMBLING_PAYOUTS_FILE, root)
 
 
-def save_jobs_users(data):
-    save_json(
-        JOBS_USERS_FILE,
-        data
-    )
-
-
-def job_level_requirement(level):
-    return max(
-        100,
-        int(level) * 100
-    )
-
-
-def job_progress_bar(current_xp, required_xp):
-    if required_xp <= 0:
-        return "⬜" * 10
-
-    filled = min(
-        10,
-        int((current_xp / required_xp) * 10)
-    )
-
-    return "🟥" * filled + "⬛" * (10 - filled)
-
-
-def seconds_until_job_ready(last_worked, cooldown):
-    if not last_worked:
-        return 0
-
-    try:
-        last_timestamp = float(last_worked)
-    except (TypeError, ValueError):
-        return 0
-
-    elapsed = time.time() - last_timestamp
-
-    return max(
-        0,
-        int(cooldown - elapsed)
-    )
-
-
-def format_job_cooldown(seconds):
-    hours, remainder = divmod(seconds, 3600)
-    minutes, seconds = divmod(remainder, 60)
-
-    parts = []
-
-    if hours:
-        parts.append(f"{hours}h")
-
-    if minutes:
-        parts.append(f"{minutes}m")
-
-    if seconds or not parts:
-        parts.append(f"{seconds}s")
-
-    return " ".join(parts)
-
-
-# ---------------------------------------------------------
-# /jobs
-# ---------------------------------------------------------
-
-@tree.command(
-    name="jobs",
-    description="View the pirate jobs available in this server"
-)
-async def jobs_command(
-    interaction: discord.Interaction
-):
+async def _play_economy_game(interaction, game, title, bet, won, outcome):
     if interaction.guild is None:
-        await interaction.response.send_message(
-            "❌ This command can only be used in a server.",
+        return await interaction.response.send_message("Use casino games inside a Discord server.", ephemeral=True)
+    if bet < 1 or bet > 1_000_000:
+        return await interaction.response.send_message("Your stake must be between $1 and $1,000,000.", ephemeral=True)
+    users = get_bank(interaction.guild_id)
+    wallet = int(users.get(str(interaction.user.id), {}).get("wallet", 0) or 0)
+    if wallet < bet:
+        return await interaction.response.send_message(
+            f"You need **$" + f"{bet:,}" + f"** in your wallet, but you only have **$" + f"{wallet:,}" + "**.",
             ephemeral=True
         )
-        return
-
-    settings = get_guild_jobs_config(
-        interaction.guild.id
-    )
-
-    if not settings.get("enabled", True):
-        await interaction.response.send_message(
-            "❌ The pirate jobs system is disabled in this server.",
-            ephemeral=True
-        )
-        return
-
-    available_jobs = [
-        (job_key, job)
-        for job_key, job in settings.get("jobs", {}).items()
-        if job.get("enabled", True)
-    ]
-
-    embed = discord.Embed(
-        title="🏴‍☠️ Pirate Careers",
-        description=(
-            "Choose your place aboard the fleet with "
-            "`/choosejob`.\n\n"
-            "Higher-risk jobs may earn more treasure, "
-            "but a failed voyage can cost you gold."
-        ),
-        colour=discord.Colour.dark_red()
-    )
-
-    if not available_jobs:
-        embed.description = (
-            "No pirate jobs are currently available."
-        )
-
-    for job_key, job in available_jobs:
-        embed.add_field(
-            name=(
-                f"{job.get('emoji', '⚓')} "
-                f"{job.get('name', job_key.title())}"
-            ),
-            value=(
-                f"{job.get('description', 'No description')}\n"
-                f"**Pay:** ${int(job.get('min_pay', 0)):,}"
-                f"–${int(job.get('max_pay', 0)):,}\n"
-                f"**Risk:** {int(job.get('risk', 0))}%\n"
-                f"**Job ID:** `{job_key}`"
-            ),
-            inline=False
-        )
-
-    embed.set_footer(
-        text="DayZ Discord Bot • Choose wisely, matey."
-    )
-
-    await interaction.response.send_message(
-        embed=embed
-    )
-
-
-# ---------------------------------------------------------
-# /choosejob
-# ---------------------------------------------------------
-
-@tree.command(
-    name="choosejob",
-    description="Choose your pirate career"
-)
-@app_commands.describe(
-    job="Job ID shown in /jobs"
-)
-async def choosejob(
-    interaction: discord.Interaction,
-    job: str
-):
-    if interaction.guild is None:
-        await interaction.response.send_message(
-            "❌ This command can only be used in a server.",
-            ephemeral=True
-        )
-        return
-
-    settings = get_guild_jobs_config(
-        interaction.guild.id
-    )
-
-    if not settings.get("enabled", True):
-        await interaction.response.send_message(
-            "❌ The pirate jobs system is disabled.",
-            ephemeral=True
-        )
-        return
-
-    job_key = (
-        str(job)
-        .strip()
-        .lower()
-        .replace(" ", "_")
-    )
-
-    job_data = settings.get(
-        "jobs",
-        {}
-    ).get(job_key)
-
-    if not job_data or not job_data.get("enabled", True):
-        await interaction.response.send_message(
-            "❌ That pirate job does not exist or is disabled. "
-            "Use `/jobs` to see the available jobs.",
-            ephemeral=True
-        )
-        return
-
-    users_data = load_jobs_users()
-    guild_users = users_data["guilds"].setdefault(
-        str(interaction.guild.id),
-        {}
-    )
-
-    existing = guild_users.get(
-        str(interaction.user.id),
-        {}
-    )
-
-    guild_users[str(interaction.user.id)] = {
-        "job": job_key,
-        "level": max(
-            1,
-            int(existing.get("level", 1))
-        ),
-        "xp": max(
-            0,
-            int(existing.get("xp", 0))
-        ),
-        "total_earned": max(
-            0,
-            int(existing.get("total_earned", 0))
-        ),
-        "successful_jobs": max(
-            0,
-            int(existing.get("successful_jobs", 0))
-        ),
-        "failed_jobs": max(
-            0,
-            int(existing.get("failed_jobs", 0))
-        ),
-        "last_worked": existing.get(
-            "last_worked"
-        )
-    }
-
-    save_jobs_users(users_data)
-
-    embed = discord.Embed(
-        title="⚓ New Pirate Career",
-        description=(
-            f"{interaction.user.mention}, you are now a "
-            f"**{job_data.get('name', job_key.title())}**!"
-        ),
-        colour=discord.Colour.dark_red()
-    )
-
-    embed.add_field(
-        name="Role",
-        value=(
-            f"{job_data.get('emoji', '⚓')} "
-            f"{job_data.get('name', job_key.title())}"
-        ),
-        inline=True
-    )
-
-    embed.add_field(
-        name="Possible pay",
-        value=(
-            f"${int(job_data.get('min_pay', 0)):,}"
-            f"–${int(job_data.get('max_pay', 0)):,}"
-        ),
-        inline=True
-    )
-
-    embed.add_field(
-        name="Voyage risk",
-        value=f"{int(job_data.get('risk', 0))}%",
-        inline=True
-    )
-
-    await interaction.response.send_message(
-        embed=embed
-    )
-
-
-# ---------------------------------------------------------
-# /jobwork
-# ---------------------------------------------------------
-
-@tree.command(
-    name="jobwork",
-    description="Complete a voyage for your pirate job"
-)
-async def jobwork(
-    interaction: discord.Interaction
-):
-    if interaction.guild is None:
-        await interaction.response.send_message(
-            "❌ This command can only be used in a server.",
-            ephemeral=True
-        )
-        return
-
-    await interaction.response.defer()
-
-    settings = get_guild_jobs_config(
-        interaction.guild.id
-    )
-
-    if not settings.get("enabled", True):
-        await interaction.followup.send(
-            "❌ The pirate jobs system is disabled.",
-            ephemeral=True
-        )
-        return
-
-    users_data = load_jobs_users()
-    guild_users = users_data["guilds"].setdefault(
-        str(interaction.guild.id),
-        {}
-    )
-
-    user_id = str(interaction.user.id)
-    user_data = guild_users.get(user_id)
-
-    if not user_data:
-        await interaction.followup.send(
-            "❌ You do not have a pirate job. "
-            "Use `/jobs` and `/choosejob` first.",
-            ephemeral=True
-        )
-        return
-
-    job_key = user_data.get("job")
-    job_data = settings.get(
-        "jobs",
-        {}
-    ).get(job_key)
-
-    if not job_data or not job_data.get("enabled", True):
-        await interaction.followup.send(
-            "❌ Your selected job is no longer available.",
-            ephemeral=True
-        )
-        return
-
-    cooldown = max(
-        0,
-        int(settings.get("daily_cooldown", 86400))
-    )
-
-    remaining = seconds_until_job_ready(
-        user_data.get("last_worked"),
-        cooldown
-    )
-
-    if remaining > 0:
-        await interaction.followup.send(
-            "⏳ Your crew is still recovering from the last voyage. "
-            f"Try again in **{format_job_cooldown(remaining)}**.",
-            ephemeral=True
-        )
-        return
-
-    level = max(
-        1,
-        int(user_data.get("level", 1))
-    )
-
-    base_pay = random.randint(
-        int(job_data.get("min_pay", 0)),
-        int(job_data.get("max_pay", 0))
-    )
-
-    level_bonus = (
-        level
-        * int(settings.get("level_pay_bonus", 25))
-    )
-
-    reward = max(
-        0,
-        base_pay + level_bonus
-    )
-
-    risk = max(
-        0,
-        min(
-            100,
-            int(job_data.get("risk", 0))
-        )
-    )
-
-    failed = (
-        risk > 0
-        and random.randint(1, 100) <= risk
-    )
-
-    user_data["last_worked"] = time.time()
-
-    if failed:
-        loss = min(
-            reward,
-            get_bank(interaction.guild_id).get(
-                user_id,
-                {}
-            ).get(
-                "wallet",
-                0
-            )
-        )
-
-        if loss > 0:
-            update_bank(
-                interaction.guild_id,
-                interaction.user.id,
-                -loss
-            )
-
-        user_data["failed_jobs"] = (
-            int(user_data.get("failed_jobs", 0))
-            + 1
-        )
-
-        embed = discord.Embed(
-            title="🌊 Voyage Failed",
-            description=(
-                f"{interaction.user.mention}, disaster struck "
-                f"during your voyage as a "
-                f"**{job_data.get('name', job_key.title())}**."
-            ),
-            colour=discord.Colour.red()
-        )
-
-        embed.add_field(
-            name="Treasure lost",
-            value=f"${loss:,}",
-            inline=True
-        )
-
-        embed.add_field(
-            name="Risk",
-            value=f"{risk}%",
-            inline=True
-        )
-
+    game_settings = _gambling_payout_settings(interaction.guild_id).get(game, DEFAULT_GAMBLING_PAYOUTS[game])
+    payout = random.randint(int(game_settings["min_payout"]), int(game_settings["max_payout"])) if won else 0
+    update_bank(interaction.guild_id, interaction.user.id, -bet)
+    if won:
+        update_bank(interaction.guild_id, interaction.user.id, bet + payout)
+    colour = discord.Colour.green() if won else discord.Colour.red()
+    if won:
+        result = f"{outcome}\n\nYou won **$" + f"{payout:,}" + f"** profit and your **$" + f"{bet:,}" + f"** stake was returned. Total wallet change: **+$" + f"{payout:,}" + "**."
     else:
-        update_bank(
-            interaction.guild_id,
-            interaction.user.id,
-            reward
-        )
-
-        xp_min = max(
-            1,
-            int(settings.get("xp_min", 20))
-        )
-
-        xp_max = max(
-            xp_min,
-            int(settings.get("xp_max", 45))
-        )
-
-        gained_xp = random.randint(
-            xp_min,
-            xp_max
-        )
-
-        user_data["xp"] = (
-            int(user_data.get("xp", 0))
-            + gained_xp
-        )
-
-        user_data["total_earned"] = (
-            int(user_data.get("total_earned", 0))
-            + reward
-        )
-
-        user_data["successful_jobs"] = (
-            int(user_data.get("successful_jobs", 0))
-            + 1
-        )
-
-        levels_gained = 0
-
-        while (
-            user_data["xp"]
-            >= job_level_requirement(
-                user_data["level"]
-            )
-        ):
-            user_data["xp"] -= job_level_requirement(
-                user_data["level"]
-            )
-
-            user_data["level"] += 1
-            levels_gained += 1
-
-        embed = discord.Embed(
-            title="🏴‍☠️ Voyage Complete",
-            description=(
-                f"{interaction.user.mention} completed a voyage "
-                f"as a **{job_data.get('name', job_key.title())}**."
-            ),
-            colour=discord.Colour.gold()
-        )
-
-        embed.add_field(
-            name="Treasure earned",
-            value=f"${reward:,}",
-            inline=True
-        )
-
-        embed.add_field(
-            name="Experience",
-            value=f"+{gained_xp} XP",
-            inline=True
-        )
-
-        embed.add_field(
-            name="Current level",
-            value=str(user_data["level"]),
-            inline=True
-        )
-
-        if levels_gained:
-            embed.add_field(
-                name="🎉 Promotion",
-                value=(
-                    f"You gained **{levels_gained}** level"
-                    f"{'s' if levels_gained != 1 else ''}!"
-                ),
-                inline=False
-            )
-
-    guild_users[user_id] = user_data
-    save_jobs_users(users_data)
-
-    await interaction.followup.send(
-        embed=embed
-    )
+        result = f"{outcome}\n\nYou lost your **$" + f"{bet:,}" + "** stake."
+    await interaction.response.send_message(embed=economy_embed(interaction, title, result, colour))
 
 
-# ---------------------------------------------------------
-# /jobinfo
-# ---------------------------------------------------------
+@tree.command(name="crime", description="Try a risky crime for a chance to win economy cash")
+@app_commands.checks.cooldown(1, 30)
+@app_commands.describe(bet="Amount of wallet cash to risk")
+async def crime(interaction: discord.Interaction, bet: app_commands.Range[int, 1, 1_000_000]):
+    won = random.random() < 0.42
+    outcome = random.choice(["🚨 You slipped past the guards and made a clean getaway.", "🕵️ You found an easy score and escaped unnoticed."]) if won else "🚓 The plan went wrong and you were caught before getting away."
+    await _play_economy_game(interaction, "crime", "🚨 Crime Run", bet, won, outcome)
 
-@tree.command(
-    name="jobinfo",
-    description="View your pirate career progress"
-)
-@app_commands.describe(
-    user="Member to inspect, or leave blank for yourself"
-)
-async def jobinfo(
-    interaction: discord.Interaction,
-    user: discord.Member | None = None
-):
-    if interaction.guild is None:
-        await interaction.response.send_message(
-            "❌ This command can only be used in a server.",
-            ephemeral=True
-        )
-        return
 
-    target = user or interaction.user
+@tree.command(name="slut", description="Try a cheeky nightlife hustle for a chance to earn cash")
+@app_commands.checks.cooldown(1, 30)
+@app_commands.describe(bet="Amount of wallet cash to risk")
+async def slut(interaction: discord.Interaction, bet: app_commands.Range[int, 1, 1_000_000]):
+    won = random.random() < 0.55
+    outcome = "💋 Your late-night hustle paid off. You charmed your way into a generous tip." if won else "🌙 It was a quiet night and your hustle didn't bring in any cash."
+    await _play_economy_game(interaction, "slut", "💋 Nightlife Hustle", bet, won, outcome)
 
-    settings = get_guild_jobs_config(
-        interaction.guild.id
-    )
 
-    users_data = load_jobs_users()
-    user_data = (
-        users_data.get("guilds", {})
-        .get(str(interaction.guild.id), {})
-        .get(str(target.id))
-    )
+@tree.command(name="horse-races", description="Bet on a horse in a five-horse race")
+@app_commands.checks.cooldown(1, 30)
+@app_commands.describe(bet="Amount of wallet cash to risk", horse="The horse you think will win")
+@app_commands.choices(horse=[
+    app_commands.Choice(name="Horse 1", value="1"),
+    app_commands.Choice(name="Horse 2", value="2"),
+    app_commands.Choice(name="Horse 3", value="3"),
+    app_commands.Choice(name="Horse 4", value="4"),
+    app_commands.Choice(name="Horse 5", value="5"),
+])
+async def horse_races(interaction: discord.Interaction, bet: app_commands.Range[int, 1, 1_000_000], horse: app_commands.Choice[str]):
+    winner = str(random.randint(1, 5))
+    won = horse.value == winner
+    outcome = f"🏇 Horse **{winner}** crossed the finish line first — your pick won!" if won else f"🏇 Horse **{winner}** won the race. You backed Horse **{horse.value}**."
+    await _play_economy_game(interaction, "horse_races", "🏆 Horse Races", bet, won, outcome)
 
-    if not user_data:
-        await interaction.response.send_message(
-            f"❌ {target.mention} does not have a pirate job.",
-            ephemeral=True
-        )
-        return
 
-    job_key = user_data.get("job")
-    job_data = settings.get(
-        "jobs",
-        {}
-    ).get(
-        job_key,
-        {
-            "name": job_key.title(),
-            "emoji": "⚓",
-            "min_pay": 0,
-            "max_pay": 0,
-            "risk": 0
-        }
-    )
+@tree.command(name="coin-flip", description="Call heads or tails and risk your wallet cash")
+@app_commands.checks.cooldown(1, 20)
+@app_commands.describe(bet="Amount of wallet cash to risk", call="Heads or tails")
+@app_commands.choices(call=[
+    app_commands.Choice(name="Heads", value="heads"),
+    app_commands.Choice(name="Tails", value="tails"),
+])
+async def coin_flip(interaction: discord.Interaction, bet: app_commands.Range[int, 1, 1_000_000], call: app_commands.Choice[str]):
+    result = random.choice(["heads", "tails"])
+    won = call.value == result
+    outcome = f"🪙 It landed on **{result.title()}** — you called it!" if won else f"🪙 It landed on **{result.title()}**. You called **{call.value.title()}**."
+    await _play_economy_game(interaction, "coin_flip", "🪙 Coin Flip", bet, won, outcome)
 
-    level = max(
-        1,
-        int(user_data.get("level", 1))
-    )
 
-    current_xp = max(
-        0,
-        int(user_data.get("xp", 0))
-    )
-
-    required_xp = job_level_requirement(
-        level
-    )
-
-    embed = discord.Embed(
-        title="📜 Pirate Career Record",
-        description=target.mention,
-        colour=discord.Colour.dark_red()
-    )
-
-    embed.set_thumbnail(
-        url=target.display_avatar.url
-    )
-
-    embed.add_field(
-        name="Career",
-        value=(
-            f"{job_data.get('emoji', '⚓')} "
-            f"{job_data.get('name', job_key.title())}"
-        ),
-        inline=True
-    )
-
-    embed.add_field(
-        name="Level",
-        value=str(level),
-        inline=True
-    )
-
-    embed.add_field(
-        name="Risk",
-        value=f"{int(job_data.get('risk', 0))}%",
-        inline=True
-    )
-
-    embed.add_field(
-        name="Experience",
-        value=(
-            f"{current_xp}/{required_xp} XP\n"
-            f"{job_progress_bar(current_xp, required_xp)}"
-        ),
-        inline=False
-    )
-
-    embed.add_field(
-        name="Total treasure earned",
-        value=f"${int(user_data.get('total_earned', 0)):,}",
-        inline=True
-    )
-
-    embed.add_field(
-        name="Successful voyages",
-        value=str(
-            int(user_data.get("successful_jobs", 0))
-        ),
-        inline=True
-    )
-
-    embed.add_field(
-        name="Failed voyages",
-        value=str(
-            int(user_data.get("failed_jobs", 0))
-        ),
-        inline=True
-    )
-
+@tree.command(name="economy-payouts", description="Admin: set minimum and maximum casino-game winnings")
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.guild_only()
+@app_commands.describe(game="Casino game to configure", min_payout="Minimum profit awarded on a win", max_payout="Maximum profit awarded on a win")
+@app_commands.choices(game=[
+    app_commands.Choice(name="Crime", value="crime"),
+    app_commands.Choice(name="Slut / Nightlife Hustle", value="slut"),
+    app_commands.Choice(name="Horse Races", value="horse_races"),
+    app_commands.Choice(name="Coin Flip", value="coin_flip"),
+])
+async def economy_payouts(interaction: discord.Interaction, game: app_commands.Choice[str], min_payout: app_commands.Range[int, 0, 1_000_000], max_payout: app_commands.Range[int, 0, 1_000_000]):
+    if max_payout < min_payout:
+        return await interaction.response.send_message("Maximum payout must be equal to or greater than minimum payout.", ephemeral=True)
+    _set_gambling_payout_settings(interaction.guild_id, game.value, min_payout, max_payout)
     await interaction.response.send_message(
-        embed=embed
+        f"✅ **{game.name}** winnings updated: **$" + f"{min_payout:,}" + "–$" + f"{max_payout:,}" + "** profit per win.",
+        ephemeral=True
     )
 
-
-# ---------------------------------------------------------
-# /jobleaderboard
-# ---------------------------------------------------------
-
-@tree.command(
-    name="jobleaderboard",
-    description="View the server's top pirate workers"
-)
-async def jobleaderboard(
-    interaction: discord.Interaction
-):
-    if interaction.guild is None:
-        await interaction.response.send_message(
-            "❌ This command can only be used in a server.",
-            ephemeral=True
-        )
-        return
-
-    users_data = load_jobs_users()
-
-    guild_users = (
-        users_data.get("guilds", {})
-        .get(str(interaction.guild.id), {})
-    )
-
-    ranked = sorted(
-        guild_users.items(),
-        key=lambda item: (
-            int(item[1].get("level", 1)),
-            int(item[1].get("total_earned", 0))
-        ),
-        reverse=True
-    )[:10]
-
-    embed = discord.Embed(
-        title="🏆 Pirate Jobs Leaderboard",
-        colour=discord.Colour.gold()
-    )
-
-    if not ranked:
-        embed.description = (
-            "No pirate workers have started a career yet."
-        )
-
-    settings = get_guild_jobs_config(
-        interaction.guild.id
-    )
-
-    for position, (user_id, user_data) in enumerate(
-        ranked,
-        start=1
-    ):
-        member = interaction.guild.get_member(
-            int(user_id)
-        )
-
-        member_name = (
-            member.display_name
-            if member
-            else f"Unknown Pirate ({user_id})"
-        )
-
-        job_key = user_data.get(
-            "job",
-            "unknown"
-        )
-
-        job_data = settings.get(
-            "jobs",
-            {}
-        ).get(
-            job_key,
-            {
-                "name": job_key.title(),
-                "emoji": "⚓"
-            }
-        )
-
-        embed.add_field(
-            name=f"#{position} — {member_name}",
-            value=(
-                f"{job_data.get('emoji', '⚓')} "
-                f"**{job_data.get('name', job_key.title())}**\n"
-                f"Level {int(user_data.get('level', 1))} • "
-                f"${int(user_data.get('total_earned', 0)):,} earned"
-            ),
-            inline=False
-        )
-
-    await interaction.response.send_message(
-        embed=embed
-    )
 
 # ---------- JSON HELPERS ----------
 def load_jobs():
@@ -5457,7 +4700,7 @@ ECONOMY:
 - `/leaderboard` shows the richest users.
 - `/slots bet:<amount>` plays slots.
 - `/blackjack bet:<amount>` plays blackjack.
-- `/roulette amount:<amount> choice:<red|black|green|0-36>` plays roulette.
+- `/roulette amount:<amount> choice:<red|black|green|0-36>` plays roulette.\n- `/crime bet:<amount>` takes a risky crime run.\n- `/slut bet:<amount>` tries a nightlife hustle.\n- `/horse-races bet:<amount> horse:<horse>` bets on a horse race.\n- `/coin-flip bet:<amount> call:<heads|tails>` flips a coin.\n- Admins use `/economy-payouts` to set each games minimum and maximum winnings.
 
 PIRATE JOBS:
 - `/jobs` lists jobs.
@@ -5743,8 +4986,10 @@ def _pirate_helper_fallback(question):
         (("roulette",), "Use `/roulette amount:500 choice:red`."),
         (("slots", "slot machine"), "Use `/slots bet:500`."),
         (("daily",), "Use `/daily`."),
-        (("earn money", "work"), "Use `/work`."),
-        (("jobs", "job list", "career"), "Use `/jobs`, then `/choosejob job:<job id>`."),
+        (("crime",), "Use `/crime bet:100`."),
+        (("slut", "nightlife hustle"), "Use `/slut bet:100`."),
+        (("horse race", "horse-races"), "Use `/horse-races bet:100 horse:Horse 1`."),
+        (("coin flip", "coin-flip"), "Use `/coin-flip bet:100 call:Heads`."),
         (("dayz link", "link dayz"), "Use `/dz link gamertag:YourGamertag`."),
         (("whereami", "where am i", "coordinates"), "For DayZ use `/dz whereami`."),
         (("dayz stats",), "Use `/dz stats`."),
@@ -7245,17 +6490,6 @@ async def balance(interaction: discord.Interaction):
         f"💵 **Wallet**\n` ${u['wallet']:,} `\n\n🏦 **Bank**\n` ${u['bank']:,} `\n\n💰 **Total**\n` ${u['wallet'] + u['bank']:,} `",
         discord.Color.gold()
     ))
-
-@tree.command(name="work", description="Work to earn money")
-@app_commands.checks.cooldown(1, 600)
-async def work(interaction: discord.Interaction):
-    config = _guild_economy_settings(interaction.guild_id)
-    work_config = config.get("work", {})
-    minimum = max(0, int(work_config.get("min_reward", 10) or 10))
-    maximum = max(minimum, int(work_config.get("max_reward", 100) or 100))
-    earn = random.randint(minimum, maximum)
-    update_bank(interaction.guild_id, interaction.user.id, earn)
-    await interaction.response.send_message(embed=economy_embed(interaction, "Work Complete", f"🛠 You earned **${earn:,}**."))
 
 @tree.command(name="daily", description="Claim daily reward")
 @app_commands.checks.cooldown(1, 86400)
