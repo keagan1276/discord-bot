@@ -382,6 +382,8 @@ def execute_rotation(config, state, guild_id=None):
     groups = settings.get("groups", [])
     if not isinstance(groups, list) or not groups:
         raise ValueError("Create at least one event group and select its JSON files.")
+    if not any(isinstance(group, dict) and group.get("enabled", True) for group in groups):
+        raise ValueError("Enable at least one event group before running a rotation.")
 
     # Resolve the actual ftproot paths from Nitrado's file browser. Relative
     # dashboard paths are not valid upload destinations on this Xbox server.
