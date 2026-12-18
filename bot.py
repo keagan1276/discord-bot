@@ -2513,6 +2513,70 @@ def dashboard_dayz_event_order(guild_id, order_id):
         return jsonify({"ok": False, "error": str(error)}), 400
 
 
+@app.route("/api/dashboard/dayz/<guild_id>/events/xml-preview", methods=["POST"])
+def dashboard_dayz_events_xml_preview(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    payload = request.get_json(silent=True) or {}
+    map_name = str(payload.get("map", "")).strip()
+    map_folders = {
+        "Chernarus": ("dayzOffline.chernarusplus", "chernarusplus"),
+        "Livonia": ("dayzOffline.enoch", "enoch"),
+        "Sakhal": ("dayzOffline.sakhal", "sakhal"),
+        "Nasdara": ("dayzOffline.nasdar", "nasdar", "badlands"),
+    }
+    if map_name not in map_folders:
+        return jsonify({"ok": False, "error": "Choose one of the supported maps."}), 400
+    try:
+        import xml.etree.ElementTree as ET
+        config = _dz_config(guild_id)
+        bookmarks = dayz_sources._api_file_bookmarks(config)
+        directories = []
+        for bookmark in bookmarks:
+            if isinstance(bookmark, str):
+                candidate = bookmark
+            elif isinstance(bookmark, dict):
+                candidate = bookmark.get("path") or bookmark.get("directory") or bookmark.get("dir")
+            else:
+                candidate = ""
+            candidate = str(candidate or "").strip().rstrip("/")
+            if candidate.startswith("/"):
+                directories.append(candidate)
+        if not directories:
+            raise RuntimeError("Nitrado did not return file-server bookmarks to search. No files were changed.")
+        found = {}
+        errors = []
+        for directory in dict.fromkeys(directories):
+            for filename in ("events.xml", "cfgeventspawns.xml"):
+                try:
+                    entries = dayz_sources._api_search_files(config, directory, filename)
+                    for entry in entries:
+                        path = dayz_sources._entry_remote_path(entry, directory)
+                        folded = path.casefold()
+                        if filename.casefold() in folded and any(alias.casefold() in folded for alias in map_folders[map_name]):
+                            found[filename] = path
+                except Exception as error:
+                    errors.append(str(error)[:160])
+        report = []
+        for filename in ("events.xml", "cfgeventspawns.xml"):
+            path = found.get(filename)
+            if not path:
+                report.append({"filename": filename, "found": False, "valid": False})
+                continue
+            raw = dayz_sources._api_download_file(config, path)
+            root = ET.fromstring(raw)
+            report.append({"filename": filename, "path": path, "found": True, "valid": True,
+                "root": root.tag, "top_level_entries": len(list(root))})
+        return jsonify({"ok": True, "map": map_name, "files": report,
+            "message": "Read-only inspection only. No XML files were changed or backed up.",
+            "search_warnings": errors[:4]})
+    except Exception as error:
+        return jsonify({"ok": False, "error": str(error)[:400],
+            "message": "Read-only inspection failed. No XML files were changed."}), 400
+
+
 @app.route("/api/member/dayz/<guild_id>/events", methods=["GET"])
 def member_dayz_events(guild_id):
     if not dashboard_authorized():
