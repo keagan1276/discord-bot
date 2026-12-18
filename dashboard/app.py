@@ -3651,6 +3651,21 @@ def member_shop(guild_id):
         discord_user=current_user())
 
 
+@app.route("/member-shop/<guild_id>/bounties", methods=["GET", "POST"])
+@login_required
+def member_shop_bounties(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    user_id = str(current_user().get("id"))
+    if request.method == "GET":
+        result = bot_api_get(f"/api/member/dayz/{guild_id}/bounties?user_id={user_id}")
+        return jsonify(result), (200 if result.get("ok") else 400)
+    payload = request.get_json(silent=True) or {}
+    payload["user_id"] = user_id
+    result = bot_api_post(f"/api/member/dayz/{guild_id}/bounties", payload)
+    return jsonify(result), (200 if result.get("ok") else 400)
+
+
 @app.route("/member-shop/<guild_id>/checkout", methods=["POST"])
 @login_required
 def member_shop_checkout(guild_id):
