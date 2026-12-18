@@ -403,8 +403,15 @@ def _group_key(group, index):
     return (value or f"group_{index + 1}")[:30].lower() + f"_{index + 1}"
 
 
+SEQUENTIAL_ROTATION_FILES = (
+    "1stcontainerrotate.json",
+    "2nd rotatemovecontainer.json",
+    "3rdrotationcontainer.json",
+)
+
+
 def execute_rotation(config, state, guild_id=None):
-    """Rotate selected JSON files using the verified Nitrado paths used by the shop."""
+    """Activate exactly one uploaded JSON, advancing through the fixed list per reset."""
     import copy
     import time
     import dayz_shop
@@ -412,15 +419,8 @@ def execute_rotation(config, state, guild_id=None):
     settings = config.get("json_rotator", {})
     if not isinstance(settings, dict) or not settings.get("enabled"):
         return {"ok": False, "message": "The JSON rotator is disabled."}
-    directory = safe_remote_path(settings.get("custom_directory", "dayzxb_missions/dayzOffline.enoch/custom"))
-    groups = settings.get("groups", [])
-    if not isinstance(groups, list) or not groups:
-        raise ValueError("Create at least one event group and select its JSON files.")
-    if not any(isinstance(group, dict) and group.get("enabled", True) for group in groups):
-        raise ValueError("Enable at least one event group before running a rotation.")
 
-    # Resolve the actual ftproot paths from Nitrado's file browser. Relative
-    # dashboard paths are not valid upload destinations on this Xbox server.
+    # Resolve the actual Nitrado file-browser paths before any write.
     config_path, remote_custom_directory = dayz_shop._resolve_remote_delivery_paths(config, settings)
     current_gameplay = dayz_sources._api_download_file(config, config_path)
     gameplay = validate_json_text(current_gameplay, "cfggameplay.json")
@@ -433,7 +433,19 @@ def execute_rotation(config, state, guild_id=None):
     if not isinstance(original_spawners, list):
         raise ValueError("WorldsData.objectSpawnersArr must be an array.")
 
-    # Work on a copy so a failed upload never advances the saved no-repeat cycle.
+    if not guild_id:
+        raise ValueError("The Discord server ID is required to load its uploaded JSON library.")
+    available = list_uploaded_json_files(guild_id)
+    available_names = {item["name"] for item in available}
+    missing = [name for name in SEQUENTIAL_ROTATION_FILES if name not in available_names]
+    if missing:
+        raise ValueError(
+            "The sequential rotator is missing these Dashboard library files: "
+            + ", ".join(missing)
+        )
+
+    # Stage all work in a copy. The saved index advances only after Nitrado
+    # has accepted the new file and cfggameplay.json has been read back.
     next_state = copy.deepcopy(state if isinstance(state, dict) else {})
     if settings.get("backup_enabled") and not next_state.get("backup_created"):
         backup_path = config_path + ".pirates-original"
@@ -455,60 +467,29 @@ def execute_rotation(config, state, guild_id=None):
 
     old_managed = next_state.get("managed_paths", [])
     gameplay_without_old = remove_managed_files(gameplay, old_managed)
-    if not guild_id:
-        raise ValueError("The Discord server ID is required to load its uploaded JSON library.")
-    available = list_uploaded_json_files(guild_id)
-    available_names = [item["name"] for item in available]
-    available_set = set(available_names)
-    if not available_names:
-        raise ValueError("Upload at least one JSON file to the dashboard library before enabling rotation.")
+    try:
+        sequence_index = int(next_state.get("sequence_index", 0) or 0)
+    except (TypeError, ValueError):
+        sequence_index = 0
+    sequence_index %= len(SEQUENTIAL_ROTATION_FILES)
+    source_name = SEQUENTIAL_ROTATION_FILES[sequence_index]
+    raw = read_uploaded_json_file(guild_id, source_name)
+    validate_json_text(raw, source_name)
 
-    # Use a fresh generation name for every attempt. The currently active files
-    # stay untouched until the new generation is fully uploaded and cfggameplay
-    # has been switched and read back successfully.
+    # Use a fresh remote filename so the previous active file remains intact
+    # until the new upload and cfggameplay switch are both verified.
     rotation_id = format(time.time_ns(), "x")
-    managed_paths = []
-    selected_by_group = {}
-    announcements = []
-    next_groups = next_state.setdefault("groups", {})
-    for index, group in enumerate(groups):
-        if not isinstance(group, dict) or not group.get("enabled", True):
-            continue
-        group_id = str(group.get("id") or group.get("name") or index)
-        chosen, group_state = choose_rotation_files(
-            group, available_names, next_groups.setdefault(group_id, {}),
-            # Always randomize each cycle; the remaining pool prevents repeats
-            # until every selected file in this group has been used.
-            rng=random.SystemRandom()
-        )
-        next_groups[group_id] = group_state
-        key = _group_key(group, index)
-        group_outputs = []
-        for slot, source_name in enumerate(chosen, start=1):
-            if source_name not in available_set:
-                raise ValueError(f"Selected dashboard JSON file is no longer available: {source_name}")
-            raw = read_uploaded_json_file(guild_id, source_name)
-            validate_json_text(raw, source_name)
-            output_name = f"dpp_rotator_{key}_{rotation_id}_{slot}.json"
-            remote_output_path = posixpath.join(remote_custom_directory, output_name)
-            mission_path = "custom/" + output_name
+    output_name = f"dpp_rotator_cycle_{rotation_id}.json"
+    remote_output_path = posixpath.join(remote_custom_directory, output_name)
+    mission_path = "custom/" + output_name
+    dayz_sources._api_write_file(config, remote_output_path, raw)
+    saved_file = dayz_sources._api_download_file(config, remote_output_path)
+    validate_json_text(saved_file, output_name)
+    if saved_file.strip() != raw.strip():
+        raise RuntimeError(f"Nitrado did not retain the rotated file {remote_output_path}.")
 
-            # Upload and read back each active slot before touching cfggameplay.
-            dayz_sources._api_write_file(config, remote_output_path, raw)
-            saved = dayz_sources._api_download_file(config, remote_output_path)
-            validate_json_text(saved, output_name)
-            if saved.strip() != raw.strip():
-                raise RuntimeError(f"Nitrado did not retain the rotated file {remote_output_path}.")
-            managed_paths.append(mission_path)
-            group_outputs.append({"source": source_name, "active_file": output_name})
-        selected_by_group[str(group.get("name") or key)] = group_outputs
-        if settings.get("announcements_enabled"):
-            announcements.append(
-                f"{group.get('name') or key}: " +
-                ", ".join(item["source"] for item in group_outputs)
-            )
-
-    updated = gameplay_with_managed_files(gameplay_without_old, managed_paths)
+    # Replace all prior rotator-owned entries with this single active path.
+    updated = gameplay_with_managed_files(gameplay_without_old, [mission_path])
     gameplay_text = json.dumps(updated, indent=4, ensure_ascii=False) + "\n"
     dayz_sources._api_write_file(config, config_path, gameplay_text)
     saved_gameplay = validate_json_text(
@@ -519,22 +500,39 @@ def execute_rotation(config, state, guild_id=None):
     expected_spawners = updated.get("WorldsData", {}).get("objectSpawnersArr", [])
     if not isinstance(saved_spawners, list) or saved_spawners != expected_spawners:
         raise RuntimeError(
-            f"Nitrado did not retain the rotator entries in cfggameplay.json at {config_path}."
+            f"Nitrado did not retain the single active rotator entry in cfggameplay.json at {config_path}."
+        )
+    active_rotator_entries = [
+        item for item in saved_spawners
+        if str(item).replace("\\", "/").rsplit("/", 1)[-1].startswith("dpp_rotator_")
+    ]
+    if active_rotator_entries != [mission_path]:
+        raise RuntimeError(
+            "Nitrado cfggameplay.json does not contain exactly one active rotator JSON."
         )
 
-    next_state["managed_paths"] = managed_paths
-    next_state["last_selected"] = selected_by_group
+    next_state["managed_paths"] = [mission_path]
+    next_state["last_selected"] = {"Reset cycle": [{
+        "source": source_name,
+        "active_file": output_name,
+    }]}
+    next_state["sequence_index"] = (sequence_index + 1) % len(SEQUENTIAL_ROTATION_FILES)
     next_state["last_run_at"] = time.time()
     state.clear()
     state.update(next_state)
+
+    selected = state["last_selected"]
+    announcement = f"Reset cycle: {source_name}"
     return {
         "ok": True,
         "config_file": config_path,
-        "managed_paths": managed_paths,
-        "selected": selected_by_group,
-        "announcements": announcements,
+        "managed_paths": [mission_path],
+        "selected": selected,
+        "announcements": [announcement] if settings.get("announcements_enabled") else [],
         "backup_path": state.get("backup_path"),
         "verified": True,
+        "active_source": source_name,
+        "next_source": SEQUENTIAL_ROTATION_FILES[state["sequence_index"]],
     }
 
 
