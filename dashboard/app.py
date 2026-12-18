@@ -3199,7 +3199,7 @@ def rules():
 
 
 # =================== DAYZ DASHBOARD ===================
-DAYZ_DEFAULTS={"enabled":False,"guild_id":"","server_name":"My DayZ Server","platform":"xbox","map_name":"Chernarus","map_size":15360,"nitrado_api_base":"https://api.nitrado.net","nitrado_service_id":"","nitrado_api_token":"","ftp_host":"","ftp_port":21,"ftp_username":"","ftp_password":"","admin_log_path":"","poll_interval":60,"killfeed_channel":"","deathfeed_channel":"","player_activity_channel":"","bounty_channel":"","killfeed_title":"☠️ DayZ Killfeed","deathfeed_title":"💀 DayZ Deathfeed","embed_color":"991111","show_weapon":True,"show_distance":True,"show_location":True,"pay_per_kill_enabled":False,"pay_per_kill":25,"minimum_bounty":100,"maximum_bounty":10000,"maximum_active_bounty":30000,"auto_bounty_enabled":False,"auto_bounty_killstreak":5,"auto_bounty_amount":250,"auto_bounty_increment":100,"auto_bounty_max":5000,"factions":[]}
+DAYZ_DEFAULTS={"enabled":False,"guild_id":"","server_name":"My DayZ Server","platform":"xbox","map_name":"Chernarus","map_size":15360,"nitrado_api_base":"https://api.nitrado.net","nitrado_service_id":"","nitrado_api_token":"","ftp_host":"","ftp_port":21,"ftp_username":"","ftp_password":"","admin_log_path":"","poll_interval":60,"killfeed_channel":"","deathfeed_channel":"","player_activity_channel":"","bounty_channel":"","leaderboard_enabled":False,"leaderboard_channel":"","leaderboard_interval":5,"leaderboard_title":"DayZ Server Leaderboard","heatmap_feed_enabled":False,"heatmap_feed_channel":"","heatmap_interval":5,"killfeed_title":"☠️ DayZ Killfeed","deathfeed_title":"💀 DayZ Deathfeed","embed_color":"991111","show_weapon":True,"show_distance":True,"show_location":True,"pay_per_kill_enabled":False,"pay_per_kill":25,"minimum_bounty":100,"maximum_bounty":10000,"maximum_active_bounty":30000,"auto_bounty_enabled":False,"auto_bounty_killstreak":5,"auto_bounty_amount":250,"auto_bounty_increment":100,"auto_bounty_max":5000,"factions":[]}
 
 def load_dayz_settings():
     gid=str(session.get("selected_guild_id",""))
@@ -3477,6 +3477,14 @@ def dayz_feeds():
     if request.method=="POST":
         for k in ("killfeed_channel","deathfeed_channel","hitfeed_channel","player_activity_channel","server_reset_channel","bounty_channel"):s[k]=request.form.get(k,"").strip()
         for k in ("show_weapon","show_distance","show_location"):s[k]=k in request.form
+        s["leaderboard_enabled"]="leaderboard_enabled" in request.form
+        s["leaderboard_channel"]=request.form.get("leaderboard_channel","").strip()
+        s["heatmap_feed_enabled"]="heatmap_feed_enabled" in request.form
+        s["heatmap_feed_channel"]=request.form.get("heatmap_feed_channel","").strip()
+        for key in ("leaderboard_interval","heatmap_interval"):
+            try:s[key]=max(1,min(1440,int(request.form.get(key,5) or 5)))
+            except ValueError:s[key]=5
+        s["leaderboard_title"]=request.form.get("leaderboard_title","DayZ Server Leaderboard").strip()[:100]
         s["killfeed_title"]=request.form.get("killfeed_title","☠️ DayZ Killfeed").strip();s["deathfeed_title"]=request.form.get("deathfeed_title","💀 DayZ Deathfeed").strip();s["embed_color"]=request.form.get("embed_color","991111").replace("#","").strip();save_dayz_settings(s);return redirect(url_for("dayz_feeds"))
     return render_template("dayz/feeds.html",dayz=s,channels=channels,dayz_tab="feeds")
 
