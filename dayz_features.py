@@ -113,35 +113,141 @@ def _faction_for(guild, user_id):
     return None, None
 
 
-def record_kill(guild_id, event):
-    """Persist kill points for the dashboard heatmap."""
-    pos = event.get("victim_pos") or event.get("killer_pos")
-    if not isinstance(pos, dict):
-        return
+def _heatmap_point(kind, position, **details):
+    if not isinstance(position, dict):
+        return None
     try:
-        x, z = float(pos["x"]), float(pos["z"])
+        x, z = float(position["x"]), float(position["z"])
     except (KeyError, TypeError, ValueError):
-        return
-    item = {
-        "x": x, "z": z, "killer": str(event.get("killer", ""))[:64],
-        "victim": str(event.get("victim", ""))[:64],
-        "weapon": str(event.get("weapon", "Unknown"))[:64],
-        "timestamp": time.time(),
-    }
+        return None
+    if not (0 <= x <= 20000 and 0 <= z <= 20000):
+        return None
+    return {"type": kind, "x": x, "z": z, "timestamp": time.time(), **details}
+
+
+def _life_record(guild, name, now=None):
+    name = str(name or "").strip()
+    if not name:
+        return None
+    now = time.time() if now is None else now
+    key = name.casefold()
+    record = guild.setdefault("player_stats", {}).setdefault(
+        key, {"name": name[:64], "kills": 0, "deaths": 0}
+    )
+    record["name"] = name[:64]
+    record["discord_id"] = guild.setdefault("player_links", {}).get(
+        key, record.get("discord_id")
+    )
+    if not record.get("life_started_at"):
+        record["life_started_at"] = now
+    return record
+
+
+def record_kill(guild_id, event):
+    """Record a PvP kill, death, survival-life transition and map hotspots."""
+    now = time.time()
+    kill_point = _heatmap_point(
+        "kill", event.get("victim_pos") or event.get("killer_pos"),
+        killer=str(event.get("killer", ""))[:64],
+        victim=str(event.get("victim", ""))[:64],
+        weapon=str(event.get("weapon", "Unknown"))[:64],
+    )
+    death_point = _heatmap_point(
+        "death", event.get("victim_pos"),
+        player=str(event.get("victim", ""))[:64],
+        cause="PvP",
+    )
     def apply(g):
         points = g.setdefault("heatmap", [])
-        points.append(item)
+        if kill_point:
+            points.append(kill_point)
+        if death_point:
+            points.append(death_point)
         del points[:-5000]
-        stats = g.setdefault("player_stats", {})
-        links = g.setdefault("player_links", {})
-        for side in ("killer", "victim"):
-            name = str(event.get(side, "")).strip()
-            if not name:
-                continue
-            record = stats.setdefault(name.casefold(), {"name": name[:64], "kills": 0, "deaths": 0})
-            record["discord_id"] = links.get(name.casefold(), record.get("discord_id"))
-            record["kills" if side == "killer" else "deaths"] += 1
+        killer_name = str(event.get("killer", "")).strip()
+        victim_name = str(event.get("victim", "")).strip()
+        killer = _life_record(g, killer_name, now)
+        victim = _life_record(g, victim_name, now)
+        if killer is not None:
+            killer["kills"] = int(killer.get("kills", 0)) + 1
+        if victim is not None:
+            victim["deaths"] = int(victim.get("deaths", 0)) + 1
+            started = float(victim.get("life_started_at", now) or now)
+            duration = max(0, int(now - started))
+            victim["longest_life_seconds"] = max(
+                int(victim.get("longest_life_seconds", 0) or 0), duration
+            )
+            victim["last_death_at"] = now
+            victim["life_started_at"] = now
     _mutate(guild_id, apply)
+
+
+def record_death(guild_id, event):
+    """Record a non-PvP death and reset the player's uninterrupted-life timer."""
+    now = time.time()
+    point = _heatmap_point(
+        "death", event.get("victim_pos"),
+        player=str(event.get("victim", ""))[:64],
+        cause=str(event.get("reason", "PvE"))[:64],
+    )
+    def apply(g):
+        if point:
+            points = g.setdefault("heatmap", [])
+            points.append(point)
+            del points[:-5000]
+        victim = _life_record(g, event.get("victim"), now)
+        if victim is not None:
+            victim["deaths"] = int(victim.get("deaths", 0)) + 1
+            started = float(victim.get("life_started_at", now) or now)
+            victim["longest_life_seconds"] = max(
+                int(victim.get("longest_life_seconds", 0) or 0),
+                max(0, int(now - started)),
+            )
+            victim["last_death_at"] = now
+            victim["life_started_at"] = now
+    _mutate(guild_id, apply)
+
+
+def record_activity_positions(guild_id, positions):
+    """Add blue player-activity samples only when a player meaningfully moves."""
+    now = time.time()
+    def apply(g):
+        points = g.setdefault("heatmap", [])
+        previous = g.setdefault("activity_positions", {})
+        for guid, player in (positions or {}).items():
+            try:
+                x, z = float(player["x"]), float(player["z"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            old = previous.get(str(guid), {})
+            moved = math.hypot(x - float(old.get("x", x)), z - float(old.get("z", z)))
+            elapsed = now - float(old.get("timestamp", 0) or 0)
+            if old and moved < 100 and elapsed < 300:
+                continue
+            points.append({
+                "type": "activity", "x": x, "z": z,
+                "player": str(player.get("name", "Player"))[:64],
+                "timestamp": now,
+            })
+            previous[str(guid)] = {"x": x, "z": z, "timestamp": now}
+        del points[:-5000]
+
+
+def leaderboard_data(guild_id):
+    """Return player records with live survival duration and personal best."""
+    now = time.time()
+    guild = guild_data(guild_id)
+    result = []
+    for record in guild.get("player_stats", {}).values():
+        item = dict(record)
+        started = float(item.get("life_started_at", now) or now)
+        item["current_life_seconds"] = max(0, int(now - started))
+        item["longest_life_seconds"] = max(
+            int(item.get("longest_life_seconds", 0) or 0),
+            item["current_life_seconds"],
+        )
+        result.append(item)
+    return result
 
 
 def _radar_player_is_ignored(guild_data, zone, player, guid=""):
@@ -324,6 +430,7 @@ def record_playtime(guild_id, event):
         if event.get("type") == "join":
             if record.get("joined_at") is None:
                 record["joined_at"] = now
+            _life_record(g, record["name"], now)
         elif event.get("type") == "leave" and record.get("joined_at") is not None:
             record["seconds"] = int(record.get("seconds", 0)) + max(0, int(now - float(record["joined_at"])))
             record["joined_at"] = None
