@@ -165,7 +165,7 @@ def remove_managed_files(gameplay, managed_paths):
 
 def uploaded_library_dir(guild_id):
     """Persistent bot-side storage shared by dashboard uploads and rotations."""
-    root = os.getenv("DAYZ_DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "dayz_data"))
+    root = os.getenv("DAYZ_DATA_DIR", "/data/dayz_data")
     if not str(guild_id).isdigit():
         raise ValueError("A valid Discord server ID is required.")
     path = os.path.join(root, "rotator_uploads", str(guild_id))
@@ -437,9 +437,9 @@ def execute_rotation(config, state, guild_id=None):
         group_id = str(group.get("id") or group.get("name") or index)
         chosen, group_state = choose_rotation_files(
             group, available_names, next_groups.setdefault(group_id, {}),
-            rng=random.SystemRandom() if group.get(
-                "random_without_repeats", settings.get("random_without_repeats", False)
-            ) else _OrderedRandom()
+            # Always randomize each cycle; the remaining pool prevents repeats
+            # until every selected file in this group has been used.
+            rng=random.SystemRandom()
         )
         next_groups[group_id] = group_state
         key = _group_key(group, index)
