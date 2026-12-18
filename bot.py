@@ -2477,6 +2477,58 @@ def member_dayz_shop_checkout(guild_id):
         return jsonify({"ok": False, "error": str(error)[:300]}), 500
 
 
+@app.route("/api/member/dayz/<guild_id>/bounties", methods=["GET", "POST"])
+def member_dayz_bounties(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid server"}), 400
+    payload = request.get_json(silent=True) or {}
+    user_id = str(request.args.get("user_id") or payload.get("user_id") or "").strip()
+    if not user_id.isdigit():
+        return jsonify({"ok": False, "error": "Invalid member"}), 400
+    root = _dz_bounties()
+    guild = root.setdefault("guilds", {}).setdefault(str(guild_id), {"items": []})
+    items = guild.setdefault("items", [])
+    if request.method == "GET":
+        return jsonify({"ok": True, "bounties": items, "wallet": _dz_wallet_balance(guild_id, user_id)})
+    target_name = str(payload.get("gamertag", "")).strip()
+    try:
+        amount = int(payload.get("amount", 0))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Enter a valid bounty amount."}), 400
+    if not target_name or len(target_name) > 64 or amount <= 0:
+        return jsonify({"ok": False, "error": "Enter a valid linked gamertag and reward amount."}), 400
+    links = dayz_guild_data(guild_id).get("player_links", {})
+    target_owner = next((owner for name, owner in links.items() if str(name).casefold() == target_name.casefold()), None)
+    if not target_owner:
+        return jsonify({"ok": False, "error": "That gamertag is not linked. The target must use /link-player first."}), 400
+    if str(target_owner) == user_id:
+        return jsonify({"ok": False, "error": "You cannot place a bounty on your own linked character."}), 400
+    settings = _dz_config(guild_id)
+    minimum = max(1, int(settings.get("minimum_bounty", 100) or 100))
+    maximum = max(minimum, int(settings.get("maximum_bounty", 10000) or 10000))
+    if amount < minimum or amount > maximum:
+        return jsonify({"ok": False, "error": f"Bounties must be between {minimum:,} and {maximum:,} coins."}), 400
+    active = [item for item in items if item.get("status") == "active" and str(item.get("target_gamertag", "")).casefold() == target_name.casefold()]
+    cap = max(maximum, int(settings.get("maximum_active_bounty", maximum * 3) or maximum * 3))
+    current = sum(max(0, int(item.get("amount", 0) or 0)) for item in active)
+    if current + amount > cap:
+        return jsonify({"ok": False, "error": f"That exceeds the target's active bounty cap of {cap:,} coins."}), 400
+    if not _dz_take_money(guild_id, user_id, amount):
+        return jsonify({"ok": False, "error": "Not enough coins in your wallet to fund this bounty."}), 400
+    record = {"id": secrets.token_hex(4).upper(), "target_gamertag": target_name,
+        "target_discord_id": str(target_owner), "placed_by": user_id, "amount": amount,
+        "status": "active", "created_at": time.time()}
+    items.append(record)
+    try:
+        _write_config(DAYZ_BOUNTIES_FILE, root)
+    except Exception:
+        _dz_add_money(guild_id, user_id, amount)
+        raise
+    return jsonify({"ok": True, "bounty": record, "wallet": _dz_wallet_balance(guild_id, user_id)})
+
+
 @app.route("/api/dashboard/dayz/<guild_id>/shop/orders/<order_id>", methods=["POST"])
 def dashboard_dayz_shop_order(guild_id, order_id):
     if not dashboard_authorized():
