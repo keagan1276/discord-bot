@@ -2451,12 +2451,9 @@ def member_dayz_shop_checkout(guild_id):
     if not item:
         return jsonify({"ok": False, "error": "That item is unavailable."}), 404
     try:
-        if item.get("type") == "rental":
-            x, y, z = 0.0, 0.0, 0.0
-        else:
-            x, y, z = [float(payload.get(k)) for k in ("x", "y", "z")]
-            if not (0 <= x <= 20000 and -100 <= y <= 2000 and 0 <= z <= 20000):
-                raise ValueError("Choose a valid point on the map.")
+        x, y, z = [float(payload.get(k)) for k in ("x", "y", "z")]
+        if not (0 <= x <= 20000 and -100 <= y <= 2000 and 0 <= z <= 20000):
+            raise ValueError("Choose a valid point on the map.")
         price = int(item["price"])
         if not _dz_take_money(guild_id, user_id, price):
             return jsonify({"ok": False, "error": "Your wallet does not have enough coins."}), 400
@@ -2464,8 +2461,7 @@ def member_dayz_shop_checkout(guild_id):
         try:
             order = dayz_shop.create_order(DAYZ_SHOP_FILE, DAYZ_SPAWN_QUEUE_FILE,
                 guild_id, user_id, item, x, y, z, user_is_admin=False)
-            if item.get("type") != "rental":
-                dayz_shop.prepare_delivery(_dz_config(guild_id), DAYZ_SPAWN_QUEUE_FILE, guild_id, order)
+            dayz_shop.prepare_delivery(_dz_config(guild_id), DAYZ_SPAWN_QUEUE_FILE, guild_id, order)
         except Exception:
             if order:
                 try:
