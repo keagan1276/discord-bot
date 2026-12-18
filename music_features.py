@@ -11,6 +11,32 @@ from discord import app_commands
 import wavelink
 
 log = logging.getLogger("pirates.music")
+
+
+class ReliablePlayer(wavelink.Player):
+    """Handle Discord's voice events arriving in either order.
+
+    Wavelink dispatches the Lavalink voice update from on_voice_server_update.
+    If Discord delivers that event before the session_id in
+    on_voice_state_update, the first dispatch has incomplete data. Retry once
+    the session_id arrives so the connection event can complete.
+    """
+
+    async def on_voice_state_update(self, data, /):
+        await super().on_voice_state_update(data)
+        voice = self._voice_state.get("voice", {})
+        if (
+            data.get("channel_id")
+            and voice.get("session_id")
+            and voice.get("token")
+            and voice.get("endpoint")
+            and not self._connection_event.is_set()
+        ):
+            log.info(
+                "Completing delayed voice handshake for guild %s after session update",
+                self.guild.id if self.guild else "unknown",
+            )
+            await self._dispatch_voice_update()
 _sessions = {}
 _locks = defaultdict(asyncio.Lock)
 _voice_locks = defaultdict(asyncio.Lock)
@@ -133,7 +159,7 @@ def register_music_commands(bot):
                     interaction.guild_id, channel.id,
                 )
                 player = await channel.connect(
-                    cls=wavelink.Player, timeout=45, reconnect=True, self_deaf=True
+                    cls=ReliablePlayer, timeout=45, reconnect=True, self_deaf=True
                 )
                 player.inactive_timeout = 180
                 log.info(
