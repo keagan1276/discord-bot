@@ -4582,11 +4582,22 @@ async def _send_or_edit(channel, config, message_key, *, content=None, embed=Non
 # ------------------- PER-GUILD TICKET SYSTEM -------------------
 def load_ticket_settings(guild_id) -> dict:
     """Load ticket settings scoped to one Discord server."""
-    data = _guild_feature_read(TICKET_FILE, guild_id, {
+    defaults = {
         "enabled": True, "guild_id": str(guild_id), "ticket_channel": "",
         "panel_message_id": "", "selection_type": "buttons", "option_count": 0,
         "panel": {}, "settings": {}, "options": [],
-    })
+    }
+    # Safely support the old single-server ticket.json format during migration.
+    # A legacy file is used only when its own guild_id matches the requested guild.
+    root = _read_config(TICKET_FILE, {})
+    if (
+        isinstance(root, dict)
+        and "guilds" not in root
+        and str(root.get("guild_id", "")).strip() == str(guild_id).strip()
+    ):
+        data = dict(root)
+    else:
+        data = _guild_feature_read(TICKET_FILE, guild_id, defaults)
     if not isinstance(data, dict):
         data = {}
     data.setdefault("enabled", True)
