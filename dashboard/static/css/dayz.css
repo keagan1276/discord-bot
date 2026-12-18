@@ -133,3 +133,48 @@
  .rotator-form-footer button{width:100%}
  .rotator-group-top{align-items:flex-start}
 }
+
+/* DayZ shop admin — cleaner control panel */
+.dayz-shop-admin{display:grid;gap:16px}
+.dayz-shop-admin-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.9fr);gap:22px;align-items:center;padding:clamp(20px,3vw,30px);border:1px solid var(--line);border-radius:17px;background:radial-gradient(ellipse at 8% 0%,rgba(213,162,72,.16),transparent 55%),linear-gradient(125deg,#171d20,#101518 72%)}
+.dayz-shop-kicker{color:#e4bd75;font-size:10px;font-weight:850;letter-spacing:.16em;text-transform:uppercase}
+.dayz-shop-admin-hero h2{margin:6px 0;font-size:clamp(23px,3vw,30px);letter-spacing:-.03em}
+.dayz-shop-admin-hero p{max-width:650px;margin:0;color:var(--muted);font-size:13px;line-height:1.65}
+.dayz-shop-quicklinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.dayz-shop-quicklinks a{display:inline-flex;align-items:center;min-height:35px;padding:7px 11px;border:1px solid var(--line);border-radius:9px;color:var(--text);font-size:11px;font-weight:750;text-decoration:none;background:rgba(255,255,255,.035)}
+.dayz-shop-quicklinks a:hover{border-color:rgba(213,162,72,.45);background:rgba(213,162,72,.08)}
+.dayz-shop-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.dayz-shop-summary>div{display:grid;gap:7px;min-width:0;padding:15px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.16)}
+.dayz-shop-summary span{color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.dayz-shop-summary strong{font-size:clamp(18px,2.2vw,24px);overflow-wrap:anywhere}
+.dayz-shop-summary .is-open{color:#9ce6b7}.dayz-shop-summary .is-closed{color:#efc77e}
+.dayz-shop-admin .integration-panel,.dayz-shop-settings{padding:clamp(16px,2.2vw,23px);border:1px solid var(--line);border-radius:15px;background:linear-gradient(160deg,rgba(255,255,255,.025),rgba(255,255,255,.008))}
+.dayz-shop-admin .integration-panel h2{margin:0 0 7px;font-size:17px;letter-spacing:-.02em}
+.dayz-shop-admin .integration-help{line-height:1.55}
+.dayz-shop-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:15px}
+.dayz-shop-section-heading p{margin:0;color:var(--muted);font-size:11px}
+.dayz-shop-section-heading>span{padding:5px 8px;border:1px solid rgba(213,162,72,.25);border-radius:999px;color:#efc77e;font-size:9px;font-weight:800;white-space:nowrap}
+.dayz-shop-settings{padding:0;overflow:hidden}
+.dayz-shop-settings>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 19px;cursor:pointer;list-style:none}
+.dayz-shop-settings>summary::-webkit-details-marker{display:none}
+.dayz-shop-settings>summary strong{font-size:14px}.dayz-shop-settings>summary span{color:var(--muted);font-size:10px}
+.dayz-shop-settings[open]>summary{border-bottom:1px solid var(--line)}
+.dayz-shop-settings-body{padding:18px}
+.dayz-shop-admin .content-grid{gap:13px}
+.dayz-shop-admin .content-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dayz-shop-admin label{display:grid;gap:6px;min-width:0;color:var(--text);font-size:11px;font-weight:700}
+.dayz-shop-admin input:not([type=checkbox]),.dayz-shop-admin select,.dayz-shop-admin textarea{width:100%;min-height:41px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:rgba(0,0,0,.18);color:var(--text);font:inherit;font-size:12px}
+.dayz-shop-admin input:focus,.dayz-shop-admin select:focus,.dayz-shop-admin textarea:focus{outline:2px solid rgba(213,162,72,.25);border-color:#c69c55}
+.dayz-shop-admin input[type=checkbox]{width:16px;height:16px;accent-color:#d5a248}
+.dayz-shop-admin label:has(input[type=checkbox]){display:flex;align-items:center;gap:9px;min-height:38px}
+.dayz-shop-admin button{min-height:39px;padding:9px 14px;border-radius:9px;font-size:11px;font-weight:800}
+.dayz-shop-admin .dayz-list-row{align-items:center;gap:16px;margin-top:9px;padding:14px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.12)}
+.dayz-shop-admin .dayz-list-row>div:first-child{min-width:0}
+.dayz-shop-admin .dayz-list-row strong{font-size:12px}
+.dayz-shop-admin .dayz-list-row .integration-help{margin-top:5px;font-size:10px;overflow-wrap:anywhere}
+.dayz-shop-admin .dayz-list-row form{flex:0 0 auto}
+.dayz-shop-admin .dayz-list-row form .content-grid{display:flex;gap:8px;flex-wrap:wrap}
+.dayz-shop-admin .danger-button{border:1px solid rgba(220,100,100,.28);background:rgba(180,55,55,.1);color:#ffaaaa}
+.dayz-shop-admin .secondary-button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text)}
+.dayz-shop-empty{padding:18px;border:1px dashed var(--line);border-radius:11px;color:var(--muted);font-size:11px;text-align:center}
+@media(max-width:760px){.dayz-shop-admin-hero{grid-template-columns:1fr}.dayz-shop-section-heading{align-items:flex-start;flex-direction:column}.dayz-shop-admin .content-grid.two{grid-template-columns:1fr}.dayz-shop-admin .dayz-list-row{align-items:stretch;flex-direction:column}.dayz-shop-admin .dayz-list-row form,.dayz-shop-admin .dayz-list-row form button{width:100%}}

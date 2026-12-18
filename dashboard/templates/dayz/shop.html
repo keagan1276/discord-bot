@@ -1,19 +1,35 @@
 {% extends "dayz/base.html" %}
 {% block dayz_content %}
-<section class="integration-panel">
-  <div class="section-heading"><div><h2>Shop settings</h2><p>Control whether players can use Discord <code>/buy</code>.</p></div></div>
-  <form method="post" class="content-grid">
+<div class="dayz-shop-admin">
+<section class="dayz-shop-admin-hero">
+  <div>
+    <div class="dayz-shop-kicker">DayZ · Admin workspace</div>
+    <h2>Shop management</h2>
+    <p>Manage player listings and purchase fulfilment from one place. Orders use Discord wallet coins and delivery is prepared for the next server restart.</p>
+    <nav class="dayz-shop-quicklinks"><a href="#shop-builder">Add listing</a><a href="#shop-catalogue">Catalogue</a><a href="#shop-orders">Order queue</a></nav>
+  </div>
+  <div class="dayz-shop-summary">
+    <div><span>Shop status</span><strong class="{{ 'is-open' if shop_settings.enabled else 'is-closed' }}">{{ 'Open' if shop_settings.enabled else 'Closed' }}</strong></div>
+    <div><span>Listings</span><strong>{{ shop['items']|length }}</strong></div>
+    <div><span>Waiting orders</span><strong>{{ orders|selectattr('status','equalto','queued')|list|length }}</strong></div>
+  </div>
+</section>
+<details class="dayz-shop-settings">
+  <summary><strong>Shop settings</strong><span>Availability, title and categories · Open to edit</span></summary>
+  <div class="dayz-shop-settings-body">
+<form method="post" class="content-grid">
     <input type="hidden" name="action" value="save_settings">
     <label><input type="checkbox" name="shop_enabled" {% if shop_settings.enabled %}checked{% endif %}> Shop open for purchases</label>
     <label>Shop title<input name="shop_title" maxlength="100" value="{{ shop_settings.title }}"></label>
     <label>Description<input name="shop_description" maxlength="500" value="{{ shop_settings.description }}"></label>
-    <label>Shop categories (comma separated)<input name="shop_categories" maxlength="1200" value="{{ shop_settings.categories|join(', ') }}" placeholder="Weapons, Medical, Vehicle Supplies, Rentals"></label>
+    <label>Shop categories (comma separated)<input name="shop_categories" maxlength="1200" value="{{ shop_settings.categories|join(', ') }}" placeholder="Weapons, Medical, Vehicle Supplies"></label>
     <button type="submit">Save shop settings</button>
   </form>
-</section>
+  </div>
+</details>
 
-<section class="integration-panel">
-  <h2>Add to shop</h2>
+<section id="shop-builder" class="integration-panel">
+  <div class="dayz-shop-section-heading"><div><h2>Create a listing</h2><p>Add a single catalogue item or a fixed-content pack.</p></div><span>SHOP BUILDER</span></div>
   <p class="integration-help">Add a single catalogue item or build a fixed-content pack. Players buy packs as one listing; they cannot change the contents.</p>
   <form method="post" id="dayz-shop-add-form" class="content-grid two">
     <input type="hidden" name="action" value="add_item">
@@ -64,28 +80,12 @@
   </form>
 </section>
 
-<section class="integration-panel">
-  <h2>Add a rental listing</h2>
-  <p class="integration-help">Rentals are paid orders for admin fulfilment. They do not spawn an object automatically; admins confirm the handover and track the agreed rental period.</p>
-  <form method="post" class="content-grid two">
-    <input type="hidden" name="action" value="add_rental">
-    <label>Rental name<input name="rental_name" maxlength="100" required placeholder="e.g. Vehicle rental"></label>
-    <label>Price (coins)<input name="price" type="number" min="1" step="1" required></label>
-    <label>Category<input name="rental_category" maxlength="80" value="Rentals"></label>
-    <label>Rental duration<select name="rental_duration"><option value="1_hour">1 hour</option><option value="6_hours">6 hours</option><option value="12_hours">12 hours</option><option value="24_hours" selected>24 hours</option><option value="7_days">7 days</option><option value="30_days">30 days</option></select></label>
-    <label>Stock (-1 = unlimited)<input name="stock" type="number" min="-1" step="1" value="-1"></label>
-    <label>Description<input name="description" maxlength="500" placeholder="What is included in the rental"></label>
-    <label><input type="checkbox" name="enabled" checked> Available for purchase</label>
-    <div><button type="submit">Add rental</button></div>
-  </form>
-</section>
-
-<section class="integration-panel">
-  <h2>Current shop catalogue</h2>
+<section id="shop-catalogue" class="integration-panel">
+  <div class="dayz-shop-section-heading"><div><h2>Shop catalogue</h2><p>Review active and disabled listings. Remove anything you no longer sell.</p></div><span>{{ shop['items']|length }} LISTINGS</span></div>
   {% for item in shop['items'] %}
     <div class="dayz-list-row">
       <div>
-        <strong>{{ item.name }}{% if item.type == "pack" %} <span class="integration-help">· PACK</span>{% elif item.type == "rental" %} <span class="integration-help">· RENTAL {{ item.rental_duration|replace("_"," ") }}</span>{% endif %}</strong>
+        <strong>{{ item.name }}{% if item.type == "pack" %} <span class="integration-help">· PACK</span>{% endif %}</strong>
         <div class="integration-help">{{ item.category }} · {{ item.price }} coins · {% if item.stock == -1 %}Unlimited stock{% else %}{{ item.stock }} in stock{% endif %} · {% if item.who_can_buy == "admin" %}Admin only{% else %}Everyone{% endif %} · {% if item.enabled %}Available{% else %}Disabled{% endif %}</div>
         {% if item.type == "pack" %}
           <ul class="integration-help">{% for component in item.components %}<li>{{ component.quantity }} × {{ component.name }} <code>{{ component.classname }}</code></li>{% endfor %}</ul>
@@ -93,11 +93,11 @@
       </div>
       <form method="post"><input type="hidden" name="action" value="delete_item"><input type="hidden" name="key" value="{{ item.key }}"><button class="danger-button" type="submit">Remove</button></form>
     </div>
-  {% else %}<p>No items added yet. Use the builder above to populate the shop.</p>{% endfor %}
+  {% else %}<div class="dayz-shop-empty">No listings yet. Use the builder above to add your first item.</div>{% endfor %}
 </section>
 
-<section class="integration-panel">
-  <h2>Purchase orders</h2>
+<section id="shop-orders" class="integration-panel">
+  <div class="dayz-shop-section-heading"><div><h2>Order queue</h2><p>Mark completed handovers or refund and restock a purchase.</p></div><span>{{ orders|selectattr('status','equalto','queued')|list|length }} WAITING</span></div>
   <p class="integration-help">Players pay with their Discord wallet. Arrange the in-game handover, then mark the order delivered. Refunds return the coins and restock the listing.</p>
   {% for order in orders|reverse %}
     <div class="dayz-list-row">
@@ -113,7 +113,7 @@
         </div>
       {% endif %}
     </div>
-  {% else %}<p>No orders yet.</p>{% endfor %}
+  {% else %}<div class="dayz-shop-empty">No orders waiting. New purchases will appear here.</div>{% endfor %}
 </section>
 
 <script>
@@ -227,4 +227,5 @@ document.getElementById("dayz-shop-add-form").addEventListener("submit", event =
   }
 });
 </script>
+</div>
 {% endblock %}

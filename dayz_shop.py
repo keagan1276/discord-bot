@@ -96,10 +96,10 @@ def save_shop(path, guild_id, settings, items):
         if not key:
             raise ValueError("Every shop item needs an item key.")
         item_type = str(item.get("type", "single")).lower()
-        if item_type not in {"single", "pack", "rental"}:
-            item_type = "single"
         if item_type == "rental":
-            classname = "RENTAL"
+            raise ValueError("Rental listings are no longer supported.")
+        if item_type not in {"single", "pack"}:
+            item_type = "single"
         components = []
         if item_type == "pack":
             raw_components = item.get("components", [])
@@ -125,11 +125,6 @@ def save_shop(path, guild_id, settings, items):
             raise ValueError(f"{classname} is a CE entity/world object and cannot be bought as an item.")
         item["type"] = item_type
         item["components"] = components
-        if item_type == "rental":
-            rental_duration = str(item.get("rental_duration", "24_hours"))
-            if rental_duration not in {"1_hour", "6_hours", "12_hours", "24_hours", "7_days", "30_days"}:
-                raise ValueError("Choose a supported rental duration.")
-            item["rental_duration"] = rental_duration
         item["key"] = key[:100]
         item["classname"] = classname[:120]
         item["name"] = str(item.get("name", key)).strip()[:100]
@@ -156,7 +151,7 @@ def list_items(path, guild_id, category=None, user_is_admin=False):
     items = get_shop(path, guild_id)["items"]
     result = [
         item for item in items
-        if item.get("enabled", True) and int(item.get("stock", -1)) != 0 and (item.get("who_can_buy", "everyone") != "admin" or user_is_admin)
+        if item.get("type") != "rental" and item.get("enabled", True) and int(item.get("stock", -1)) != 0 and (item.get("who_can_buy", "everyone") != "admin" or user_is_admin)
     ]
     if category:
         result = [item for item in result if item.get("category") == category]
@@ -196,7 +191,6 @@ def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z, user_i
             "category": str(current.get("category", "General")),
             "type": str(current.get("type", "single")),
             "components": [dict(component) for component in current.get("components", [])],
-            "rental_duration": current.get("rental_duration", ""),
             "price": int(current["price"]),
             "position": [round(x, 2), round(y, 2), round(z, 2)],
             "status": "queued",
