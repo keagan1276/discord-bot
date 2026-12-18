@@ -770,7 +770,6 @@ RULES_FILE = os.path.join(BASE_DIR, "rules.json")
 POLL_FILE = os.path.join(BASE_DIR, "polls.json")
 GIVEAWAY_FILE = os.path.join(BASE_DIR, "giveaways.json")
 COMMAND_PERMISSIONS_FILE = os.path.join(BASE_DIR, "command_permissions.json")
-JOBS_CONFIG_FILE = os.path.join(BASE_DIR, "jobs_config.json")
 STICKY_FILE = os.path.join(BASE_DIR, "sticky_messages.json")
 ANNOUNCEMENTS_FILE = os.path.join(BASE_DIR,"auto_announcements.json")
 REMINDERS_FILE = os.path.join(BASE_DIR,"reminders.json")
@@ -1177,6 +1176,12 @@ def economy():
             "max_bet": 1000,
             "cooldown": 60
         },
+        "casino_payouts": {
+            "crime": {"min_payout": 100, "max_payout": 500},
+            "slut": {"min_payout": 75, "max_payout": 400},
+            "horse_races": {"min_payout": 200, "max_payout": 1000},
+            "coin_flip": {"min_payout": 50, "max_payout": 500}
+        },
         "daily": {
             "reward": 500,
             "cooldown": 86400
@@ -1305,6 +1310,11 @@ def economy():
             economy["roulette"]["cooldown"]
         )
 
+        for game in ("crime", "slut", "horse_races", "coin_flip"):
+            payout_settings = economy["casino_payouts"].setdefault(game, {"min_payout": 0, "max_payout": 0})
+            payout_settings["min_payout"] = form_int(f"{game}_min_payout", payout_settings.get("min_payout", 0), 0)
+            payout_settings["max_payout"] = form_int(f"{game}_max_payout", payout_settings.get("max_payout", 0), 0)
+            payout_settings["max_payout"] = max(payout_settings["min_payout"], payout_settings["max_payout"])
         economy["daily"]["reward"] = form_int(
             "daily_reward",
             economy["daily"]["reward"]
@@ -2216,286 +2226,6 @@ def settings():
     "settings.html",
     dashboard=dashboard
 )
-@app.route("/jobs", methods=["GET", "POST"])
-def jobs():
-    guild_id = str(
-        session.get("selected_guild_id", "")
-    ).strip()
-
-    if not guild_id:
-        return redirect(url_for("servers"))
-
-    default_jobs = {
-        "deckhand": {
-            "name": "Deckhand",
-            "emoji": "⚓",
-            "description": "Maintain the ship and keep the decks seaworthy.",
-            "min_pay": 100,
-            "max_pay": 250,
-            "risk": 0,
-            "enabled": True
-        },
-        "fisherman": {
-            "name": "Fisherman",
-            "emoji": "🎣",
-            "description": "Catch food and valuable sea creatures.",
-            "min_pay": 150,
-            "max_pay": 350,
-            "risk": 5,
-            "enabled": True
-        },
-        "merchant": {
-            "name": "Merchant",
-            "emoji": "🪙",
-            "description": "Trade cargo between ports for profit.",
-            "min_pay": 250,
-            "max_pay": 500,
-            "risk": 10,
-            "enabled": True
-        },
-        "navigator": {
-            "name": "Navigator",
-            "emoji": "🧭",
-            "description": "Guide pirate ships safely across dangerous waters.",
-            "min_pay": 300,
-            "max_pay": 600,
-            "risk": 15,
-            "enabled": True
-        },
-        "treasure_hunter": {
-            "name": "Treasure Hunter",
-            "emoji": "🗺️",
-            "description": "Search lost islands for buried treasure.",
-            "min_pay": 400,
-            "max_pay": 900,
-            "risk": 25,
-            "enabled": True
-        },
-        "privateer": {
-            "name": "Privateer",
-            "emoji": "⚔️",
-            "description": "Hunt enemy vessels under a captain's command.",
-            "min_pay": 600,
-            "max_pay": 1300,
-            "risk": 35,
-            "enabled": True
-        }
-    }
-
-    jobs_data = load_or_create_json(
-        JOBS_CONFIG_FILE,
-        {
-            "guilds": {}
-        }
-    )
-
-    guilds = jobs_data.setdefault(
-        "guilds",
-        {}
-    )
-
-    jobs_settings = guilds.setdefault(
-        guild_id,
-        {
-            "enabled": True,
-            "daily_cooldown": 86400,
-            "xp_min": 20,
-            "xp_max": 45,
-            "level_pay_bonus": 25,
-            "jobs": default_jobs
-        }
-    )
-
-    jobs_settings.setdefault("enabled", True)
-    jobs_settings.setdefault("daily_cooldown", 86400)
-    jobs_settings.setdefault("xp_min", 20)
-    jobs_settings.setdefault("xp_max", 45)
-    jobs_settings.setdefault("level_pay_bonus", 25)
-    jobs_settings.setdefault("jobs", default_jobs)
-
-    if not isinstance(
-        jobs_settings.get("jobs"),
-        dict
-    ):
-        jobs_settings["jobs"] = default_jobs
-
-    for job_key, default_job in default_jobs.items():
-        job = jobs_settings["jobs"].setdefault(
-            job_key,
-            default_job.copy()
-        )
-
-        for key, value in default_job.items():
-            job.setdefault(key, value)
-
-    if request.method == "POST":
-        jobs_settings["enabled"] = (
-            "enabled" in request.form
-        )
-
-        try:
-            jobs_settings["daily_cooldown"] = max(
-                0,
-                int(
-                    request.form.get(
-                        "daily_cooldown",
-                        "86400"
-                    )
-                )
-            )
-        except ValueError:
-            jobs_settings["daily_cooldown"] = 86400
-
-        try:
-            jobs_settings["xp_min"] = max(
-                1,
-                int(
-                    request.form.get(
-                        "xp_min",
-                        "20"
-                    )
-                )
-            )
-        except ValueError:
-            jobs_settings["xp_min"] = 20
-
-        try:
-            jobs_settings["xp_max"] = max(
-                jobs_settings["xp_min"],
-                int(
-                    request.form.get(
-                        "xp_max",
-                        "45"
-                    )
-                )
-            )
-        except ValueError:
-            jobs_settings["xp_max"] = 45
-
-        try:
-            jobs_settings["level_pay_bonus"] = max(
-                0,
-                int(
-                    request.form.get(
-                        "level_pay_bonus",
-                        "25"
-                    )
-                )
-            )
-        except ValueError:
-            jobs_settings["level_pay_bonus"] = 25
-
-        updated_jobs = {}
-
-        for job_key, current_job in jobs_settings["jobs"].items():
-            name = request.form.get(
-                f"{job_key}_name",
-                current_job.get("name", job_key.title())
-            ).strip()
-
-            emoji = request.form.get(
-                f"{job_key}_emoji",
-                current_job.get("emoji", "⚓")
-            ).strip()
-
-            description = request.form.get(
-                f"{job_key}_description",
-                current_job.get("description", "")
-            ).strip()
-
-            try:
-                min_pay = max(
-                    0,
-                    int(
-                        request.form.get(
-                            f"{job_key}_min_pay",
-                            current_job.get("min_pay", 0)
-                        )
-                    )
-                )
-            except ValueError:
-                min_pay = int(
-                    current_job.get("min_pay", 0)
-                )
-
-            try:
-                max_pay = max(
-                    min_pay,
-                    int(
-                        request.form.get(
-                            f"{job_key}_max_pay",
-                            current_job.get("max_pay", min_pay)
-                        )
-                    )
-                )
-            except ValueError:
-                max_pay = int(
-                    current_job.get("max_pay", min_pay)
-                )
-
-            try:
-                risk = max(
-                    0,
-                    min(
-                        100,
-                        int(
-                            request.form.get(
-                                f"{job_key}_risk",
-                                current_job.get("risk", 0)
-                            )
-                        )
-                    )
-                )
-            except ValueError:
-                risk = int(
-                    current_job.get("risk", 0)
-                )
-
-            updated_jobs[job_key] = {
-                "name": name[:80],
-                "emoji": emoji[:32],
-                "description": description[:300],
-                "min_pay": min_pay,
-                "max_pay": max_pay,
-                "risk": risk,
-                "enabled": (
-                    f"{job_key}_enabled"
-                    in request.form
-                )
-            }
-
-        jobs_settings["jobs"] = updated_jobs
-        guilds[guild_id] = jobs_settings
-
-        with open(
-            JOBS_CONFIG_FILE,
-            "w",
-            encoding="utf-8"
-        ) as file:
-            json.dump(
-                jobs_data,
-                file,
-                indent=4,
-                ensure_ascii=False
-            )
-
-        flash(
-            "Pirate job settings saved for this server.",
-            "success"
-        )
-
-        return redirect(url_for("jobs"))
-
-    return render_template(
-        "jobs.html",
-        jobs_settings=jobs_settings,
-        selected_guild_id=guild_id
-    )
-   
-# =========================================================
-# STICKY MESSAGES
-# =========================================================
-
 @app.route(
     "/sticky-messages",
     methods=["GET", "POST"]
