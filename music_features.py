@@ -243,46 +243,47 @@ def register_music_commands(bot):
                 "Failed track source in guild %s: %r (normalized=%s)",
                 player.guild.id, source_value, source_name,
             )
-            # Always try JioSaavn for a failed track. Wavelink versions expose
-            # source as either a string or an enum, so do not gate fallback on
-            # a particular representation of the source field.
+            # Try independent direct-streaming sources in order. SoundCloud is
+            # available on this Lavalink node without account cookies; JioSaavn
+            # remains a secondary option. YouTube is deliberately not retried here.
             if fallback_query:
-                alternatives = await asyncio.wait_for(
-                    wavelink.Playable.search(fallback_query, source="jssearch"),
-                    timeout=SEARCH_TIMEOUT,
-                )
-                alternatives = list(alternatives or [])
-                # Avoid substituting instrumental/karaoke/backing tracks for the
-                # requested vocal recording. Prefer candidates whose title closely
-                # matches the failed track title.
+                requested_title = str(getattr(failed, "title", "") or "").casefold()
                 unwanted_version = re.compile(
-                    r"\\b(instrumental|karaoke|backing\\s+track|minus\\s+one|"
-                    r"karaoke\\s+version|cover\\s+version|tribute\\s+version)\\b",
+                    r"\b(instrumental|karaoke|backing\s+track|minus\s+one|"
+                    r"karaoke\s+version|cover\s+version|tribute\s+version)\b",
                     re.IGNORECASE,
                 )
-                requested_title = str(getattr(failed, "title", "") or "").casefold()
-                safe_alternatives = [
-                    item for item in alternatives
-                    if not unwanted_version.search(str(getattr(item, "title", "") or ""))
-                ]
-                if requested_title:
-                    exact = [
-                        item for item in safe_alternatives
-                        if requested_title in str(getattr(item, "title", "") or "").casefold()
-                        or str(getattr(item, "title", "") or "").casefold() in requested_title
-                    ]
-                    if exact:
-                        safe_alternatives = exact
-                if safe_alternatives:
-                    fallback = safe_alternatives[0]
-                    log.info("Retrying failed track via JioSaavn: %s", _title(fallback.title))
-                    await announce(
-                        player.guild.id,
-                        "🔄 YouTube couldn't stream that result; trying the same song from another music source.",
-                    )
-                    await player.play(fallback, replace=True, volume=_state(player.guild.id)["volume"])
-                    return
-                log.warning("No suitable non-instrumental JioSaavn result for %s", _title(requested_title))
+                for source in ("scsearch", "jssearch"):
+                    try:
+                        alternatives = await asyncio.wait_for(
+                            wavelink.Playable.search(fallback_query, source=source),
+                            timeout=SEARCH_TIMEOUT,
+                        )
+                        alternatives = list(alternatives or [])
+                        safe_alternatives = [
+                            item for item in alternatives
+                            if not unwanted_version.search(str(getattr(item, "title", "") or ""))
+                        ]
+                        if requested_title:
+                            exact = [
+                                item for item in safe_alternatives
+                                if requested_title in str(getattr(item, "title", "") or "").casefold()
+                                or str(getattr(item, "title", "") or "").casefold() in requested_title
+                            ]
+                            if exact:
+                                safe_alternatives = exact
+                        if safe_alternatives:
+                            fallback = safe_alternatives[0]
+                            log.info("Retrying failed track via %s: %s", source, _title(fallback.title))
+                            await announce(
+                                player.guild.id,
+                                "🔄 The first source couldn't stream that result; trying another music source.",
+                            )
+                            await player.play(fallback, replace=True, volume=_state(player.guild.id)["volume"])
+                            return
+                        log.warning("No suitable result via %s for %s", source, _title(requested_title))
+                    except Exception:
+                        log.exception("Fallback search via %s failed in guild %s", source, player.guild.id)
         except Exception:
             log.exception("Alternate-source retry failed in guild %s", player.guild.id)
         await announce(player.guild.id, "⚠️ That track failed on all available sources. I'll skip it and continue the queue.")
@@ -383,7 +384,7 @@ def register_music_commands(bot):
             self.add_item(SongSelect(tracks, requester_id))
 
     async def search_tracks(query):
-        """Resolve JioSaavn/SoundCloud links; search JioSaavn first."""
+        """Resolve JioSaavn/SoundCloud links; prefer SoundCloud for searches."""
         if _is_url(query):
             host = (urlparse(query).hostname or "").lower()
             is_jiosaavn = host == "jiosaavn.com" or host.endswith(".jiosaavn.com")
@@ -398,9 +399,9 @@ def register_music_commands(bot):
             tracks = list(result or [])
             return "direct", tracks[:1]
 
-        # Search YouTube first for broad catalogue coverage, then JioSaavn as
-        # a fallback. Explicit source= prevents Wavelink adding its own prefix.
-        for source in ("ytsearch", "jssearch"):
+        # Search direct-streaming sources before YouTube. SoundCloud is enabled
+        # on this Lavalink node and does not depend on YouTube's challenged clients.
+        for source in ("scsearch", "jssearch", "ytsearch"):
             try:
                 result = await asyncio.wait_for(
                     wavelink.Playable.search(query, source=source),
@@ -440,7 +441,7 @@ def register_music_commands(bot):
             kind, tracks = await search_tracks(song.strip())
             if not tracks:
                 return await interaction.followup.send(
-                    "I couldn't find a playable track. Try another title or a JioSaavn/SoundCloud link.",
+                    "I couldn't find a playable track. Try another title or a SoundCloud/JioSaavn link.",
                     ephemeral=True,
                 )
             player = await connect_member(interaction)
