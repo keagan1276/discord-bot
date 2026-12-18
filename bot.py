@@ -2507,8 +2507,16 @@ def dashboard_dayz_event_order(guild_id, order_id):
         return jsonify({"ok": False, "error": "Unauthorized"}), 401
     payload = request.get_json(silent=True) or {}
     try:
+        requested_status = str(payload.get("status", ""))
+        before = dayz_events.get_events(DAYZ_EVENTS_FILE, guild_id)
+        prior = next((item for item in before["orders"] if str(item.get("id")) == str(order_id)), None)
+        if not prior:
+            raise ValueError("Event order not found.")
         order = dayz_events.update_order(DAYZ_EVENTS_FILE, guild_id, order_id,
-            str(payload.get("status", "")), payload.get("note", ""))
+            requested_status, payload.get("note", ""))
+        if requested_status == "cancelled":
+            _dz_add_money(guild_id, prior["user_id"], int(prior["price"]))
+            order["note"] = (str(order.get("note", "")).strip() + " · Wallet refunded.").strip(" ·")
         return jsonify({"ok": True, "order": order})
     except ValueError as error:
         return jsonify({"ok": False, "error": str(error)}), 400
