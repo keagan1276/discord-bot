@@ -183,11 +183,7 @@ class DayZRotatorTests(unittest.TestCase):
             }
         }
         state = {"managed_paths": [old_mission_path]}
-        with patch("dayz_shop._resolve_remote_delivery_paths", return_value=(config_path, custom_dir)), \\
-             patch.object(dayz_rotator, "list_uploaded_json_files", return_value=[{"name": "Airdrop_A.json"}]), \\
-             patch.object(dayz_rotator, "read_uploaded_json_file", return_value=remote[source_path]), \\
-             patch.object(dayz_rotator.dayz_sources, "_api_download_file", side_effect=download), \\
-             patch.object(dayz_rotator.dayz_sources, "_api_write_file", side_effect=upload):
+        with (\n            patch("dayz_shop._resolve_remote_delivery_paths", return_value=(config_path, custom_dir)),\n            patch.object(dayz_rotator, "list_uploaded_json_files", return_value=[{"name": "Airdrop_A.json"}]),\n            patch.object(dayz_rotator, "read_uploaded_json_file", return_value=remote[source_path]),\n            patch.object(dayz_rotator.dayz_sources, "_api_download_file", side_effect=download),\n            patch.object(dayz_rotator.dayz_sources, "_api_write_file", side_effect=upload),\n        ):
             result = dayz_rotator.execute_rotation(config, state, "12345")
 
         self.assertTrue(result["verified"])
