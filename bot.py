@@ -4680,6 +4680,7 @@ https://amusing-inspiration-production-eab1.up.railway.app/
 
 ECONOMY:
 - `/balance` shows wallet and bank.
+- `/work` earns money.
 - `/daily` claims the daily reward.
 - `/deposit amount:<amount>` moves wallet money into bank.
 - `/withdraw amount:<amount>` moves bank money into wallet.
@@ -6476,6 +6477,18 @@ async def balance(interaction: discord.Interaction):
         f"💵 **Wallet**\n` ${u['wallet']:,} `\n\n🏦 **Bank**\n` ${u['bank']:,} `\n\n💰 **Total**\n` ${u['wallet'] + u['bank']:,} `",
         discord.Color.gold()
     ))
+
+@tree.command(name="work", description="Work to earn money")
+@app_commands.checks.cooldown(1, 600)
+async def work(interaction: discord.Interaction):
+    config = _guild_economy_settings(interaction.guild_id)
+    work_config = config.get("work", {})
+    minimum = max(0, int(work_config.get("min_reward", 10) or 10))
+    maximum = max(minimum, int(work_config.get("max_reward", 100) or 100))
+    earn = random.randint(minimum, maximum)
+    update_bank(interaction.guild_id, interaction.user.id, earn)
+    await interaction.response.send_message(embed=economy_embed(interaction, "Work Complete", f"🛠 You earned **${earn:,}**."))
+
 
 @tree.command(name="daily", description="Claim daily reward")
 @app_commands.checks.cooldown(1, 86400)
