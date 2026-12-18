@@ -326,6 +326,13 @@ def protect_dashboard():
     if endpoint in public_endpoints:
         return None
 
+    member_portal_only = os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true"
+    if member_portal_only and endpoint not in {
+        "home", "member_shops", "member_shop", "member_shop_bounties",
+        "member_shop_checkout",
+    }:
+        abort(404)
+
     if not current_user():
         return redirect(
             url_for("login")
@@ -400,6 +407,8 @@ def protect_dashboard():
 @app.route("/login")
 def login():
     if current_user():
+        if os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
+            return redirect(url_for("member_shops"))
         return redirect(url_for("servers"))
 
     if not DISCORD_CLIENT_ID or not DISCORD_CLIENT_SECRET:
@@ -502,6 +511,8 @@ def callback():
     session["member_guild_ids"] = [str(guild.get("id")) for guild in all_user_guilds]
     session["member_guilds"] = all_user_guilds
 
+    if os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
+        return redirect(url_for("member_shops"))
     return redirect(url_for("servers"))
 
 
@@ -1045,6 +1056,9 @@ def restore_saved_version(feature, snapshot_id):
 
 @app.route("/")
 def home():
+
+    if os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
+        return redirect(url_for("member_shops"))
 
     status = bot_api_get(
         "/api/bot-status"
