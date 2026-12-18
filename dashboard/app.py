@@ -3680,7 +3680,7 @@ def dayz_events_manager():
                   "success" if result.get("ok") else "warning")
         return redirect(url_for("dayz_events_manager"))
     data = bot_api_get(f"/api/dashboard/dayz/{guild_id}/events") or {}
-    return render_template("dayz/events.html", dayz=settings,
+    return render_template("dayz/events.html", guild_id=guild_id, dayz=settings,
         offers=data.get("offers", []), orders=data.get("orders", []),
         maps=data.get("maps", ["Chernarus", "Livonia", "Sakhal", "Nasdara"]),
         durations=data.get("durations", ["one_reset", "1_hour", "6_hours", "12_hours", "24_hours", "manual"]),
