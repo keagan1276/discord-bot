@@ -17,7 +17,7 @@
     const output = document.getElementById("event-xml-result");
     output.textContent = "Checking saved Nitrado connection…";
     try {
-      const response = await fetch("/api/dashboard/dayz/{{ dayz.guild_id }}/events/xml-preview", {
+      const response = await fetch("/api/dashboard/dayz/{{ guild_id }}/events/xml-preview", {
         method: "POST", headers: {"Content-Type":"application/json"},
         body: JSON.stringify({map: this.elements.map.value})
       });
