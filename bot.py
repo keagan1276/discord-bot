@@ -1683,9 +1683,8 @@ async def dayz_log_loop():
         server_state["last_poll"] = now
         changed = True
         try:
-            # Watch Nitrado status transitions. An explicit stopping/restarting
-            # state is recorded before the server goes down; rotation is queued
-            # only after Nitrado reports started again.
+            # Watch Nitrado status transitions. Apply the next JSON as soon as
+            # Nitrado reports the server entering its reset/offline state.
             if now - float(server_state.get("nitrado_status_checked_at", 0) or 0) >= 25:
                 try:
                     current_status = await asyncio.to_thread(_dz_nitrado_status_snapshot, config)
@@ -1705,41 +1704,25 @@ async def dayz_log_loop():
                         )
                     rotator_settings = config.get("json_rotator", {})
                     rotator_state = server_state.setdefault("json_rotator", {})
-                    if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
-                        if dayz_rotator.nitrado_reset_starting(previous_status, current_status):
-                            marker = current_status.get("last_status_change") or f"pre-reset:{int(now)}"
+                    if (
+                        isinstance(rotator_settings, dict)
+                        and rotator_settings.get("enabled")
+                        and dayz_rotator.nitrado_reset_starting(previous_status, current_status)
+                    ):
+                        marker = current_status.get("last_status_change") or f"pre-reset:{int(now)}"
+                        if rotator_state.get("last_nitrado_restart_marker") != marker:
+                            rotator_state["last_nitrado_restart_marker"] = marker
                             rotator_state["nitrado_reset_pending"] = True
                             rotator_state["nitrado_reset_start_marker"] = marker
-                            changed = True
+                            rotator_state["pending_reset_file"] = "nitrado-status:" + marker
+                            # Zero-delay queue: rotation is attempted during the
+                            # restart, not after the server comes back online.
+                            dayz_rotator.queue_rotation_after_reset(rotator_state, now, delay=0)
                             print(
-                                "DayZ JSON rotator: Nitrado reported a pre-reset state "
-                                f"({previous_status.get('status')} -> {current_status.get('status')}); "
-                                "waiting for the server to return online."
+                                "DayZ JSON rotator: Nitrado entered reset state; "
+                                "applying the next JSON while the server is offline."
                             )
-                        elif (
-                            dayz_rotator.nitrado_status_is_online(current_status.get("status"))
-                            and (
-                                rotator_state.get("nitrado_reset_pending")
-                                or dayz_rotator.nitrado_restart_detected(previous_status, current_status)
-                            )
-                        ):
-                            marker = (
-                                rotator_state.get("nitrado_reset_start_marker")
-                                or current_status.get("last_status_change")
-                                or f"restart:{int(now)}"
-                            )
-                            if rotator_state.get("last_nitrado_restart_marker") != marker:
-                                rotator_state["last_nitrado_restart_marker"] = marker
-                                dayz_rotator.queue_rotation_after_reset(rotator_state, now)
-                                rotator_state["pending_reset_file"] = "nitrado-status:" + marker
-                                print(
-                                    "DayZ JSON rotator: reset completed; rotation queued for "
-                                    f"{dayz_rotator.ROTATION_SETTLE_DELAY_SECONDS // 60} minutes "
-                                    "after Nitrado reports the server online."
-                                )
-                            rotator_state["nitrado_reset_pending"] = False
-                            rotator_state.pop("nitrado_reset_start_marker", None)
-                            changed = True
+                        changed = True
                     server_state["nitrado_status_snapshot"] = current_status
                     server_state["nitrado_status_checked_at"] = now
                     changed = True
@@ -1979,20 +1962,24 @@ async def dayz_log_loop():
                         f"processed {len(new_events)} new event(s)."
                     )
 
-            # Initial activation is immediate. Subsequent rotations only run
-            # after a detected Nitrado reset has returned to started and the
-            # short startup-settle delay has elapsed.
+            # Initial activation runs online. Subsequent rotations run during
+            # the Nitrado reset/offline window so the config is ready at startup.
             rotator_settings = config.get("json_rotator", {})
             rotator_state = server_state.setdefault("json_rotator", {})
             if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
                 retry_after = float(rotator_state.get("retry_after", 0) or 0)
-                status_is_online = dayz_rotator.nitrado_status_is_online(
+                nitrado_status = dayz_rotator.normalize_nitrado_status(
                     server_state.get("nitrado_status_snapshot", {}).get("status")
                 )
+                status_is_online = dayz_rotator.nitrado_status_is_online(nitrado_status)
+                status_is_resetting = nitrado_status in {
+                    "stopped", "stopping", "restarting", "rebooting", "shutting_down"
+                }
                 should_prepare = not rotator_state.get("initialized") and status_is_online
                 should_rotate = (
                     rotator_state.get("initialized")
-                    and status_is_online
+                    and rotator_state.get("pending_rotation")
+                    and status_is_resetting
                     and dayz_rotator.rotation_due(rotator_state, now)
                 )
                 if (should_prepare or should_rotate) and now >= retry_after:
