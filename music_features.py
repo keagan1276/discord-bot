@@ -227,7 +227,34 @@ def register_music_commands(bot):
             _title(getattr(failed, "title", "Unknown track")),
             getattr(payload, "exception", "Unknown error"),
         )
-        await announce(player.guild.id, "⚠️ That track failed. I'll skip it and continue the queue.")
+        # YouTube often returns searchable results that later fail playback when
+        # its anonymous clients are challenged. Retry the same song via JioSaavn
+        # before giving up and advancing the queue.
+        fallback_query = " ".join(
+            part for part in (
+                getattr(failed, "title", ""),
+                getattr(failed, "author", ""),
+            ) if part
+        ).strip()
+        try:
+            if fallback_query and getattr(getattr(failed, "source", None), "name", "") == "youtube":
+                alternatives = await asyncio.wait_for(
+                    wavelink.Playable.search(fallback_query, source="jssearch"),
+                    timeout=SEARCH_TIMEOUT,
+                )
+                alternatives = list(alternatives or [])
+                if alternatives:
+                    fallback = alternatives[0]
+                    log.info("Retrying failed track via JioSaavn: %s", _title(fallback.title))
+                    await announce(
+                        player.guild.id,
+                        "🔄 YouTube couldn't stream that result; trying the same song from another music source.",
+                    )
+                    await player.play(fallback, replace=True, volume=_state(player.guild.id)["volume"])
+                    return
+        except Exception:
+            log.exception("Alternate-source retry failed in guild %s", player.guild.id)
+        await announce(player.guild.id, "⚠️ That track failed on all available sources. I'll skip it and continue the queue.")
         try:
             if player.current is not None:
                 await player.skip(force=True)
