@@ -3514,6 +3514,52 @@ def dayz_connection():
         save_dayz_settings(s);return redirect(url_for("dayz_connection"))
     return render_template("dayz/connection.html",dayz=s,dayz_tab="connection")
 
+@app.route("/integrations/dayz/rotator/upload", methods=["POST"])
+def dayz_rotator_upload():
+    """Dedicated upload endpoint so file uploads cannot be confused with settings saves."""
+    gid, settings = require_dayz_guild()
+    if not gid:
+        return redirect(url_for("servers"))
+    uploads = request.files.getlist("json_files")
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    if not uploads or not any(item and item.filename for item in uploads):
+        message = "Choose at least one JSON file to upload."
+        if is_ajax:
+            return jsonify({"ok": False, "error": message}), 400
+        flash(message, "warning")
+        return redirect(url_for("dayz_rotator"))
+    import base64
+    uploaded_count = 0
+    errors = []
+    for item in uploads:
+        if not item or not item.filename:
+            continue
+        filename = os.path.basename(item.filename)
+        raw_bytes = item.read(5 * 1024 * 1024 + 1)
+        if len(raw_bytes) > 5 * 1024 * 1024:
+            errors.append(f"{filename}: files must be 5 MB or smaller.")
+            continue
+        try:
+            encoded = base64.b64encode(raw_bytes).decode("ascii")
+            result = _bot_api_request(
+                "POST", f"/api/dashboard/dayz/{gid}/rotator/files",
+                payload={"filename": filename, "content_base64": encoded},
+                timeout=45,
+            )
+            if not result or not result.get("ok"):
+                errors.append(f"{filename}: {((result or {}).get('error') or 'Upload failed')[:180]}")
+            else:
+                uploaded_count += 1
+        except Exception as error:
+            errors.append(f"{filename}: {str(error)[:180]}")
+    if is_ajax:
+        return jsonify({"ok": uploaded_count > 0 and not errors, "uploaded": uploaded_count, "errors": errors})
+    if uploaded_count:
+        flash(f"Uploaded {uploaded_count} JSON file(s) to your dashboard library.", "success")
+    for error in errors:
+        flash(error, "warning")
+    return redirect(url_for("dayz_rotator"))
+
 @app.route("/integrations/dayz/rotator", methods=["GET", "POST"])
 def dayz_rotator():
     gid, settings = require_dayz_guild()
