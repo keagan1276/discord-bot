@@ -81,6 +81,15 @@ def update_order(path, guild_id, order_id, status, note=""):
         data = _read(path); guild = _guild(data, guild_id)
         order = next((x for x in guild.setdefault("orders", []) if str(x.get("id")) == str(order_id)), None)
         if not order: raise ValueError("Event order not found.")
+        transitions = {
+            "queued": {"preparing", "cancelled"},
+            "preparing": {"active", "cancelled"},
+            "active": {"completed", "expired"},
+            "completed": set(), "expired": set(), "cancelled": set(),
+        }
+        current = str(order.get("status", "queued"))
+        if status not in transitions.get(current, set()):
+            raise ValueError(f"An event order cannot move from {current} to {status}.")
         order["status"] = status; order["note"] = str(note).strip()[:500]
         order["updated_at"] = datetime.now(timezone.utc).isoformat(); _write(path, data)
         return dict(order)
