@@ -3064,6 +3064,7 @@ def rules():
                     "title": "📜 New Rules",
                     "description": "Add your rules here.",
                     "color": "991111",
+                    "button_color": "red",
                     "image_url": "",
                     "thumbnail_url": ""
                 }
@@ -3136,6 +3137,13 @@ def rules():
                     f"{section_key}_button_emoji",
                     section.get("button_emoji", "")
                 )
+
+                section["button_color"] = request.form.get(
+                    f"{section_key}_button_color",
+                    section.get("button_color", "red")
+                ).strip().lower()
+                if section["button_color"] not in {"blue", "green", "red", "grey"}:
+                    section["button_color"] = "red"
 
                 section["title"] = request.form.get(
                     f"{section_key}_title",
