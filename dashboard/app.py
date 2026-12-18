@@ -3572,6 +3572,28 @@ def dayz_shop():
             ))[:30]
             result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items})
             flash("Shop settings saved." if result.get("ok") else result.get("error", "Could not save shop settings."), "success" if result.get("ok") else "warning")
+        elif action == "add_rental":
+            try:
+                price = int(request.form.get("price", "0"))
+                stock = int(request.form.get("stock", "-1"))
+            except ValueError:
+                flash("Rental price and stock must be whole numbers.", "warning")
+                return redirect(url_for("dayz_shop"))
+            name = request.form.get("rental_name", "").strip()[:100]
+            duration = request.form.get("rental_duration", "24_hours")
+            if not name or price < 1 or stock < -1:
+                flash("Enter a rental name, valid price and stock.", "warning")
+                return redirect(url_for("dayz_shop"))
+            item = {"key": "rental-" + secrets.token_hex(5), "type": "rental",
+                "classname": "RENTAL", "name": name,
+                "category": request.form.get("rental_category", "Rentals").strip()[:80] or "Rentals",
+                "description": request.form.get("description", "").strip()[:500],
+                "price": price, "stock": stock, "rental_duration": duration,
+                "enabled": "enabled" in request.form, "who_can_buy": "everyone", "components": []}
+            items.append(item)
+            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items})
+            flash("Rental listing saved." if result.get("ok") else result.get("error", "Could not save rental."),
+                  "success" if result.get("ok") else "warning")
         elif action in {"add_item", "update_item"}:
             key = request.form.get("key", "").strip()
             try:
