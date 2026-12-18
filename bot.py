@@ -1417,7 +1417,7 @@ async def _dz_post(config, event, stats=None, guild_id=None):
         embed.title = str(config.get("killfeed_title", "☠️ DayZ Killfeed"))[:256]
         embed.description = f"**{killer}** eliminated **{victim}**"
         if event.get("hitzone") and str(event.get("hitzone")).strip().casefold() not in {"unknown", "none", "n/a"}:
-            embed.add_field(name="Hit location", value=str(event["hitzone"]).strip()[:1024], inline=True)
+            embed.add_field(name="Body part", value=str(event["hitzone"]).strip()[:1024], inline=True)
         if event.get("damage") is not None:
             embed.add_field(name="Damage", value=f"{float(event['damage']):.1f}", inline=True)
         if config.get("show_weapon", True):
