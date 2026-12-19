@@ -1559,6 +1559,15 @@ def _dz_update_stats(root,gid,event):
 
 async def _dz_post(config, event, stats=None, guild_id=None):
     event_type = event.get("type", "death")
+    # Build/placement and other non-feed parser events are recorded for stats,
+    # but must never create empty embeds in the PvE/death feed. Only these
+    # explicitly supported event types have a Discord feed representation.
+    supported_feed_types = {
+        "server_reset", "join", "leave", "kill", "hit", "death", "pve_death"
+    }
+    if event_type not in supported_feed_types:
+        print(f"DayZ feed: skipped non-feed event type {event_type!r}")
+        return
     # PvE death records must identify a player, not a server banner or
     # unrelated line accidentally matched by a permissive ADM parser.
     if event_type == "pve_death":
