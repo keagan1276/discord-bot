@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}AI Logo Maker | Pirates Bot{% endblock %}
+{% block page_name %}AI Logo Maker{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>AI Logo Maker</h1><p>Create a logo for your Discord community, faction, brand or gaming project with Captain Jack.</p></div></div>
+<div class="logo-layout">
+  <section class="logo-panel">
+    <h2>Your logo brief</h2>
+    <label for="logo-brand">Brand or server name</label>
+    <input id="logo-brand" maxlength="80" placeholder="e.g. Pirates DayZ">
+    <label for="logo-brief">What should the logo look like?</label>
+    <textarea id="logo-brief" rows="4" maxlength="1200" placeholder="e.g. A bold pirate skull with crossed cutlasses, rugged but clean, readable as a small Discord icon."></textarea>
+    <label for="logo-style">Design style</label>
+    <select id="logo-style">
+      <option value="modern esports">Modern esports</option>
+      <option value="minimal and clean">Minimal and clean</option>
+      <option value="vintage badge">Vintage badge</option>
+      <option value="mascot emblem">Mascot emblem</option>
+      <option value="pirate and nautical">Pirate and nautical</option>
+      <option value="military tactical">Military tactical</option>
+      <option value="premium luxury">Premium luxury</option>
+    </select>
+    <label for="logo-palette">Colours</label>
+    <input id="logo-palette" maxlength="100" value="navy, gold and white" placeholder="e.g. black, red and silver">
+    <button id="logo-generate" class="logo-primary">Generate logo</button>
+    <p id="logo-status" role="status" aria-live="polite"></p>
+  </section>
+  <section class="logo-panel logo-preview-panel">
+    <h2>Logo preview</h2>
+    <div class="logo-preview" id="logo-preview"><div class="logo-placeholder">Your generated logo will appear here.</div></div>
+    <div class="logo-downloads" id="logo-downloads" hidden>
+      <button id="logo-svg-download" class="logo-secondary">Download SVG</button>
+      <button id="logo-png-download" class="logo-secondary">Download PNG</button>
+    </div>
+    <p class="logo-note">Vector SVG keeps the logo sharp at different sizes. PNG is useful for Discord server icons.</p>
+  </section>
+</div>
+<style>
+.logo-layout{display:grid;grid-template-columns:minmax(280px,.9fr) minmax(300px,1.1fr);gap:20px;max-width:1120px;margin:20px auto}
+.logo-panel{padding:24px;border:1px solid rgba(255,255,255,.13);border-radius:16px;background:rgba(20,23,29,.92);min-width:0}
+.logo-panel h2{margin:0 0 18px}.logo-panel label{display:block;margin:15px 0 7px;font-weight:650}
+.logo-panel input,.logo-panel textarea,.logo-panel select{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.22);color:inherit;font:inherit}
+.logo-panel textarea{resize:vertical}.logo-panel select option{color:#171717}
+.logo-primary,.logo-secondary{border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer;margin-top:16px}
+.logo-primary{background:#a52b2b;color:white;width:100%}.logo-secondary{background:rgba(255,255,255,.12);color:inherit;margin:0}
+.logo-primary:disabled{opacity:.55;cursor:wait}
+#logo-status{min-height:22px;color:var(--muted,#aab0ba);font-size:.92rem}
+.logo-preview{min-height:350px;border-radius:14px;background:repeating-conic-gradient(rgba(255,255,255,.035) 0% 25%,transparent 0% 50%) 50%/24px 24px;display:grid;place-items:center;padding:16px}
+.logo-preview img{width:min(100%,480px);height:auto;max-height:480px;object-fit:contain}
+.logo-placeholder{color:var(--muted,#aab0ba);text-align:center;padding:30px}
+.logo-downloads{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.logo-note{font-size:.9rem;color:var(--muted,#aab0ba);margin-top:14px}
+@media(max-width:760px){.logo-layout{grid-template-columns:1fr}.logo-preview{min-height:260px}}
+</style>
+<script>
+(()=>{const $=id=>document.getElementById(id);let currentSvg='',objectUrl='';
+$('logo-generate').addEventListener('click',async()=>{
+ const brand=$('logo-brand').value.trim(),brief=$('logo-brief').value.trim();
+ if(!brand||!brief){$('logo-status').textContent='Add a brand name and a short description first.';return;}
+ const button=$('logo-generate');button.disabled=true;$('logo-status').textContent='Captain Jack is sketching your logo…';
+ $('logo-downloads').hidden=true;
+ try{
+  const response=await fetch('/api/logo-maker/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({brand,brief,style:$('logo-style').value,palette:$('logo-palette').value.trim()})});
+  const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||'Logo generation failed.');
+  currentSvg=result.svg;
+  if(objectUrl)URL.revokeObjectURL(objectUrl);
+  objectUrl=URL.createObjectURL(new Blob([currentSvg],{type:'image/svg+xml'}));
+  const img=document.createElement('img');img.alt=brand+' logo';img.src=objectUrl;
+  const preview=$('logo-preview');preview.replaceChildren(img);
+  $('logo-downloads').hidden=false;$('logo-status').textContent='Logo ready. You can download it as SVG or PNG.';
+ }catch(error){$('logo-status').textContent=error.message;}
+ finally{button.disabled=false;}
+});
+$('logo-svg-download').addEventListener('click',()=>{
+ if(!currentSvg)return;const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([currentSvg],{type:'image/svg+xml'}));link.download='pirates-logo.svg';link.click();URL.revokeObjectURL(link.href);
+});
+$('logo-png-download').addEventListener('click',()=>{
+ if(!objectUrl)return;const img=new Image();img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1024;const ctx=canvas.getContext('2d');ctx.clearRect(0,0,1024,1024);ctx.drawImage(img,0,0,1024,1024);const link=document.createElement('a');link.download='pirates-logo.png';link.href=canvas.toDataURL('image/png');link.click();};img.src=objectUrl;
+});
+})();
+</script>
+{% endblock %}
