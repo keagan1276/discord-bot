@@ -2764,53 +2764,30 @@ def logs():
             url_for("servers")
         )
 
-    logs_data = load_or_create_json(
-        LOGS_FILE,
-        {
-            "guilds": {}
-        }
-    )
-
-    guild_logs = (
-        logs_data.get("guilds", {})
-        .get(guild_id, [])
-    )
-
-    if not isinstance(guild_logs, list):
-        guild_logs = []
-
     if request.method == "POST":
-        action = request.form.get(
-            "action",
-            ""
-        ).strip().lower()
-
+        action = request.form.get("action", "").strip().lower()
         if action == "clear":
-            logs_data.setdefault(
-                "guilds",
-                {}
-            )[guild_id] = []
-
-            with open(
-                LOGS_FILE,
-                "w",
-                encoding="utf-8"
-            ) as file:
-                json.dump(
-                    logs_data,
-                    file,
-                    indent=4,
-                    ensure_ascii=False
+            result = bot_api_post(f"/api/logs/{guild_id}/clear", {})
+            if not isinstance(result, dict) or not result.get("ok"):
+                flash(
+                    (result or {}).get("error", "The bot could not clear this server's logs."),
+                    "error"
                 )
+            else:
+                flash("Logs cleared for this server.", "success")
+            return redirect(url_for("logs"))
 
-            flash(
-                "Logs cleared for this server.",
-                "success"
-            )
-
-            return redirect(
-                url_for("logs")
-            )
+    logs_response = bot_api_get(f"/api/logs/{guild_id}")
+    if not isinstance(logs_response, dict) or not logs_response.get("ok"):
+        flash(
+            (logs_response or {}).get("error", "Could not load logs from the Discord bot."),
+            "error"
+        )
+        guild_logs = []
+    else:
+        guild_logs = logs_response.get("logs", [])
+        if not isinstance(guild_logs, list):
+            guild_logs = []
 
     guild_logs = sorted(
         guild_logs,
