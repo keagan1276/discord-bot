@@ -3743,25 +3743,34 @@ def dayz_factions():
 
 @app.route("/integrations/dayz/map")
 def dayz_map():
-    gid,s=require_dayz_guild()
-    stats=load_or_create_json(os.path.join(BASE_DIR,"dayz_stats.json"),{"servers":{}})
-    b=load_or_create_json(os.path.join(BASE_DIR,"dayz_bounties.json"),{"guilds":{}})
-    server_stats=stats.get("servers",{}).get(str(gid),{})
-    positions=list(server_stats.get("positions",{}).values())
-    events=list(server_stats.get("events",[]))
-    active=[x for x in b.get("guilds",{}).get(str(gid),{}).get("items",[]) if x.get("status")=="active"]
-    heatmap_response=bot_api_get(f"/api/dayz/heatmap/{gid}") or {}
-    heatmap=heatmap_response.get("points",[]) if isinstance(heatmap_response,dict) else []
-    map_name=str(s.get("map_name","Chernarus")).casefold()
+    gid, settings = require_dayz_guild()
+    data = bot_api_get(f"/api/dayz/map/{gid}") or {}
+    positions = data.get("positions", []) if isinstance(data, dict) else []
+    heatmap = data.get("points", []) if isinstance(data, dict) else []
+    active = data.get("bounties", []) if isinstance(data, dict) else []
+    map_name = str(settings.get("map_name", "Chernarus")).casefold()
     if "livonia" in map_name or "enoch" in map_name:
-        map_image_url="https://raw.githubusercontent.com/Samg381/DayZ-Map-DL/main/maps/DayZ_1.19.0_livonia_map_32x32_sat.jpg"
+        map_image_url = "https://raw.githubusercontent.com/Samg381/DayZ-Map-DL/main/maps/DayZ_1.19.0_livonia_map_32x32_sat.jpg"
     elif "sakhal" in map_name:
-        map_image_url="https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/Sakhal/map.png"
+        map_image_url = "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/Sakhal/map.png"
     elif "nasdara" in map_name or "badlands" in map_name:
-        map_image_url="https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/Nasdara/map.png"
+        map_image_url = "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/Nasdara/map.png"
     else:
-        map_image_url="https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/ChernarusPlus/map.png"
-    return render_template("dayz/map.html",dayz=s,positions=positions,events=events,bounties=active,heatmap=heatmap,map_image_url=map_image_url,dayz_tab="map")
+        map_image_url = "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/ChernarusPlus/map.png"
+    return render_template(
+        "dayz/map.html", dayz=settings, positions=positions, heatmap=heatmap,
+        bounties=active, map_image_url=map_image_url, map_data_available=bool(data.get("ok")),
+        dayz_tab="map"
+    )
+
+@app.route("/integrations/dayz/map-data")
+def dayz_map_data():
+    gid, settings = require_dayz_guild()
+    result = bot_api_get(f"/api/dayz/map/{gid}")
+    if not isinstance(result, dict) or not result.get("ok"):
+        return jsonify({"ok": False, "error": "DayZ map data is unavailable"}), 502
+    return jsonify(result)
+
 
 @app.route("/integrations/dayz/stats")
 def dayz_stats_dashboard():
