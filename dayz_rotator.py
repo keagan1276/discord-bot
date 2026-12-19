@@ -196,6 +196,23 @@ def remove_managed_files(gameplay, managed_paths):
     container["objectSpawnersArr"] = [item for item in entries if str(item) not in managed]
     return result
 
+def remove_rotator_entries(gameplay):
+    """Remove stale bot-generated rotator JSON references, preserving all other entries."""
+    result = json.loads(json.dumps(gameplay))
+    container = _spawner_container(result)
+    entries = container.get("objectSpawnersArr", [])
+    if not isinstance(entries, list):
+        raise ValueError("cfggameplay.json objectSpawnersArr must be an array.")
+    kept = []
+    for item in entries:
+        normalized = str(item).replace("\\\\", "/")
+        basename = normalized.rsplit("/", 1)[-1]
+        if basename.casefold().startswith("dpp_rotator_") and basename.casefold().endswith(".json"):
+            continue
+        kept.append(item)
+    container["objectSpawnersArr"] = kept
+    return result
+
 
 def uploaded_library_dir(guild_id):
     """Persistent bot-side storage shared by dashboard uploads and rotations."""
@@ -476,7 +493,11 @@ def execute_rotation(config, state, guild_id=None):
         next_state["backup_created"] = True
 
     available_names = {item["name"] for item in list_uploaded_json_files(guild_id)}
-    gameplay_without_old = remove_managed_files(gameplay, next_state.get("managed_paths", []))
+    # Remove every stale bot rotator reference, including entries left behind
+    # when the saved state was reset. Non-rotator custom JSON paths are untouched.
+    gameplay_without_old = remove_rotator_entries(
+        remove_managed_files(gameplay, next_state.get("managed_paths", []))
+    )
     managed_paths = []
     selected_by_group = {}
     announcements = []
