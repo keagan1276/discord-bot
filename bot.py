@@ -6961,7 +6961,7 @@ def _builder_clean_plan(raw):
     feed_keys = {
         "killfeed": "killfeed_channel", "deathfeed": "deathfeed_channel",
         "hitfeed": "hitfeed_channel", "player_activity": "player_activity_channel",
-        "server_reset": "server_reset_channel", "bounty": "bounty_channel",
+        "server_reset": "server_reset_channel", "bounty": "bounty_channel", "pvefeed": "pvefeed_channel",
         "leaderboard": "leaderboard_channel", "heatmap": "heatmap_feed_channel",
     }
     dayz_feeds = {}
@@ -6997,7 +6997,7 @@ def discord_builder_preview():
         '"leaderboard":"leaderboard","heatmap":"heatmap"}}. '
         "Use 4-12 roles and 3-10 categories, 1-10 text channel slugs per category. "
         "Channel names are lowercase hyphenated slugs. Mark staff-only categories private=true. "
-        "For DayZ servers, include dedicated channels for killfeed, deathfeed, hitfeed, player activity, "
+        "For DayZ servers, include dedicated channels for killfeed, deathfeed, PvE death feed, hitfeed, player activity, "
         "server resets, bounty board, leaderboard and heatmap where appropriate, and map each feed key "
         "to the exact channel slug in dayz_feeds. Omit feed keys if that feed is not part of the design. "
         "Include DayZ areas when relevant. Do not include voice channels, permissions, mentions, "
@@ -7085,7 +7085,7 @@ async def _discord_builder_apply(guild, plan):
         feed_settings = {
             "killfeed": "killfeed_channel", "deathfeed": "deathfeed_channel",
             "hitfeed": "hitfeed_channel", "player_activity": "player_activity_channel",
-            "server_reset": "server_reset_channel", "bounty": "bounty_channel",
+            "server_reset": "server_reset_channel", "bounty": "bounty_channel", "pvefeed": "pvefeed_channel",
             "leaderboard": "leaderboard_channel", "heatmap": "heatmap_feed_channel",
         }
         for feed_key, channel_slug in plan["dayz_feeds"].items():
