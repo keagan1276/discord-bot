@@ -1076,6 +1076,48 @@ def restore_saved_version(feature, snapshot_id):
 
 
 
+@app.route("/help-support")
+@login_required
+def help_support():
+    return render_template("help_support.html")
+
+
+@app.route("/api/help-support/chat", methods=["POST"])
+@login_required
+def help_support_chat():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "error": "Send a valid support message."}), 400
+
+    message = str(payload.get("message", "")).strip()
+    history = payload.get("history", [])
+    if not message or len(message) > 2000:
+        return jsonify({"ok": False, "error": "Your message must be between 1 and 2,000 characters."}), 400
+
+    if not isinstance(history, list):
+        history = []
+    safe_history = []
+    for item in history[-8:]:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = str(item.get("content", "")).strip()
+        if role in {"user", "assistant"} and content:
+            safe_history.append({"role": role, "content": content[:1500]})
+
+    result = bot_api_post("/api/dashboard/support-chat", {
+        "message": message,
+        "history": safe_history,
+    })
+    if not isinstance(result, dict) or not result.get("ok"):
+        return jsonify({
+            "ok": False,
+            "error": (result or {}).get("error", "Captain Jack is temporarily unavailable. Try again shortly."),
+            "discord_url": "https://discord.gg/9eWMEwxruC",
+        }), 502
+    return jsonify({"ok": True, "reply": str(result.get("reply", "")).strip()})
+
+
 @app.route("/")
 def home():
 
