@@ -863,6 +863,13 @@ def register_dayz_commands(bot):
                 role = await interaction.guild.create_role(name=f"Faction · {name[:80]}", colour=faction_colour, reason="Automatic role for a new DayZ faction")
             except discord.Forbidden:
                 return await reply(interaction, "I need Manage Roles permission to create the faction role.")
+        else:
+            try:
+                await role.edit(colour=faction_colour, reason=f"Set faction role colour for {name.strip()}")
+            except discord.Forbidden:
+                return await reply(interaction, "I need Manage Roles permission to set the selected faction role colour.")
+            except discord.HTTPException:
+                return await reply(interaction, "I couldn't update the selected faction role colour.")
         slug = "".join(char.lower() if char.isalnum() else "-" for char in name.strip()).strip("-")
         while "--" in slug:
             slug = slug.replace("--", "-")
