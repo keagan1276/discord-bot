@@ -349,6 +349,7 @@ def protect_dashboard():
         abort(403)
 
     selected_required_endpoints = {
+        "dashboard_overview",
         "welcome",
         "tickets",
         "moderation",
@@ -619,6 +620,23 @@ def servers():
         user=current_user(),
     )
     
+@app.route("/dashboard")
+@login_required
+def dashboard_overview():
+    """Show the original admin dashboard overview for the selected server."""
+    guild_id = str(session.get("selected_guild_id", "")).strip()
+    if not guild_id or not can_manage_guild(guild_id):
+        return redirect(url_for("servers"))
+
+    bot_status = bot_api_get("/api/bot-status") or {}
+    commands_data = bot_api_get("/api/commands") or {}
+    return render_template(
+        "index.html",
+        bot_status=bot_status,
+        commands_data=commands_data,
+    )
+
+
 @app.route("/invite")
 def invite_bot():
     """Send an administrator to Discord's proper bot-install flow."""
