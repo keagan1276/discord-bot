@@ -585,6 +585,20 @@ def api_dayz_map(guild_id):
                 players_by_guid[str(guid)] = {"guid": str(guid), "name": name, "online": True}
     for player in positions:
         players_by_guid.setdefault(player["guid"], {"guid": player["guid"], "name": player["name"], "online": player["online"]})
+    # Historical roster survives disconnects and bot restarts because it lives
+    # in the persistent DayZ stats file, not only in the live cache.
+    for guid, record in (stats.get("player_history", {}) or {}).items():
+        if not isinstance(record, dict):
+            continue
+        name = str(record.get("name") or "").strip()
+        if not name:
+            continue
+        current = players_by_guid.setdefault(str(guid), {
+            "guid": str(guid), "name": name, "online": bool(record.get("online", False))
+        })
+        current["online"] = str(guid) in online_players or bool(record.get("online", False))
+        current["last_seen"] = record.get("last_seen")
+        current["join_count"] = int(record.get("join_count", 0) or 0)
     players = sorted(players_by_guid.values(), key=lambda item: item["name"].casefold())
     bounty_root = _dz_bounties()
     bounties = [
@@ -2100,6 +2114,40 @@ async def dayz_log_loop():
             for filename, raw in logs:
                 lines = raw.splitlines()
                 events, positions = _dz_parse(raw)
+
+                # Keep a durable roster of every identity seen in ADM join/leave
+                # records. This is independent of the live online-player cache,
+                # which is intentionally cleared on server restarts.
+                server_stats = stats["servers"].setdefault(
+                    str(gid), {"players": {}, "positions": {}}
+                )
+                player_history = server_stats.setdefault("player_history", {})
+                for roster_event in events:
+                    if roster_event.get("type") not in {"join", "leave"}:
+                        continue
+                    player_guid = str(roster_event.get("player_guid") or "").strip()
+                    player_name = str(roster_event.get("player") or "").strip()
+                    if not player_guid or not player_name:
+                        continue
+                    record = player_history.setdefault(player_guid, {
+                        "guid": player_guid,
+                        "name": player_name[:64],
+                        "first_seen": time.time(),
+                        "last_seen": time.time(),
+                        "online": False,
+                        "join_count": 0,
+                    })
+                    if player_name and player_name.casefold() not in {"unknown", "unknown player"}:
+                        record["name"] = player_name[:64]
+                    record["last_seen"] = time.time()
+                    record["last_event"] = roster_event.get("type")
+                    if roster_event.get("type") == "join":
+                        record["online"] = True
+                        record["join_count"] = int(record.get("join_count", 0) or 0) + 1
+                    else:
+                        record["online"] = False
+                if events:
+                    stat_changed = True
 
                 # Keep the newest full position snapshot even when no new feed
                 # events have appeared since the previous poll.
