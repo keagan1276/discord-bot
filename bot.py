@@ -7181,9 +7181,34 @@ def dashboard_logo_generate():
         with urllib.request.urlopen(req, timeout=110) as response:
             result = json.loads(response.read().decode("utf-8", errors="replace"))
     except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", errors="replace")[:500]
-        print(f"Logo image API returned HTTP {error.code}: {detail}")
-        return jsonify({"ok": False, "error": "The image model could not generate this logo. Check the Gemini image-model access and billing for the configured API key."}), 502
+        detail = error.read().decode("utf-8", errors="replace")
+        try:
+            error_payload = json.loads(detail)
+            api_error = error_payload.get("error") or {}
+            api_message = str(api_error.get("message") or detail)
+            api_status = str(api_error.get("status") or "")
+        except Exception:
+            api_message = detail or "No error details returned by Gemini."
+            api_status = ""
+        api_message = " ".join(api_message.split())[:700]
+        print(
+            f"Logo image API returned HTTP {error.code} "
+            f"({api_status or 'unknown status'}): {api_message}"
+        )
+        if error.code == 429:
+            return jsonify({
+                "ok": False,
+                "error": (
+                    "Gemini has rate-limited image generation or the image quota "
+                    "for this API key is exhausted. Check the Gemini API quota "
+                    "for the configured key and try again when the limit resets. "
+                    f"Gemini says: {api_message}"
+                )
+            }), 429
+        return jsonify({
+            "ok": False,
+            "error": f"Gemini image generation returned HTTP {error.code}: {api_message}"
+        }), 502
     except Exception as error:
         print(f"Logo image generation failed: {str(error)[:300]}")
         return jsonify({"ok": False, "error": "Image generation failed or timed out. Please try again."}), 502
