@@ -3091,6 +3091,23 @@ def dashboard_dayz_rotator_files(guild_id):
         return jsonify({"ok": False, "error": str(error)[:500], "files": []}), 500
 
 
+@app.route("/api/dashboard/dayz/<guild_id>/linked-accounts", methods=["GET"])
+def dashboard_dayz_linked_accounts(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    try:
+        links = dayz_features.guild_data(guild_id).get("player_links", {}) or {}
+        linked = [
+            {"gamertag": str(gamertag), "discord_id": str(discord_id)}
+            for gamertag, discord_id in links.items()
+            if str(gamertag).strip() and str(discord_id).isdigit()
+        ]
+        linked.sort(key=lambda item: item["gamertag"].casefold())
+        return jsonify({"ok": True, "linked_accounts": linked, "total": len(linked)})
+    except Exception as error:
+        return jsonify({"ok": False, "error": str(error)[:300]}), 500
+
+
 @app.route("/api/dashboard/settings/dayz/<guild_id>", methods=["GET"])
 def dashboard_get_dayz_settings(guild_id):
     if not dashboard_authorized():
