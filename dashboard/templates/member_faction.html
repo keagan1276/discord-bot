@@ -9,14 +9,43 @@
 <section class="panel"><h2>Manage faction members</h2>
 <p class="muted">Add a Discord member to your faction, or remove an existing member. The faction Discord role is updated automatically.</p>
 <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-<select id="faction-add-member" style="min-width:260px;max-width:100%;padding:12px;border-radius:9px;background:#17191d;color:#fff;border:1px solid #6a4a24">
-<option value="">Choose a server member…</option>
+<div style="display:grid;gap:8px;min-width:260px;max-width:100%">
+<input id="faction-add-search" type="search" placeholder="Type a name to find a server member…" oninput="filterFactionMembers()" autocomplete="off" style="padding:12px;border-radius:9px;background:#17191d;color:#fff;border:1px solid #6a4a24">
+<select id="faction-add-member" size="5" style="min-width:260px;max-width:100%;padding:10px;border-radius:9px;background:#17191d;color:#fff;border:1px solid #6a4a24">
+<option value="">Choose a matching member…</option>
 {% for member in available_members %}<option value="{{ member.id }}">{{ member.name }} (@{{ member.username }})</option>{% endfor %}
-</select><button type="button" onclick="factionMemberAction('add')" style="padding:12px 18px;border:0;border-radius:9px;background:#c99743;color:#17110a;font-weight:800;cursor:pointer">Add member</button>
+</select></div><button type="button" onclick="factionMemberAction('add')" style="padding:12px 18px;border:0;border-radius:9px;background:#c99743;color:#17110a;font-weight:800;cursor:pointer">Add member</button>
 </div><p id="faction-member-status" class="muted" role="status"></p>
 <div class="grid">{% for member in members %}{% if member.role != "Leader" %}<div class="member"><span>{{ member.name }}</span><span class="tag">{{ member.role }}</span><button type="button" onclick="factionMemberAction('remove','{{ member.id }}')" style="padding:8px 12px;border:1px solid #9b4a42;border-radius:8px;background:#321916;color:#ffd5ce;cursor:pointer">Remove</button></div>{% endif %}{% endfor %}</div>
 </section>
 <script>
+function filterFactionMembers() {
+  const query = document.getElementById("faction-add-search").value.trim().toLocaleLowerCase();
+  const select = document.getElementById("faction-add-member");
+  for (const option of Array.from(select.options).slice(1)) option.hidden = !option.text.toLocaleLowerCase().includes(query);
+  const first = Array.from(select.options).slice(1).find(option => !option.hidden);
+  if (first && query) select.value = first.value;
+}
+async function saveFactionPermission(memberId, permission, enabled) {
+  const status = document.getElementById("faction-member-status");
+  status.textContent = "Saving member permission…";
+  try {
+    const response = await fetch("/member-shop/{{ guild_id }}/faction/settings", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"permission",member_id:memberId,permission:permission,enabled:enabled})});
+    const result = await response.json(); if (!response.ok || !result.ok) throw new Error(result.error || "Could not save permission.");
+    status.textContent = "Member permission saved.";
+  } catch(error) { status.textContent = error.message; }
+}
+async function radarMemberAction(action, zoneKey, selectId, forcedMemberId) {
+  const status = document.getElementById("faction-member-status");
+  const memberId = forcedMemberId || document.getElementById(selectId).value;
+  if (!memberId) { status.textContent = "Choose a faction member."; return; }
+  status.textContent = "Updating radar ignore list…";
+  try {
+    const response = await fetch("/member-shop/{{ guild_id }}/faction/settings", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:action,zone_key:zoneKey,member_id:memberId})});
+    const result = await response.json(); if (!response.ok || !result.ok) throw new Error(result.error || "Could not update radar ignore list.");
+    window.location.reload();
+  } catch(error) { status.textContent = error.message; }
+}
 async function factionMemberAction(action, memberId) {
   const select = document.getElementById('faction-add-member');
   const status = document.getElementById('faction-member-status');
@@ -36,5 +65,5 @@ async function factionMemberAction(action, memberId) {
   } catch (error) { status.textContent = error.message; }
 }
 </script>
-<section class="panel"><h2>Member permissions</h2><p class="muted">Saved permissions currently assigned to faction members.</p>{% for member in members %}<p><b>{{ member.name }}</b> — {{ ", ".join(member.permissions) if member.permissions else "No extra permissions" }}</p>{% endfor %}</section><section class="panel"><h2>Radar ignore list</h2><p class="muted">{{ radar_ignored|length }} ignored Discord IDs across configured radar zones.</p></section>
+<section class="panel"><h2>Member permissions</h2><p class="muted">The faction leader can grant or revoke these permissions for each member. Changes save immediately.</p>{% set permission_options = [("bank","Faction bank"),("zone_ignore_add","Add radar ignores"),("zone_ignore_remove","Remove radar ignores"),("zone_ignore_view","View radar ignores"),("manage_members","Manage faction members")] %}{% for member in members %}{% if member.role != "Leader" %}<div style="padding:14px 0;border-bottom:1px solid #493a25"><b>{{ member.name }}</b><div class="grid" style="margin-top:8px">{% for permission,label in permission_options %}<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" {% if permission in member.permissions %}checked{% endif %} onchange="saveFactionPermission('{{ member.id }}','{{ permission }}',this.checked)"> {{ label }}</label>{% endfor %}</div></div>{% endif %}{% endfor %}</section><section class="panel"><h2>Radar permissions &amp; ignore lists</h2><p class="muted">Choose a radar zone and a faction member to add them to, or remove them from, that zone’s ignore list.</p>{% if radar_zones %}{% for zone in radar_zones %}<div style="padding:14px 0;border-bottom:1px solid #493a25"><h3>{{ zone.name }}</h3><div style="display:flex;gap:10px;flex-wrap:wrap"><select id="radar-member-{{ loop.index }}" style="padding:10px;background:#17191d;color:#fff;border:1px solid #6a4a24;border-radius:8px">{% for member in members %}<option value="{{ member.id }}">{{ member.name }}</option>{% endfor %}</select><button type="button" onclick="radarMemberAction('radar_add','{{ zone.key }}','radar-member-{{ loop.index }}')" style="padding:10px 14px;background:#c99743;border:0;border-radius:8px;font-weight:700">Add to ignore list</button></div><p class="muted">Ignored members:</p>{% for ignored_id in zone.ignored_member_ids %}{% set ignored_member = members|selectattr("id","equalto",ignored_id)|first %}<div style="display:flex;gap:10px;align-items:center;margin:8px 0"><span>{{ ignored_member.name if ignored_member else ignored_id }}</span><button type="button" onclick="radarMemberAction('radar_remove','{{ zone.key }}',null,'{{ ignored_id }}')" style="padding:6px 10px;background:#321916;color:#ffd5ce;border:1px solid #9b4a42;border-radius:7px">Remove ignore</button></div>{% else %}<p class="muted">No ignored faction members in this zone.</p>{% endfor %}</div>{% endfor %}{% else %}<p class="muted">No radar zones are configured for this server.</p>{% endif %}</section>
 <p class="muted" style="text-align:center">Signed in as {{ discord_user.global_name or discord_user.username }} · Pirates Member Portal</p></main></body></html>
