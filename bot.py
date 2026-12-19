@@ -7144,42 +7144,85 @@ def dashboard_logo_generate():
     palette = str(payload.get("palette", "navy, gold and white")).strip()[:100]
     if not brand or not brief:
         return jsonify({"ok": False, "error": "Enter a brand name and a short description."}), 400
-    instruction = (
-        "You are a professional vector logo designer. Return ONLY a complete standalone SVG document, "
-        "no markdown and no explanation. Make a polished original logo suitable for a Discord community. "
-        "Use a 1000 by 1000 viewBox, transparent background, scalable vector shapes and a centered design. "
-        "Do not use raster images, external fonts, URLs, scripts, animation, filters or foreignObject."
-    )
-    prompt = f"Brand: {brand}\nDescription: {brief}\nStyle: {style}\nPalette: {palette}\nCreate a logo mark, not a mockup or scene."
-    body = json.dumps({
-        "systemInstruction": {"parts": [{"text": instruction}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.65, "maxOutputTokens": 1800}
-    }).encode("utf-8")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{PIRATE_AI_MODEL}:generateContent"
-    req = urllib.request.Request(url, data=body, method="POST", headers={
-        "x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json",
-        "User-Agent": "PiratesBot-LogoMaker/1.0"
-    })
-    try:
-        with urllib.request.urlopen(req, timeout=35) as response:
-            result = json.loads(response.read().decode("utf-8", errors="replace"))
-        svg = "\n".join(part.get("text", "") for part in result["candidates"][0]["content"]["parts"] if isinstance(part, dict)).strip()
-        svg_start = svg.find("<svg")
+
+    def clean_svg(raw):
+        raw = str(raw or "").strip()
+        raw = re.sub(r"^\x60\x60\x60(?:svg|xml)?\s*|\s*\x60\x60\x60$", "", raw, flags=re.IGNORECASE)
+        svg_start = raw.find("<svg")
         if svg_start >= 0:
-            svg = svg[svg_start:]
-        svg = re.sub(r"^\x60\x60\x60(?:svg|xml)?\s*|\s*\x60\x60\x60$", "", svg, flags=re.IGNORECASE)
-        svg = re.sub(r"<script\b[^>]*>.*?</script\s*>", "", svg, flags=re.IGNORECASE | re.DOTALL)
-        svg = re.sub(r"<foreignObject\b[^>]*>.*?</foreignObject\s*>", "", svg, flags=re.IGNORECASE | re.DOTALL)
-        svg = re.sub(r"\s+on[a-z]+\s*=\s*(['\x22]).*?\1", "", svg, flags=re.IGNORECASE | re.DOTALL)
-        if not svg.startswith("<svg") or "</svg>" not in svg:
-            raise ValueError("AI did not return an SVG logo.")
-        if re.search(r"(?:https?:|data:|javascript:|@import|<image\b)", svg, flags=re.IGNORECASE):
-            raise ValueError("SVG contains unsupported external content.")
-        return jsonify({"ok": True, "svg": svg})
-    except Exception as error:
-        print(f"Logo maker generation error: {error}")
-        return jsonify({"ok": False, "error": "Captain Jack couldn't create a logo just now. Please try again."}), 502
+            raw = raw[svg_start:]
+        raw = re.sub(r"<script\b[^>]*>.*?</script\s*>", "", raw, flags=re.IGNORECASE | re.DOTALL)
+        raw = re.sub(r"<foreignObject\b[^>]*>.*?</foreignObject\s*>", "", raw, flags=re.IGNORECASE | re.DOTALL)
+        raw = re.sub(r"\s+on[a-z]+\s*=\s*(['\x22]).*?\1", "", raw, flags=re.IGNORECASE | re.DOTALL)
+        if not raw.startswith("<svg") or "</svg>" not in raw:
+            return ""
+        if re.search(r"(?:https?:|data:|javascript:|@import|<image\b)", raw, flags=re.IGNORECASE):
+            return ""
+        return raw
+
+    instruction = (
+        "Create a polished, original vector logo for a Discord gaming community. "
+        "Return ONLY raw SVG markup beginning with <svg and ending with </svg>. "
+        "No markdown fences, XML declaration, explanation, JSON or surrounding text. "
+        "Use viewBox='0 0 1000 1000', a transparent background, simple scalable vector "
+        "paths/shapes and readable lettering. Do not use raster images, external fonts, "
+        "URLs, scripts, animation, filters or foreignObject. Make the design bold and legible."
+    )
+    prompt = (
+        f"Brand name: {brand}\nDescription: {brief}\nStyle: {style}\n"
+        f"Colour palette: {palette}\nCreate a distinctive logo, not a mockup or scene."
+    )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{PIRATE_AI_MODEL}:generateContent"
+    svg = ""
+    last_error = "AI returned no SVG text"
+    for attempt in range(2):
+        retry_prompt = prompt if attempt == 0 else (
+            prompt + "\nIMPORTANT: Your entire response must be one complete SVG element. "
+            "Start immediately with <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'>."
+        )
+        body = json.dumps({
+            "systemInstruction": {"parts": [{"text": instruction}]},
+            "contents": [{"role": "user", "parts": [{"text": retry_prompt}]}],
+            "generationConfig": {"temperature": 0.35, "maxOutputTokens": 3000}
+        }).encode("utf-8")
+        req = urllib.request.Request(url, data=body, method="POST", headers={
+            "x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json",
+            "User-Agent": "PiratesBot-LogoMaker/1.1"
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=35) as response:
+                result = json.loads(response.read().decode("utf-8", errors="replace"))
+            parts = result.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            candidate = "\n".join(part.get("text", "") for part in parts if isinstance(part, dict))
+            svg = clean_svg(candidate)
+            if svg:
+                break
+            last_error = "AI response did not contain a complete safe SVG"
+        except Exception as error:
+            last_error = str(error)[:240]
+            print(f"Logo maker attempt {attempt + 1} failed: {last_error}")
+
+    if not svg:
+        # Keep the feature usable when the text model refuses or omits SVG.
+        # Escape all user-provided text before embedding it in XML.
+        safe_brand = (brand.replace("&", "&amp;").replace("<", "&lt;")
+                      .replace(">", "&gt;").replace('"', "&quot;").replace("'", "&apos;"))
+        initials = "".join(word[0] for word in re.findall(r"[A-Za-z0-9]+", brand)[:3]).upper() or "PB"
+        safe_initials = initials.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">'
+            '<circle cx="500" cy="500" r="455" fill="#111827" stroke="#c99a3d" stroke-width="28"/>'
+            '<circle cx="500" cy="500" r="390" fill="none" stroke="#f3e4bd" stroke-width="8"/>'
+            f'<text x="500" y="475" text-anchor="middle" fill="#f3e4bd" '
+            'font-family="sans-serif" font-size="220" font-weight="800">'
+            f'{safe_initials}</text>'
+            f'<text x="500" y="625" text-anchor="middle" fill="#c99a3d" '
+            f'font-family="sans-serif" font-size="58" font-weight="700">{safe_brand}</text>'
+            '</svg>'
+        )
+        print(f"Logo maker used fallback SVG after AI response failure: {last_error}")
+
+    return jsonify({"ok": True, "svg": svg, "fallback": not bool(clean_svg(svg))})
 
 
 TOKEN = os.getenv("DISCORD_TOKEN")
