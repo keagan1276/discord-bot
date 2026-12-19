@@ -364,6 +364,7 @@ def protect_dashboard():
         "logs",
         "dayz_rotator",
         "ai_roast",
+        "server_builder",
     }
 
     if endpoint in selected_required_endpoints:
@@ -3818,6 +3819,37 @@ def dayz_map_data():
 def dayz_stats_dashboard():
     gid,s=require_dayz_guild();stats=load_or_create_json(os.path.join(BASE_DIR,"dayz_stats.json"),{"servers":{}});players=stats.get("servers",{}).get(str(gid),{}).get("players",{});ranked=sorted(players.items(),key=lambda x:-int(x[1].get("kills",0)));return render_template("dayz/stats.html",dayz=s,players=ranked,dayz_tab="stats")
 
+
+@app.route("/server-builder")
+@login_required
+def server_builder():
+    guild_id = str(session.get("selected_guild_id", "")).strip()
+    if not guild_id: return redirect(url_for("servers"))
+    if not can_manage_guild(guild_id): abort(403)
+    return render_template("server_builder.html", selected_guild_id=guild_id)
+
+@app.route("/api/server-builder/preview", methods=["POST"])
+@login_required
+def server_builder_preview():
+    guild_id = str(session.get("selected_guild_id", "")).strip()
+    if not guild_id or not can_manage_guild(guild_id): abort(403)
+    payload = request.get_json(silent=True) or {}
+    description = str(payload.get("description", "")).strip()
+    if not description or len(description) > 2000:
+        return jsonify({"ok": False, "error": "Describe the server in 1–2,000 characters."}), 400
+    result = bot_api_post("/api/dashboard/discord-builder/preview", {"guild_id": guild_id, "description": description})
+    return jsonify(result), (200 if result.get("ok") else 502)
+
+@app.route("/api/server-builder/apply", methods=["POST"])
+@login_required
+def server_builder_apply():
+    guild_id = str(session.get("selected_guild_id", "")).strip()
+    if not guild_id or not can_manage_guild(guild_id): abort(403)
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload.get("plan"), dict):
+        return jsonify({"ok": False, "error": "A valid preview plan is required."}), 400
+    result = bot_api_post("/api/dashboard/discord-builder/apply", {"guild_id": guild_id, "plan": payload["plan"]})
+    return jsonify(result), (200 if result.get("ok") else 502)
 
 if __name__ == "__main__":
     print("RUNNING FILE:", os.path.abspath(__file__))
