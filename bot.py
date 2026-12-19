@@ -558,6 +558,7 @@ def api_dayz_map(guild_id):
     if bot.get_guild(guild_id) is None:
         return jsonify({"ok": False, "error": "Guild not found"}), 404
     stats = _dz_stats().get("servers", {}).get(str(guild_id), {})
+    online_players = _dz_state().get("servers", {}).get(str(guild_id), {}).get("online_players", {})
     positions = []
     for guid, player in (stats.get("positions", {}) or {}).items():
         if not isinstance(player, dict):
@@ -571,7 +572,8 @@ def api_dayz_map(guild_id):
             continue
         positions.append({
             "guid": str(guid), "name": str(player.get("name", "Unknown"))[:64],
-            "x": x, "y": y, "z": z, "updated_at": float(player.get("updated_at", 0) or 0)
+            "x": x, "y": y, "z": z, "updated_at": float(player.get("updated_at", 0) or 0),
+            "online": str(guid) in online_players
         })
     positions.sort(key=lambda item: item["updated_at"], reverse=True)
     bounty_root = _dz_bounties()
