@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Help &amp; Support | DayZ Discord Bot{% endblock %}
+{% block page_name %}Help &amp; Support{% endblock %}
+{% block eyebrow %}CAPTAIN'S HELP DESK{% endblock %}
+{% block heading %}Ask Captain Jack Sparrow{% endblock %}
+{% block description %}Get a hand with your DayZ Discord Bot dashboard. If we can't solve it here, head to our Discord support crew.{% endblock %}
+{% block head %}
+<style>
+.support-card{background:rgba(20,15,13,.88);border:1px solid rgba(218,159,50,.25);border-radius:16px;padding:22px;max-width:900px}
+.support-intro{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+.support-avatar{font-size:42px;line-height:1}
+.support-intro h2{margin:0 0 5px;color:#f2d49a}
+.support-intro p{margin:0;color:#c9c0b5}
+.support-chat{height:min(54vh,520px);min-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:14px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);border-radius:12px}
+.support-message{max-width:88%;padding:12px 14px;border-radius:12px;white-space:pre-wrap;line-height:1.5;overflow-wrap:anywhere}
+.support-message.jack{align-self:flex-start;background:#29211c;color:#f4e9d9;border:1px solid rgba(218,159,50,.2)}
+.support-message.user{align-self:flex-end;background:#542923;color:#fff}
+.support-compose{display:flex;gap:10px;margin-top:14px}
+.support-compose textarea{flex:1;min-width:0;resize:vertical;min-height:54px;max-height:150px;padding:13px;border-radius:10px;border:1px solid #66544a;background:#100d0c;color:#fff;font:inherit}
+.support-compose button,.support-escalate{border:0;border-radius:10px;padding:12px 18px;background:#9b3428;color:#fff;font-weight:700;cursor:pointer;text-decoration:none}
+.support-compose button:disabled{opacity:.55;cursor:wait}
+.support-status{min-height:22px;margin-top:8px;color:#c9c0b5;font-size:.9rem}
+.support-escalate{display:inline-block;margin-top:12px;background:#263b55}
+@media(max-width:600px){.support-card{padding:14px}.support-compose{flex-direction:column}.support-compose button{width:100%}.support-message{max-width:96%}}
+</style>
+{% endblock %}
+{% block content %}
+<section class="support-card">
+  <div class="support-intro">
+    <div class="support-avatar" aria-hidden="true">🏴‍☠️</div>
+    <div><h2>Captain Jack Sparrow</h2><p>Ahoy, matey! Tell me what's gone wrong and we'll get this ship sailing again.</p></div>
+  </div>
+  <div id="support-chat" class="support-chat" aria-live="polite">
+    <div class="support-message jack">Ahoy, matey! Captain Jack Sparrow at your service. Need a hand with the dashboard or your DayZ bot? Tell me what's gone wrong and we'll get this ship sailing again.</div>
+  </div>
+  <form id="support-form" class="support-compose">
+    <textarea id="support-input" maxlength="2000" placeholder="Describe what you need help with..." required></textarea>
+    <button id="support-send" type="submit">Send message</button>
+  </form>
+  <div id="support-status" class="support-status" role="status"></div>
+  <a id="support-discord" class="support-escalate" href="https://discord.gg/9eWMEwxruC" target="_blank" rel="noopener noreferrer" hidden>Still need help? Join our Discord support server</a>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const form=document.getElementById('support-form');
+  const input=document.getElementById('support-input');
+  const chat=document.getElementById('support-chat');
+  const send=document.getElementById('support-send');
+  const status=document.getElementById('support-status');
+  const discord=document.getElementById('support-discord');
+  const history=[];
+  function addMessage(text,who){
+    const node=document.createElement('div');
+    node.className='support-message '+who;
+    node.textContent=text;
+    chat.appendChild(node);
+    chat.scrollTop=chat.scrollHeight;
+  }
+  function showEscalation(){
+    discord.hidden=false;
+    status.textContent="No worries, matey. The crew in Discord can take it from here.";
+  }
+  form.addEventListener('submit',async function(event){
+    event.preventDefault();
+    const message=input.value.trim();
+    if(!message||send.disabled)return;
+    addMessage(message,'user');
+    history.push({role:'user',content:message});
+    input.value='';
+    send.disabled=true;
+    status.textContent='Captain Jack is checking the charts...';
+    try{
+      const response=await fetch('/api/help-support/chat',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({message:message,history:history.slice(-8,-1)})
+      });
+      const data=await response.json();
+      if(!response.ok||!data.ok)throw new Error(data.error||'Support is temporarily unavailable.');
+      addMessage(data.reply,'jack');
+      history.push({role:'assistant',content:data.reply});
+      status.textContent='Did that solve your issue? If not, you can contact the crew on Discord.';
+      discord.hidden=false;
+    }catch(error){
+      addMessage("Arrr, I couldn't reach the support service just now. "+error.message,'jack');
+      showEscalation();
+    }finally{
+      send.disabled=false;
+      input.focus();
+    }
+  });
+})();
+</script>
+{% endblock %}
