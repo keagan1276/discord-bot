@@ -1559,6 +1559,26 @@ def _dz_update_stats(root,gid,event):
 
 async def _dz_post(config, event, stats=None, guild_id=None):
     event_type = event.get("type", "death")
+    # PvE death records must identify a player, not a server banner or
+    # unrelated line accidentally matched by a permissive ADM parser.
+    if event_type == "pve_death":
+        raw_victim = str(event.get("victim") or "").strip()
+        folded_victim = raw_victim.casefold()
+        server_ad_terms = (
+            "hellbound", "10x", "[pvp]", "trader", "events",
+            "raidweekends", "raid weekends",
+        )
+        if (
+            not raw_victim
+            or len(raw_victim) > 64
+            or "|" in raw_victim
+            or any(term in folded_victim for term in server_ad_terms)
+        ):
+            print(
+                "DayZ PvE feed: skipped invalid/non-player death record "
+                f"(victim={raw_victim[:120]!r})"
+            )
+            return
     if event_type == "server_reset":
         channel_id = config.get("server_reset_channel") or config.get("player_activity_channel") or config.get("killfeed_channel")
     elif event_type in {"join", "leave"}:
