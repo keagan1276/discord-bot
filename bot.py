@@ -7026,6 +7026,54 @@ def discord_builder_apply():
 
 
 
+@app.route("/api/dashboard/logo-maker/generate", methods=["POST"])
+def dashboard_logo_generate():
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not GEMINI_API_KEY:
+        return jsonify({"ok": False, "error": "AI logo generation is not configured on the bot service."}), 503
+    payload = request.get_json(silent=True) or {}
+    brand = str(payload.get("brand", "")).strip()[:80]
+    brief = str(payload.get("brief", "")).strip()[:1200]
+    style = str(payload.get("style", "modern")).strip()[:40]
+    palette = str(payload.get("palette", "navy, gold and white")).strip()[:100]
+    if not brand or not brief:
+        return jsonify({"ok": False, "error": "Enter a brand name and a short description."}), 400
+    instruction = (
+        "You are a professional vector logo designer. Return ONLY a complete standalone SVG document, "
+        "no markdown and no explanation. Make a polished original logo suitable for a Discord community. "
+        "Use a 1000 by 1000 viewBox, transparent background, scalable vector shapes and a centered design. "
+        "Do not use raster images, external fonts, URLs, scripts, animation, filters or foreignObject."
+    )
+    prompt = f"Brand: {brand}\nDescription: {brief}\nStyle: {style}\nPalette: {palette}\nCreate a logo mark, not a mockup or scene."
+    body = json.dumps({
+        "systemInstruction": {"parts": [{"text": instruction}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.65, "maxOutputTokens": 1800}
+    }).encode("utf-8")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{PIRATE_AI_MODEL}:generateContent"
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json",
+        "User-Agent": "PiratesBot-LogoMaker/1.0"
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=35) as response:
+            result = json.loads(response.read().decode("utf-8", errors="replace"))
+        svg = "\n".join(part.get("text", "") for part in result["candidates"][0]["content"]["parts"] if isinstance(part, dict)).strip()
+        svg = re.sub(r"^\x60\x60\x60(?:svg|xml)?\\s*|\\s*\x60\x60\x60$", "", svg, flags=re.IGNORECASE)
+        svg = re.sub(r"<script\\b[^>]*>.*?</script\\s*>", "", svg, flags=re.IGNORECASE | re.DOTALL)
+        svg = re.sub(r"<foreignObject\\b[^>]*>.*?</foreignObject\\s*>", "", svg, flags=re.IGNORECASE | re.DOTALL)
+        svg = re.sub(r"\\s+on[a-z]+\\s*=\\s*(['\x22]).*?\\1", "", svg, flags=re.IGNORECASE | re.DOTALL)
+        if not svg.startswith("<svg") or "</svg>" not in svg:
+            raise ValueError("AI did not return an SVG logo.")
+        if re.search(r"(?:https?:|data:|javascript:|@import|<image\\b)", svg, flags=re.IGNORECASE):
+            raise ValueError("SVG contains unsupported external content.")
+        return jsonify({"ok": True, "svg": svg})
+    except Exception as error:
+        print(f"Logo maker generation error: {error}")
+        return jsonify({"ok": False, "error": "Captain Jack couldn't create a logo just now. Please try again."}), 502
+
+
 TOKEN = os.getenv("DISCORD_TOKEN")
 
 if not TOKEN:
