@@ -576,13 +576,23 @@ def api_dayz_map(guild_id):
             "online": str(guid) in online_players
         })
     positions.sort(key=lambda item: item["updated_at"], reverse=True)
+    # Include connected players before they have a saved position sample.
+    players_by_guid = {}
+    for guid, player in (online_players or {}).items():
+        if isinstance(player, dict):
+            name = str(player.get("name") or "Unknown player").strip()
+            if name and name != "Unknown player":
+                players_by_guid[str(guid)] = {"guid": str(guid), "name": name, "online": True}
+    for player in positions:
+        players_by_guid.setdefault(player["guid"], {"guid": player["guid"], "name": player["name"], "online": player["online"]})
+    players = sorted(players_by_guid.values(), key=lambda item: item["name"].casefold())
     bounty_root = _dz_bounties()
     bounties = [
         item for item in bounty_root.get("guilds", {}).get(str(guild_id), {}).get("items", [])
         if isinstance(item, dict) and item.get("status") == "active"
     ]
     return jsonify({
-        "ok": True, "guild_id": str(guild_id), "positions": positions,
+        "ok": True, "guild_id": str(guild_id), "positions": positions, "players": players,
         "points": dayz_heatmap_data(guild_id, limit=2000), "bounties": bounties,
         "build_logs": list(stats.get("build_logs", []))[-200:][::-1],
         "placement_logs": list(stats.get("placement_logs", []))[-200:][::-1],
