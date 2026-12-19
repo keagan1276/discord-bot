@@ -551,7 +551,7 @@ def execute_rotation(config, state, guild_id=None):
     # not present in the saved state (for example after a state reset). Only
     # inspect this exact output directory and only delete our unique prefix.
     active_names = {
-        posixpath.basename(str(path).replace("\\\\", "/"))
+        posixpath.basename(str(path).replace("\\", "/"))
         for path in managed_paths
     }
     try:
