@@ -2833,11 +2833,11 @@ def member_dayz_faction(guild_id):
     faction = None
     faction_key = None
     for key, item in state.get("factions", {}).items():
-        if str(item.get("leader_id")) == user_id:
+        if user_id in {str(item.get("leader_id", "")), str(item.get("co_leader_id") or "")}:
             faction, faction_key = item, key
             break
     if faction is None:
-        return jsonify({"ok": False, "error": "Only the faction leader can use this page."}), 403
+        return jsonify({"ok": False, "error": "This page is available to the faction leader or co-leader. Make sure you signed in with the Discord account assigned to that role."}), 403
     role_id = str(faction.get("role_id", ""))
     role = guild.get_role(int(role_id)) if role_id.isdigit() else None
     member_ids = [str(faction.get("leader_id", "")), *[str(v) for v in faction.get("members", [])]]
