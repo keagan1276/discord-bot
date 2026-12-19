@@ -205,7 +205,7 @@ def remove_rotator_entries(gameplay):
         raise ValueError("cfggameplay.json objectSpawnersArr must be an array.")
     kept = []
     for item in entries:
-        normalized = str(item).replace("\\\\", "/")
+        normalized = str(item).replace("\\", "/")
         basename = normalized.rsplit("/", 1)[-1]
         if basename.casefold().startswith("dpp_rotator_") and basename.casefold().endswith(".json"):
             continue
