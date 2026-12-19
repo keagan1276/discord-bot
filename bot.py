@@ -260,14 +260,19 @@ def api_channels(guild_id):
     if guild is None:
         return jsonify({"error": "Guild not found"}), 404
 
+    # Return only selectable guild text channels. Discord.py channel type
+    # stringification can vary by channel class/version, so use isinstance
+    # rather than relying on a display string in the dashboard template.
     channels = [
         {
             "id": str(channel.id),
             "name": channel.name,
-            "type": str(channel.type)
+            "type": "text"
         }
-        for channel in guild.channels
+        for channel in guild.text_channels
+        if isinstance(channel, discord.TextChannel)
     ]
+    channels.sort(key=lambda channel: channel["name"].casefold())
 
     return jsonify(channels)
 
