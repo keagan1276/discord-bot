@@ -2817,6 +2817,55 @@ def member_dayz_shop_checkout(guild_id):
         return jsonify({"ok": False, "error": str(error)[:300]}), 500
 
 
+@app.route("/api/member/dayz/<guild_id>/faction", methods=["GET"])
+def member_dayz_faction(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid server"}), 400
+    user_id = str(request.args.get("user_id", "")).strip()
+    if not user_id.isdigit():
+        return jsonify({"ok": False, "error": "Invalid member"}), 400
+    guild = bot.get_guild(int(guild_id))
+    if guild is None:
+        return jsonify({"ok": False, "error": "Server unavailable"}), 404
+    state = dayz_guild_data(guild_id)
+    faction = None
+    faction_key = None
+    for key, item in state.get("factions", {}).items():
+        if str(item.get("leader_id")) == user_id:
+            faction, faction_key = item, key
+            break
+    if faction is None:
+        return jsonify({"ok": False, "error": "Only the faction leader can use this page."}), 403
+    role_id = str(faction.get("role_id", ""))
+    role = guild.get_role(int(role_id)) if role_id.isdigit() else None
+    member_ids = [str(faction.get("leader_id", "")), *[str(v) for v in faction.get("members", [])]]
+    if faction.get("co_leader_id"):
+        member_ids.append(str(faction["co_leader_id"]))
+    members = []
+    for member_id in dict.fromkeys(member_ids):
+        member = guild.get_member(int(member_id)) if member_id.isdigit() else None
+        members.append({"id": member_id, "name": member.display_name if member else "Discord member",
+                        "username": str(member) if member else member_id,
+                        "avatar_url": str(member.display_avatar.url) if member else "",
+                        "role": "Leader" if member_id == str(faction.get("leader_id")) else
+                                ("Co-leader" if member_id == str(faction.get("co_leader_id")) else "Member"),
+                        "permissions": faction.get("permissions", {}).get(member_id, [])})
+    ignored = []
+    for zone in state.get("zones", {}).values():
+        if zone.get("type") == "radar":
+            ignored.extend(str(v) for v in zone.get("ignore", []))
+    ignored = list(dict.fromkeys(ignored))
+    return jsonify({"ok": True, "faction": {
+        "name": faction.get("name", faction_key), "flag": faction.get("flag", ""),
+        "motto": faction.get("motto", ""), "balance": int(faction.get("balance", 0) or 0),
+        "role_colour": f"#{role.colour.value:06X}" if role else "#5865F2",
+        "role_name": role.name if role else "Faction role missing",
+        "radar_channel_id": str(faction.get("radar_channel_id", "")),
+    }, "members": members, "radar_ignored": ignored})
+
+
 @app.route("/api/member/dayz/<guild_id>/bounties", methods=["GET", "POST"])
 def member_dayz_bounties(guild_id):
     if not dashboard_authorized():
