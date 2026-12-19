@@ -2852,11 +2852,12 @@ def member_dayz_faction(guild_id):
                         "role": "Leader" if member_id == str(faction.get("leader_id")) else
                                 ("Co-leader" if member_id == str(faction.get("co_leader_id")) else "Member"),
                         "permissions": faction.get("permissions", {}).get(member_id, [])})
-    ignored = []
-    for zone in state.get("zones", {}).values():
-        if zone.get("type") == "radar":
-            ignored.extend(str(v) for v in zone.get("ignore", []))
-    ignored = list(dict.fromkeys(ignored))
+    radar_zones = [
+        {"key": str(key), "name": str(zone.get("name") or key),
+         "ignored_member_ids": [str(v) for v in zone.get("ignore", []) if str(v).isdigit()]}
+        for key, zone in state.get("zones", {}).items() if zone.get("type") == "radar"
+    ]
+    ignored = list(dict.fromkeys(uid for zone in radar_zones for uid in zone["ignored_member_ids"]))
     return jsonify({"ok": True, "faction": {
         "name": faction.get("name", faction_key), "flag": faction.get("flag", ""),
         "motto": faction.get("motto", ""), "balance": int(faction.get("balance", 0) or 0),
@@ -2864,6 +2865,61 @@ def member_dayz_faction(guild_id):
         "role_name": role.name if role else "Faction role missing",
         "radar_channel_id": str(faction.get("radar_channel_id", "")),
     }, "members": members, "radar_ignored": ignored})
+
+
+@app.route("/api/member/dayz/<guild_id>/faction/settings", methods=["POST"])
+def member_dayz_faction_settings(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    user_id = str(payload.get("user_id", "")).strip()
+    member_id = str(payload.get("member_id", "")).strip()
+    action = str(payload.get("action", "")).strip().lower()
+    if not str(guild_id).isdigit() or not user_id.isdigit():
+        return jsonify({"ok": False, "error": "Invalid faction request."}), 400
+    state = dayz_guild_data(guild_id)
+    faction_key = None
+    faction = None
+    for key, record in state.get("factions", {}).items():
+        if user_id in {str(record.get("leader_id", "")), str(record.get("co_leader_id") or "")}:
+            faction_key, faction = key, record
+            break
+    if not faction or user_id != str(faction.get("leader_id", "")):
+        return jsonify({"ok": False, "error": "Only the faction leader can change member permissions and radar ignore lists."}), 403
+    valid_members = {str(faction.get("leader_id", "")), str(faction.get("co_leader_id") or ""), *[str(v) for v in faction.get("members", [])]}
+    if member_id not in valid_members:
+        return jsonify({"ok": False, "error": "Choose a current faction member."}), 400
+    if action == "permission":
+        permission = str(payload.get("permission", "")).strip()
+        enabled = bool(payload.get("enabled", False))
+        if permission not in dayz_features.PERMISSIONS or member_id == str(faction.get("leader_id", "")):
+            return jsonify({"ok": False, "error": "Invalid permission or target member."}), 400
+        def apply(data):
+            record = data.setdefault("factions", {}).get(faction_key)
+            if not record: return "Faction not found."
+            perms = record.setdefault("permissions", {}).setdefault(member_id, [])
+            if enabled and permission not in perms: perms.append(permission)
+            if not enabled: record["permissions"][member_id] = [v for v in perms if v != permission]
+            return None
+        error = dayz_features._mutate(int(guild_id), apply)
+    elif action in {"radar_add", "radar_remove"}:
+        zone_key = str(payload.get("zone_key", "")).strip()
+        zone = state.get("zones", {}).get(zone_key)
+        if not zone or zone.get("type") != "radar":
+            return jsonify({"ok": False, "error": "Choose a valid radar zone."}), 400
+        def apply(data):
+            target = data.setdefault("zones", {}).get(zone_key)
+            if not target or target.get("type") != "radar": return "Radar zone not found."
+            ignored = target.setdefault("ignore", [])
+            if action == "radar_add" and member_id not in [str(v) for v in ignored]: ignored.append(member_id)
+            if action == "radar_remove": target["ignore"] = [str(v) for v in ignored if str(v) != member_id]
+            return None
+        error = dayz_features._mutate(int(guild_id), apply)
+    else:
+        return jsonify({"ok": False, "error": "Unknown faction settings action."}), 400
+    if error:
+        return jsonify({"ok": False, "error": error}), 400
+    return jsonify({"ok": True, "message": "Faction settings updated."})
 
 
 @app.route("/api/member/dayz/<guild_id>/faction/members", methods=["POST"])
