@@ -7060,13 +7060,13 @@ def dashboard_logo_generate():
         with urllib.request.urlopen(req, timeout=35) as response:
             result = json.loads(response.read().decode("utf-8", errors="replace"))
         svg = "\n".join(part.get("text", "") for part in result["candidates"][0]["content"]["parts"] if isinstance(part, dict)).strip()
-        svg = re.sub(r"^\x60\x60\x60(?:svg|xml)?\\s*|\\s*\x60\x60\x60$", "", svg, flags=re.IGNORECASE)
-        svg = re.sub(r"<script\\b[^>]*>.*?</script\\s*>", "", svg, flags=re.IGNORECASE | re.DOTALL)
-        svg = re.sub(r"<foreignObject\\b[^>]*>.*?</foreignObject\\s*>", "", svg, flags=re.IGNORECASE | re.DOTALL)
-        svg = re.sub(r"\\s+on[a-z]+\\s*=\\s*(['\x22]).*?\\1", "", svg, flags=re.IGNORECASE | re.DOTALL)
+        svg = re.sub(r"^\x60\x60\x60(?:svg|xml)?\s*|\s*\x60\x60\x60$", "", svg, flags=re.IGNORECASE)
+        svg = re.sub(r"<script\b[^>]*>.*?</script\s*>", "", svg, flags=re.IGNORECASE | re.DOTALL)
+        svg = re.sub(r"<foreignObject\b[^>]*>.*?</foreignObject\s*>", "", svg, flags=re.IGNORECASE | re.DOTALL)
+        svg = re.sub(r"\s+on[a-z]+\s*=\s*(['\x22]).*?\1", "", svg, flags=re.IGNORECASE | re.DOTALL)
         if not svg.startswith("<svg") or "</svg>" not in svg:
             raise ValueError("AI did not return an SVG logo.")
-        if re.search(r"(?:https?:|data:|javascript:|@import|<image\\b)", svg, flags=re.IGNORECASE):
+        if re.search(r"(?:https?:|data:|javascript:|@import|<image\b)", svg, flags=re.IGNORECASE):
             raise ValueError("SVG contains unsupported external content.")
         return jsonify({"ok": True, "svg": svg})
     except Exception as error:
