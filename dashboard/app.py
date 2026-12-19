@@ -3772,9 +3772,15 @@ def member_faction_page(guild_id):
     response = bot_api_get(f"/api/member/dayz/{guild_id}/faction?user_id={current_user().get('id')}")
     if not isinstance(response, dict) or not response.get("ok"):
         abort(403, (response or {}).get("error", "Faction page unavailable."))
+    server_members = bot_api_get(f"/api/guild/{guild_id}/members") or []
+    faction_members = response.get("members", [])
+    faction_member_ids = {str(member.get("id")) for member in faction_members}
+    available_members = [member for member in server_members
+        if not member.get("bot") and str(member.get("id")) not in faction_member_ids]
     return render_template("member_faction.html", guild_id=guild_id,
         discord_user=current_user(), faction=response.get("faction", {}),
-        members=response.get("members", []), radar_ignored=response.get("radar_ignored", []))
+        members=faction_members, available_members=available_members,
+        radar_ignored=response.get("radar_ignored", []))
 
 
 @app.route("/member-shop/<guild_id>/faction/members", methods=["POST"])
