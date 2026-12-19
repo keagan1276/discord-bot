@@ -6995,7 +6995,7 @@ async def _discord_builder_apply(guild, plan):
                 old_channels.append(f"{category.name}/{name}")
                 continue
             try:
-                await guild.create_text_channel(name=name, category=category, reason="Pirates Bot AI Server Builder")
+                await guild.create_text_channel(name=name, category=category, sync_permissions=bool(item["private"]), reason="Pirates Bot AI Server Builder")
                 made_channels.append(f"{category.name}/{name}")
             except discord.HTTPException as error:
                 errors.append(f"Channel {category.name}/{name}: {str(error)[:100]}")
