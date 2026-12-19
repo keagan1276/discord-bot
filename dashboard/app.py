@@ -3869,8 +3869,9 @@ def logo_maker_generate():
     result = _bot_api_request("POST", "/api/dashboard/logo-maker/generate", payload={
         "brand": brand[:80], "brief": brief[:1200],
         "style": str(payload.get("style", "modern"))[:40],
-        "palette": str(payload.get("palette", "navy, gold and white"))[:100],
-    }, timeout=50)
+        "palette": str(payload.get("palette", "navy, gold and white"))[:120],
+        "aspect_ratio": str(payload.get("aspect_ratio", "1:1"))[:8],
+    }, timeout=135)
     return jsonify(result), (200 if result.get("ok") else 502)
 
 
