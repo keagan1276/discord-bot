@@ -340,180 +340,29 @@
     </a>
 
     <nav class="app-nav">
+        <a href="/" class="{{ 'active' if request.path == '/' else '' }}"><span class="nav-icon">🔥</span><span class="nav-label">Dashboard</span></a>
+        <a href="/commands" class="{{ 'active' if request.path.startswith('/commands') else '' }}"><span class="nav-icon">⚡</span><span class="nav-label">Commands</span></a>
+        <a href="/welcome" class="{{ 'active' if request.path.startswith('/welcome') else '' }}"><span class="nav-icon">👋</span><span class="nav-label">Welcome</span></a>
+        <a href="/rules" class="{{ 'active' if request.path.startswith('/rules') else '' }}"><span class="nav-icon">📜</span><span class="nav-label">Rules</span></a>
+        <a href="/tickets" class="{{ 'active' if request.path.startswith('/tickets') else '' }}"><span class="nav-icon">🎫</span><span class="nav-label">Tickets</span></a>
+        <a href="/reaction-roles" class="{{ 'active' if request.path.startswith('/reaction-roles') else '' }}"><span class="nav-icon">🎭</span><span class="nav-label">Reaction Roles</span></a>
+        <a href="/giveaways" class="{{ 'active' if request.path.startswith('/giveaways') else '' }}"><span class="nav-icon">🎁</span><span class="nav-label">Giveaways</span></a>
+        <a href="/economy" class="{{ 'active' if request.path.startswith('/economy') else '' }}"><span class="nav-icon">💰</span><span class="nav-label">Economy</span></a>
+        <a href="/polls" class="{{ 'active' if request.path.startswith('/polls') else '' }}"><span class="nav-icon">📊</span><span class="nav-label">Polls</span></a>
+        <a href="/reminders" class="{{ 'active' if request.path.startswith('/reminders') else '' }}"><span class="nav-icon">⏰</span><span class="nav-label">Reminders</span></a>
+        <a href="/role-manager" class="{{ 'active' if request.path.startswith('/role-manager') else '' }}"><span class="nav-icon">⚜️</span><span class="nav-label">Role Manager</span></a>
+        <a href="/settings" class="{{ 'active' if request.path.startswith('/settings') else '' }}"><span class="nav-icon">⚙️</span><span class="nav-label">Settings</span></a>
+        <a href="/logs" class="{{ 'active' if request.path.startswith('/logs') else '' }}"><span class="nav-icon">📚</span><span class="nav-label">Logs</span></a>
+        <a href="/ai-roast" class="{{ 'active' if request.path.startswith('/ai-roast') else '' }}"><span class="nav-icon">🤖</span><span class="nav-label">AI Roast</span></a>
+        <a href="/validators" class="{{ 'active' if request.path.startswith('/validators') else '' }}"><span class="nav-icon">🧪</span><span class="nav-label">JSON/XML Validator</span></a>
+        <a href="/integrations" class="{{ 'active' if request.path.startswith('/integrations') else '' }}"><span class="nav-icon">🎮</span><span class="nav-label">Integrations</span></a>
+        <a href="/help-support" class="{{ 'active' if request.path.startswith('/help-support') else '' }}"><span class="nav-icon">🏴‍☠️</span><span class="nav-label">AI Help</span></a>
 
-        <a
-            href="/"
-            class="{{ 'active' if request.path == '/' else '' }}"
-        >
-            <span class="nav-icon">🔥</span>
-            <span class="nav-label">Dashboard</span>
-        </a>
-
-        <a
-            href="/commands"
-            class="{{ 'active' if request.path.startswith('/commands') else '' }}"
-        >
-            <span class="nav-icon">⚡</span>
-            <span class="nav-label">Commands</span>
-        </a>
-
-        <a
-            href="/command-settings"
-            class="{{ 'active' if request.path.startswith('/command-settings') else '' }}"
-        >
-            <span class="nav-icon">🎛️</span>
-
-            <span class="nav-label">
-                Command Permissions
-            </span>
-        </a>
-
-        <a
-            href="/welcome"
-            class="{{ 'active' if request.path.startswith('/welcome') else '' }}"
-        >
-            <span class="nav-icon">👋</span>
-            <span class="nav-label">Welcome</span>
-        </a>
-
-        <a
-            href="/tickets"
-            class="{{ 'active' if request.path.startswith('/tickets') else '' }}"
-        >
-            <span class="nav-icon">🎫</span>
-            <span class="nav-label">Tickets</span>
-        </a>
-        <a
-            href="/help-support"
-            class="{{ 'active' if request.path.startswith('/help-support') else '' }}"
-        >
-            <span class="nav-icon">🏴‍☠️</span>
-            <span class="nav-label">Help &amp; Support</span>
-        </a>
-        <a
-            href="/integrations"
-            class="{{ 'active' if request.path.startswith('/integrations') else '' }}"
-        >
-            <span class="nav-icon">🎮</span>
-            <span class="nav-label">Integrations</span>
-        </a>
-
-        <a
-            href="/validators"
-            class="{{ 'active' if request.path.startswith('/validators') else '' }}"
-        >
-            <span class="nav-icon">🧪</span>
-            <span class="nav-label">JSON / XML Validators</span>
-        </a>
-
-        <a
-            href="/rules"
-            class="{{ 'active' if request.path.startswith('/rules') else '' }}"
-        >
-            <span class="nav-icon">📜</span>
-            <span class="nav-label">Rules</span>
-        </a>
-
-        <a
-            href="/reaction-roles"
-            class="{{ 'active' if request.path.startswith('/reaction-roles') else '' }}"
-        >
-            <span class="nav-icon">🎭</span>
-            <span class="nav-label">Reaction Roles</span>
-        </a>
-
-        <a
-            href="/moderation"
-            class="{{ 'active' if request.path.startswith('/moderation') else '' }}"
-        >
-            <span class="nav-icon">⚖️</span>
-            <span class="nav-label">Moderation</span>
-        </a>
-
-        <a
-            href="/embeds"
-            class="{{ 'active' if request.path.startswith('/embeds') else '' }}"
-        >
-            <span class="nav-icon">📝</span>
-            <span class="nav-label">Embeds</span>
-        </a>
-
-        <a
-            href="/polls"
-            class="{{ 'active' if request.path.startswith('/polls') else '' }}"
-        >
-            <span class="nav-icon">📊</span>
-            <span class="nav-label">Polls</span>
-        </a>
-
-        <a
-            href="/giveaways"
-            class="{{ 'active' if request.path.startswith('/giveaways') else '' }}"
-        >
-            <span class="nav-icon">🎁</span>
-            <span class="nav-label">Giveaways</span>
-        </a>
-
-        <a
-            href="/ai-roast"
-            class="{{ 'active' if request.path.startswith('/ai-roast') else '' }}"
-        >
-            <span class="nav-icon">🤖</span>
-            <span class="nav-label">AI Roast Mode</span>
-        </a>
-
-        <a
-            href="/economy"
-            class="{{ 'active' if request.path.startswith('/economy') else '' }}"
-        >
-            <span class="nav-icon">💰</span>
-            <span class="nav-label">Economy</span>
-        </a>
-
-        
-
-        <a
-            href="/settings"
-            class="{{ 'active' if request.path.startswith('/settings') else '' }}"
-        >
-            <span class="nav-icon">⚙️</span>
-            <span class="nav-label">Settings</span>
-        </a>
-		<a
-			href="/sticky-messages"
-			class="{{ 'active' if request.path.startswith('/sticky-messages') else '' }}"
-		>
-			<span class="nav-icon">📌</span>
-			<span class="nav-label">Sticky Messages</span>
-		</a>
-		<a
-			href="/auto-announcements"
-			class="{{ 'active' if request.path.startswith('/auto-announcements') else '' }}"
-		>
-			<span class="nav-icon">📢</span>
-			<span class="nav-label">Auto Announcements</span>
-		</a>
-		<a
-			href="/reminders"
-			class="{{ 'active' if request.path.startswith('/reminders') else '' }}"
-		>
-			<span class="nav-icon">⏰</span>
-			<span class="nav-label">Reminders</span>
-	   </a>
-		<a
-			href="/role-manager"
-			class="{{ 'active' if request.path.startswith('/role-manager') else '' }}"
-		>
-			<span class="nav-icon">⚜️</span>
-			<span class="nav-label">Role Manager</span>
-		</a>
-		<a
-			href="/logs"
-			class="{{ 'active' if request.path.startswith('/logs') else '' }}"
-		>
-			<span class="nav-icon">📚</span>
-			<span class="nav-label">Logs</span>
-		</a>
+        <a href="/command-settings" class="{{ 'active' if request.path.startswith('/command-settings') else '' }}"><span class="nav-icon">🎛️</span><span class="nav-label">Command Permissions</span></a>
+        <a href="/moderation" class="{{ 'active' if request.path.startswith('/moderation') else '' }}"><span class="nav-icon">⚖️</span><span class="nav-label">Moderation</span></a>
+        <a href="/embeds" class="{{ 'active' if request.path.startswith('/embeds') else '' }}"><span class="nav-icon">📝</span><span class="nav-label">Embeds</span></a>
+        <a href="/sticky-messages" class="{{ 'active' if request.path.startswith('/sticky-messages') else '' }}"><span class="nav-icon">📌</span><span class="nav-label">Sticky Messages</span></a>
+        <a href="/auto-announcements" class="{{ 'active' if request.path.startswith('/auto-announcements') else '' }}"><span class="nav-icon">📢</span><span class="nav-label">Auto Announcements</span></a>
     </nav>
 
     <div class="sidebar-footer">
