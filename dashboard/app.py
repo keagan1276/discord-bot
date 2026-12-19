@@ -3851,6 +3851,29 @@ def server_builder_apply():
     result = bot_api_post("/api/dashboard/discord-builder/apply", {"guild_id": guild_id, "plan": payload["plan"]})
     return jsonify(result), (200 if result.get("ok") else 502)
 
+
+@app.route("/logo-maker")
+@login_required
+def logo_maker():
+    return render_template("logo_maker.html")
+
+
+@app.route("/api/logo-maker/generate", methods=["POST"])
+@login_required
+def logo_maker_generate():
+    payload = request.get_json(silent=True) or {}
+    brand = str(payload.get("brand", "")).strip()
+    brief = str(payload.get("brief", "")).strip()
+    if not brand or not brief:
+        return jsonify({"ok": False, "error": "Enter a brand name and describe the logo."}), 400
+    result = bot_api_post("/api/dashboard/logo-maker/generate", {
+        "brand": brand[:80], "brief": brief[:1200],
+        "style": str(payload.get("style", "modern"))[:40],
+        "palette": str(payload.get("palette", "navy, gold and white"))[:100],
+    })
+    return jsonify(result), (200 if result.get("ok") else 502)
+
+
 if __name__ == "__main__":
     print("RUNNING FILE:", os.path.abspath(__file__))
 
