@@ -46,7 +46,15 @@ _CONNECTION = re.compile(
 _PLACEMENT = re.compile(
     rf'Player\s+"(?P<name>[^"]+)"\s*\(.*?\bid=(?P<guid>{_ID}).*?'
     rf'pos=<(?P<x>{_NUMBER}),\s*(?P<z>{_NUMBER}),\s*(?P<y>{_NUMBER})>\)\s*'
-    rf'placed\s+(?P<item>.+?)\s*
+    rf'placed\s+(?P<item>.+?)\s*$',
+    re.IGNORECASE,
+)
+_BUILD_ACTION = re.compile(
+    rf'Player\s+"(?P<name>[^"]+)"\s*\(.*?\bid=(?P<guid>{_ID}).*?'
+    rf'pos=<(?P<x>{_NUMBER}),\s*(?P<z>{_NUMBER}),\s*(?P<y>{_NUMBER})>\)\s*'
+    rf'(?P<action>built|dismantled|destroyed|raised|lowered)\s+(?P<item>.+?)\s*$',
+    re.IGNORECASE,
+)
 
 def _event_id(line):
     return hashlib.sha256(line.strip().encode("utf-8", errors="replace")).hexdigest()
