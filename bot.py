@@ -7202,7 +7202,8 @@ def dashboard_logo_generate():
             last_error = str(error)[:240]
             print(f"Logo maker attempt {attempt + 1} failed: {last_error}")
 
-    if not svg:
+    used_fallback = not bool(svg)
+    if used_fallback:
         # Keep the feature usable when the text model refuses or omits SVG.
         # Escape all user-provided text before embedding it in XML.
         safe_brand = (brand.replace("&", "&amp;").replace("<", "&lt;")
@@ -7222,7 +7223,7 @@ def dashboard_logo_generate():
         )
         print(f"Logo maker used fallback SVG after AI response failure: {last_error}")
 
-    return jsonify({"ok": True, "svg": svg, "fallback": not bool(clean_svg(svg))})
+    return jsonify({"ok": True, "svg": svg, "fallback": used_fallback})
 
 
 TOKEN = os.getenv("DISCORD_TOKEN")
