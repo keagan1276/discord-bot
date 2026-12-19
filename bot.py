@@ -6973,7 +6973,19 @@ def _builder_clean_plan(raw):
             slug = _builder_slug(channel_name)
             if slug:
                 dayz_feeds[key] = slug
-    return {"roles": roles[:12], "categories": categories, "dayz_feeds": dayz_feeds}
+    feature_source = raw.get("feature_channels", {})
+    feature_channels = {}
+    if isinstance(feature_source, dict):
+        for key in ("welcome", "rules", "embeds"):
+            slug = _builder_slug(feature_source.get(key, key))
+            if slug:
+                feature_channels[key] = slug
+    # Safe defaults keep the three core community features available even
+    # when the model omits a channel mapping.
+    for key in ("welcome", "rules", "embeds"):
+        feature_channels.setdefault(key, key)
+    return {"roles": roles[:12], "categories": categories, "dayz_feeds": dayz_feeds,
+            "feature_channels": feature_channels}
 
 
 @app.route("/api/dashboard/discord-builder/preview", methods=["POST"])
@@ -6995,14 +7007,17 @@ def discord_builder_preview():
         '{"name":"START HERE","private":false,"channels":["welcome","rules"]}],'
         '"dayz_feeds":{"killfeed":"killfeed","deathfeed":"deathfeed","hitfeed":"hitfeed",'
         '"player_activity":"player-activity","server_reset":"server-status","bounty":"bounty-board",'
-        '"pvefeed":"pve-killfeed","leaderboard":"leaderboard","heatmap":"heatmap"}}. '
+        '"pvefeed":"pve-killfeed","leaderboard":"leaderboard","heatmap":"heatmap"},'
+        '"feature_channels":{"welcome":"welcome","rules":"rules","embeds":"server-info"}}. '
         "Use 4-12 roles and 3-10 categories, 1-10 text channel slugs per category. "
         "Channel names are lowercase hyphenated slugs. Mark staff-only categories private=true. "
         "For DayZ servers, include dedicated channels for killfeed, deathfeed, PvE death feed, hitfeed, player activity, "
         "server resets, bounty board, leaderboard and heatmap where appropriate, and map each feed key "
         "to the exact channel slug in dayz_feeds. Omit feed keys if that feed is not part of the design. "
-        "Include DayZ areas when relevant. Do not include voice channels, permissions, mentions, "
-        "deletions or edits to existing items."
+        "Include DayZ areas when relevant. Always include welcome, rules and server-info channels "
+        "and map them in feature_channels using their exact channel slugs. The bot will enable a welcome "
+        "message, publish a clickable rules menu with starter rules, and publish a server information embed "
+        "in those channels. Do not include voice channels, permissions, mentions, deletions or edits to existing items."
     )
     body = json.dumps({
         "systemInstruction": {"parts": [{"text": instruction}]},
@@ -7073,6 +7088,97 @@ async def _discord_builder_apply(guild, plan):
                 made_channels.append(f"{category.name}/{name}")
             except discord.HTTPException as error:
                 errors.append(f"Channel {category.name}/{name}: {str(error)[:100]}")
+    # Configure and publish the core community features against channels
+    # created or matched by this build. Keep each feature scoped to this guild.
+    configured_features = []
+    channel_lookup = {_builder_slug(c.name): c for c in guild.text_channels}
+    feature_channels = plan.get("feature_channels", {})
+    welcome_channel = channel_lookup.get(feature_channels.get("welcome", "welcome"))
+    rules_channel = channel_lookup.get(feature_channels.get("rules", "rules"))
+    embeds_channel = channel_lookup.get(feature_channels.get("embeds", "server-info"))
+
+    if welcome_channel:
+        welcome_data = _guild_feature_read(WELCOME_FILE, guild.id, {})
+        welcome_data.update({
+            "enabled": True,
+            "guild_id": str(guild.id),
+            "channel": str(welcome_channel.id),
+            "channel_id": str(welcome_channel.id),
+            "message": "Ahoy {user}! Welcome to **{server}**. Check out the rules and say hello!",
+        })
+        _guild_feature_write(WELCOME_FILE, guild.id, welcome_data)
+        try:
+            result = await apply_dashboard_feature("welcome", guild_id=str(guild.id))
+            configured_features.append({"feature": "welcome", "channel": welcome_channel.name,
+                                        "message": result.get("message", "Welcome enabled")})
+        except Exception as error:
+            errors.append(f"Welcome setup: {str(error)[:160]}")
+    else:
+        errors.append("Welcome setup: configured channel was not found")
+
+    if rules_channel:
+        rules_data = _guild_feature_read(RULES_FILE, guild.id, {"menu": {}, "sections": {}})
+        menu = rules_data.setdefault("menu", {})
+        menu.update({
+            "channel_id": str(rules_channel.id),
+            "title": "🏴‍☠️ Server Rules",
+            "description": "Choose a section below and take a moment to read our community rules.",
+            "color": "991111",
+            "footer": "Pirates Bot • Community Guidelines",
+        })
+        sections = rules_data.setdefault("sections", {})
+        if not sections:
+            sections["community"] = {
+                "button_label": "Community Rules",
+                "button_emoji": "📜",
+                "button_color": "red",
+                "title": "📜 Community Rules",
+                "description": (
+                    "1. Be respectful to all members.\n"
+                    "2. No harassment, hate speech or threats.\n"
+                    "3. Keep messages in the correct channels.\n"
+                    "4. No spam, scams or unauthorised advertising.\n"
+                    "5. Follow Discord's Terms and Community Guidelines.\n"
+                    "6. Follow staff instructions and use support tickets for help.\n\n"
+                    "DayZ server-specific rules may be added by staff."
+                ),
+                "color": "991111",
+                "footer": "Please read and follow these rules.",
+            }
+        _guild_feature_write(RULES_FILE, guild.id, rules_data)
+        try:
+            result = await apply_dashboard_feature("rules", guild_id=str(guild.id))
+            configured_features.append({"feature": "rules", "channel": rules_channel.name,
+                                        "message": result.get("message", "Rules published")})
+        except Exception as error:
+            errors.append(f"Rules setup: {str(error)[:160]}")
+    else:
+        errors.append("Rules setup: configured channel was not found")
+
+    if embeds_channel:
+        embed_data = _guild_feature_read(EMBED_FILE, guild.id, {})
+        embed_data.update({
+            "enabled": True,
+            "guild_id": str(guild.id),
+            "channel_id": str(embeds_channel.id),
+            "title": f"⚓ Welcome to {guild.name}",
+            "description": (
+                "Your home for the community. Read the rules, introduce yourself, "
+                "join the conversation and open a support ticket if you need help."
+            ),
+            "color": "#991111",
+            "footer": "Powered by Pirates Bot",
+        })
+        _guild_feature_write(EMBED_FILE, guild.id, embed_data)
+        try:
+            result = await apply_dashboard_feature("embeds", guild_id=str(guild.id))
+            configured_features.append({"feature": "embeds", "channel": embeds_channel.name,
+                                        "message": result.get("message", "Server info embed published")})
+        except Exception as error:
+            errors.append(f"Server embed setup: {str(error)[:160]}")
+    else:
+        errors.append("Server embed setup: configured channel was not found")
+
     # Apply feed channel mappings to the same per-guild settings edited by
     # Dashboard > Integrations > DayZ > Feeds. Keep existing credentials/settings.
     configured_feeds = []
@@ -7107,7 +7213,8 @@ async def _discord_builder_apply(guild, plan):
     return {"created_roles": made_roles, "existing_roles": old_roles,
             "created_categories": made_categories, "existing_categories": old_categories,
             "created_channels": made_channels, "existing_channels": old_channels,
-            "configured_feeds": configured_feeds, "errors": errors}
+            "configured_feeds": configured_feeds, "configured_features": configured_features,
+            "errors": errors}
 
 
 @app.route("/api/dashboard/discord-builder/apply", methods=["POST"])
