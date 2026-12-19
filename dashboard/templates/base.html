@@ -365,7 +365,7 @@
     </a>
 
     <nav class="app-nav">
-        <a href="/" class="{{ 'active' if request.path == '/' else '' }}"><span class="nav-icon">🔥</span><span class="nav-label">Dashboard</span></a>
+        <a href="/dashboard" class="{{ 'active' if request.path == '/dashboard' else '' }}"><span class="nav-icon">🔥</span><span class="nav-label">Dashboard</span></a>
         <a href="/commands" class="{{ 'active' if request.path.startswith('/commands') else '' }}"><span class="nav-icon">⚡</span><span class="nav-label">Commands</span></a>
         <a href="/command-settings" class="{{ 'active' if request.path.startswith('/command-settings') else '' }}"><span class="nav-icon">🎛️</span><span class="nav-label">Command Permissions</span></a>
         <a href="/welcome" class="{{ 'active' if request.path.startswith('/welcome') else '' }}"><span class="nav-icon">👋</span><span class="nav-label">Welcome</span></a>
