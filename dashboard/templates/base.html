@@ -612,32 +612,12 @@
 
     <section class="page-wrap">
 
-        <div class="page-hero">
-
-            <div>
-                <span class="eyebrow">
-                    {% block eyebrow %}
-                    PIRATES BOT
-                    {% endblock %}
-                </span>
-
-                <h1>
-                    {% block heading %}
-                    Your command deck
-                    {% endblock %}
-                </h1>
-
-                <p>
-                    {% block description %}
-                    Manage your Discord server and DayZ tools from one place.
-                    {% endblock %}
-                </p>
-            </div>
-
-            <div class="page-hero-actions">
-                {% block hero_actions %}{% endblock %}
-            </div>
-
+        <div class="page-hero standalone-pirate-banner" aria-label="Pirates Bot">
+            <img
+                src="{{ url_for('static', filename='images/pirates-bot-banner.png') }}"
+                alt="Pirates Bot"
+                loading="eager"
+            >
         </div>
 
         {% if request.args.get('saved') %}
