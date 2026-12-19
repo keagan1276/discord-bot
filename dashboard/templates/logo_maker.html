@@ -66,7 +66,7 @@ $('logo-generate').addEventListener('click',async()=>{
   objectUrl=URL.createObjectURL(new Blob([currentSvg],{type:'image/svg+xml'}));
   const img=document.createElement('img');img.alt=brand+' logo';img.src=objectUrl;
   const preview=$('logo-preview');preview.replaceChildren(img);
-  $('logo-downloads').hidden=false;$('logo-status').textContent='Logo ready. You can download it as SVG or PNG.';
+  $('logo-downloads').hidden=false;$('logo-status').textContent=result.fallback?'AI artwork was unavailable, so Captain Jack made a clean fallback logo. You can download it as SVG or PNG.':'Logo ready. You can download it as SVG or PNG.';
  }catch(error){$('logo-status').textContent=error.message;}
  finally{button.disabled=false;}
 });
