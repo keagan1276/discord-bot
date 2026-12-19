@@ -6994,7 +6994,7 @@ def discord_builder_preview():
         '{"name":"START HERE","private":false,"channels":["welcome","rules"]}],'
         '"dayz_feeds":{"killfeed":"killfeed","deathfeed":"deathfeed","hitfeed":"hitfeed",'
         '"player_activity":"player-activity","server_reset":"server-status","bounty":"bounty-board",'
-        '"leaderboard":"leaderboard","heatmap":"heatmap"}}. '
+        '"pvefeed":"pve-killfeed","leaderboard":"leaderboard","heatmap":"heatmap"}}. '
         "Use 4-12 roles and 3-10 categories, 1-10 text channel slugs per category. "
         "Channel names are lowercase hyphenated slugs. Mark staff-only categories private=true. "
         "For DayZ servers, include dedicated channels for killfeed, deathfeed, PvE death feed, hitfeed, player activity, "
