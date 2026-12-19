@@ -3777,6 +3777,17 @@ def member_faction_page(guild_id):
         members=response.get("members", []), radar_ignored=response.get("radar_ignored", []))
 
 
+@app.route("/member-shop/<guild_id>/faction/members", methods=["POST"])
+@login_required
+def member_faction_members(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    payload = request.get_json(silent=True) or {}
+    payload["user_id"] = str(current_user().get("id"))
+    result = bot_api_post(f"/api/member/dayz/{guild_id}/faction/members", payload)
+    return jsonify(result), (200 if result.get("ok") else 400)
+
+
 @app.route("/member-shop/<guild_id>/bounties-page", methods=["GET"])
 @login_required
 def member_bounties_page(guild_id):
