@@ -963,7 +963,18 @@ def register_dayz_commands(bot):
             except discord.HTTPException: pass
         await reply(interaction, f"Assigned {member.mention} as leader of **{faction_record.get('name', faction_name)}**.")
 
+    async def faction_remove_autocomplete(interaction: discord.Interaction, current: str):
+        query = current.casefold().strip()
+        factions = guild_data(interaction.guild_id).get("factions", {})
+        matches = []
+        for key, record in factions.items():
+            faction_name = str(record.get("name") or key)
+            if query in faction_name.casefold() or query in str(key).casefold():
+                matches.append(app_commands.Choice(name=faction_name[:100], value=str(key)[:100]))
+        return matches[:25]
+
     @faction.command(name="remove", description="Admin: remove a faction, its radar channel and its managed role")
+    @app_commands.autocomplete(name=faction_remove_autocomplete)
     async def faction_remove(interaction: discord.Interaction, name: str):
         if not _admin(interaction):
             return await reply(interaction, "Only Discord admins can remove factions.")
