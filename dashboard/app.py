@@ -331,7 +331,7 @@ def protect_dashboard():
 
     member_portal_only = os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true"
     if member_portal_only and endpoint not in {
-        "home", "member_shops", "member_shop", "member_shop_bounties", "member_bounties_page",
+        "home", "member_shops", "member_shop", "member_shop_bounties", "member_bounties_page", "member_faction_page",
         "member_shop_checkout",
     }:
         abort(404)
@@ -405,6 +405,7 @@ def protect_dashboard():
         "member_bounties_page",
         "member_shop_bounties",
         "member_shop_checkout",
+        "member_faction_page",
     }
     if (
         guild_id
