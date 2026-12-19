@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Player Bounties | Pirates Bot</title>
+<style>
+:root{color-scheme:dark;--gold:#d7a84c;--line:#493a25;--muted:#b6aa96;--text:#f4eee3}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#302116 0,#11100e 42%,#090b0e 78%);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif}
+.wrap{max-width:1100px;margin:28px auto;padding:20px}.back{display:inline-flex;margin-bottom:14px;padding:9px 13px;border:1px solid #b9853d;border-radius:8px;color:#f0c777;background:linear-gradient(135deg,#3a1c12,#1b0d09);text-decoration:none;font-weight:800}
+.banner{height:220px;overflow:hidden;border:1px solid #6a4a24;border-radius:18px}.banner img{width:100%;height:100%;object-fit:cover}
+.brand{display:flex;align-items:center;gap:18px;margin:16px 0 24px;padding:16px 20px;border:1px solid #6a4a24;border-radius:14px;background:linear-gradient(120deg,#26150d,#130e0a 75%)}
+.brand img{width:68px;height:68px;border-radius:50%;border:2px solid var(--gold)}.brand strong{display:block;color:#f0c66f;font-size:clamp(17px,2.4vw,25px);letter-spacing:.14em}.brand span{display:block;color:#eee0c5;font-size:clamp(15px,2vw,20px);margin-top:5px}
+.eyebrow{color:var(--gold);font-size:11px;letter-spacing:.15em;text-transform:uppercase;font-weight:800}h1{font-size:clamp(28px,4vw,40px);margin:3px 0 8px}.muted,.help{color:var(--muted)}
+.panel{margin-top:22px;padding:22px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#211d18,#151517);box-shadow:0 12px 30px #0005}
+.wallet{float:right;text-align:right;color:var(--muted)}.wallet strong{display:block;color:#f0c66f;font-size:22px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:18px 0}.fields label{color:var(--muted);font-size:13px}
+input{display:block;width:100%;margin-top:5px;padding:12px;border-radius:9px;background:#0b0b0d;color:var(--text);border:1px solid var(--line);font:inherit}
+button{padding:11px 16px;border:1px solid #9a6b2d;border-radius:10px;background:linear-gradient(135deg,#e1b65e,#b57b32);color:#1b1208;font-weight:900;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}.notice{display:none;margin-top:14px;padding:12px;border-radius:10px;background:#2b2418;color:#f4d99e}.notice.error{background:#3a2225;color:#ffb8b8}
+.order{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.status{border:1px solid #80632f;border-radius:20px;color:#f0ce86;font-size:12px;padding:4px 9px;white-space:nowrap}.empty{padding:16px 0;color:var(--muted)}
+@media(max-width:600px){.wrap{margin:12px auto;padding:12px}.banner{height:150px}.brand{gap:12px;padding:13px}.brand img{width:52px;height:52px}.wallet{float:none;text-align:left;margin:12px 0}}
+</style></head><body><main class="wrap">
+<a class="back" href="/">← Back to landing page</a>
+<div class="banner"><img src="{{ url_for('static', filename='images/pirates-bot-banner.png') }}" alt="Pirates Bot banner"></div>
+<div class="brand"><img src="{{ url_for('static', filename='images/pirates-bot-logo.png') }}" alt="Pirates Bot logo"><div><strong>PIRATES MEMBER PORTAL</strong><span>Claim your place in the crew</span></div></div>
+<div class="wallet">Your wallet<strong id="wallet">Loading…</strong></div>
+<div class="eyebrow">Survivor supply · Bounty board</div><h1>Player Bounties</h1><p class="muted">Put a reward on a linked DayZ player. If a linked hunter eliminates the target and the killfeed confirms it, the reward is paid automatically.</p>
+<section class="panel"><h2>☠️ Post a bounty</h2><p class="help">Enter the exact linked DayZ gamertag and coin reward. You cannot bounty your own character.</p>
+<div class="fields"><label>Target gamertag<input id="target" maxlength="64" placeholder="Exact linked DayZ gamertag"></label><label>Reward (coins)<input id="amount" type="number" min="1" step="1" placeholder="e.g. 500"></label></div>
+<button id="place">Place bounty</button><div id="notice" class="notice"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:26px"><h2>Active bounties</h2><span class="help" id="count"></span></div><div id="list"><div class="empty">Loading active bounties…</div></div></section>
+<p class="help" style="text-align:center;margin-top:24px">Signed in as {{ discord_user.global_name or discord_user.username }} · Pirates Member Portal</p>
+</main><script>
+const endpoint="/member-shop/{{ guild_id }}/bounties",userId={{ discord_user.id|tojson }};
+const $=id=>document.getElementById(id),fmt=n=>Number(n||0).toLocaleString(),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function notice(message,error=false){const el=$("notice");el.textContent=message;el.className="notice"+(error?" error":"");el.style.display="block";}
+async function load(){try{const r=await fetch(endpoint),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Could not load bounties");$("wallet").textContent=fmt(d.wallet)+" coins";const active=(d.bounties||[]).filter(b=>b.status==="active");$("count").textContent=active.length+" active";$("list").innerHTML=active.length?active.map(b=>'<div class="order"><div><b>'+esc(b.target_gamertag)+'</b><div class="help">#'+esc(b.id)+' · Posted by '+(String(b.placed_by)===String(userId)?"you":"a member")+'</div></div><span class="status">'+fmt(b.amount)+' coins</span></div>').join(""):'<div class="empty">No active bounties. Be the first to post one.</div>';}catch(e){$("list").innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
+$("place").onclick=async()=>{const gamertag=$("target").value.trim(),amount=Number($("amount").value);if(!gamertag||!Number.isInteger(amount)||amount<=0){notice("Enter a gamertag and a whole-number coin reward.",true);return;}const b=$("place");b.disabled=true;b.textContent="Placing bounty…";try{const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gamertag,amount})}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Could not place bounty");$("wallet").textContent=fmt(d.wallet)+" coins";$("target").value="";$("amount").value="";notice("Bounty #"+d.bounty.id+" placed on "+d.bounty.target_gamertag+". Reward: "+fmt(d.bounty.amount)+" coins.");await load();}catch(e){notice(e.message,true);}finally{b.disabled=false;b.textContent="Place bounty";}};
+load();
+</script></body></html>
