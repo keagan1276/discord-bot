@@ -544,8 +544,11 @@ def api_roast_settings(guild_id):
 
     root = _read_config(ROAST_AI_FILE, {"guilds": {}})
     if not isinstance(root, dict):
-        root = {"guilds": {}}
-    guilds = root.setdefault("guilds", {})
+        root = {}
+    guilds = root.get("guilds")
+    if not isinstance(guilds, dict):
+        guilds = {}
+        root["guilds"] = guilds
     key = str(guild_id)
 
     if request.method == "GET":
@@ -604,7 +607,22 @@ def api_roast_settings(guild_id):
         "include_gif": bool(payload.get("include_gif", False)),
         "excluded_user_ids": excluded,
     }
-    _write_config(ROAST_AI_FILE, root)
+    try:
+        os.makedirs(os.path.dirname(ROAST_AI_FILE), exist_ok=True)
+        temporary_path = ROAST_AI_FILE + ".tmp"
+        with open(temporary_path, "w", encoding="utf-8") as file:
+            json.dump(root, file, indent=4, ensure_ascii=False)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary_path, ROAST_AI_FILE)
+    except OSError as error:
+        print(f"AI Roast settings write failed for guild {guild_id}: {error}")
+        try:
+            if os.path.exists(temporary_path):
+                os.remove(temporary_path)
+        except OSError:
+            pass
+        return jsonify({"ok": False, "error": "Could not write AI Roast settings to persistent storage. Check the bot service volume permissions."}), 500
     return jsonify({"ok": True, "settings": guilds[key], "ai_configured": bool(GEMINI_API_KEY)})
 
 
