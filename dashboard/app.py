@@ -3866,11 +3866,11 @@ def logo_maker_generate():
     brief = str(payload.get("brief", "")).strip()
     if not brand or not brief:
         return jsonify({"ok": False, "error": "Enter a brand name and describe the logo."}), 400
-    result = bot_api_post("/api/dashboard/logo-maker/generate", {
+    result = _bot_api_request("POST", "/api/dashboard/logo-maker/generate", payload={
         "brand": brand[:80], "brief": brief[:1200],
         "style": str(payload.get("style", "modern"))[:40],
         "palette": str(payload.get("palette", "navy, gold and white"))[:100],
-    })
+    }, timeout=50)
     return jsonify(result), (200 if result.get("ok") else 502)
 
 
