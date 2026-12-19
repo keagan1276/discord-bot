@@ -450,8 +450,15 @@ def _api_list_files(config, directory):
 def _api_delete_file(config, remote_path):
     """Delete one exact file through Nitrado's gameserver file-server API."""
     remote_path = str(remote_path or "").replace("\\", "/").strip()
-    if not remote_path or remote_path.startswith("/") or ".." in remote_path.split("/"):
-        raise ValueError("A safe relative remote file path is required.")
+    # Nitrado's resolved File Browser paths can be absolute (for example
+    # /games/.../noftp/dayzxb_missions/...); upload/list APIs use that same
+    # path form. Permit absolute paths while still rejecting traversal.
+    if (
+        not remote_path
+        or any(ord(char) < 32 for char in remote_path)
+        or ".." in remote_path.split("/")
+    ):
+        raise ValueError("A safe remote file path is required.")
     token = str(config.get("nitrado_api_token", "")).strip()
     service_id = str(config.get("nitrado_service_id", "")).strip()
     if not token or not service_id.isdigit():
