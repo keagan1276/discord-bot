@@ -21,7 +21,7 @@ button:disabled{opacity:.5;cursor:wait}.notice{display:none;margin-top:14px;padd
 <a class="back" href="/">← Back to landing page</a>
 <div class="banner"><img src="{{ url_for('static', filename='images/pirates-bot-banner.png') }}" alt="Pirates Bot banner"></div>
 <div class="brand"><img src="{{ url_for('static', filename='images/pirates-bot-logo.png') }}" alt="Pirates Bot logo"><div><strong>PIRATES MEMBER PORTAL</strong><span>Claim your place in the crew</span></div></div>
-<nav class="portal-nav" aria-label="Member portal pages"><a class="portal-tab" href="/member-shop/{{ guild_id }}">Shop</a><a class="portal-tab active" href="/member-shop/{{ guild_id }}/bounties-page" aria-current="page">Bounties</a></nav>
+<nav class="portal-nav" aria-label="Member portal pages"><a class="portal-tab " href="/member-shop/{{ guild_id }}">Shop</a><a class="portal-tab active" href="/member-shop/{{ guild_id }}/bounties-page">Bounties</a><a class="portal-tab " href="/member-shop/{{ guild_id }}/faction">Faction</a></nav>
 <div class="wallet">Your wallet<strong id="wallet">Loading…</strong></div>
 <div class="eyebrow">Survivor supply · Bounty board</div><h1>Player Bounties</h1><p class="muted">Put a reward on a linked DayZ player. If a linked hunter eliminates the target and the killfeed confirms it, the reward is paid automatically.</p>
 <section class="panel"><h2>☠️ Post a bounty</h2><p class="help">Enter the exact linked DayZ gamertag and coin reward. You cannot bounty your own character.</p>
