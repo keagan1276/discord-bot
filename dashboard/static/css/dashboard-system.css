@@ -2950,3 +2950,34 @@ tr:last-child td { border-bottom:0; }
   .form-row { grid-template-columns:1fr; }
   .standalone-pirate-banner { border-radius:10px; }
 }
+
+
+/* Keep the Pirates banner artwork flush to every edge of its slot. */
+.page-wrap > .page-hero.standalone-pirate-banner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: clamp(150px, 24vw, 280px);
+  min-height: 0;
+  padding: 0 !important;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #120706;
+}
+.page-wrap > .page-hero.standalone-pirate-banner > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  margin: 0;
+  padding: 0;
+  object-fit: cover;
+  object-position: center;
+}
+@media (max-width: 700px) {
+  .page-wrap > .page-hero.standalone-pirate-banner {
+    height: 145px;
+  }
+}
