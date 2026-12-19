@@ -419,7 +419,7 @@ def protect_dashboard():
 def login():
     if current_user():
         if os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
-            return redirect(url_for("member_shops"))
+            return redirect(url_for("member_shop_directory"))
         return redirect(url_for("servers"))
 
     if not DISCORD_CLIENT_ID or not DISCORD_CLIENT_SECRET:
@@ -728,7 +728,7 @@ def owner_panel():
 
 @app.route("/api/guilds")
 def dashboard_guilds():
-    bot_guilds = api_json("/api/guilds", [])
+    bot_guilds = bot_api_get("/api/guilds") or []
     allowed_ids = {
         str(guild.get("id"))
         for guild in manageable_guilds()
@@ -3734,15 +3734,8 @@ def member_shop_directory():
 @app.route("/member-shops", methods=["GET"])
 @login_required
 def member_shops():
-    shops = []
-    for guild_id in session.get("member_guild_ids", []):
-        result = bot_api_get(f"/api/member/dayz/{guild_id}/shop?user_id={current_user().get('id')}")
-        if isinstance(result, dict) and result.get("ok"):
-            settings = result.get("settings", {})
-            shops.append({"guild_id": str(guild_id), "title": settings.get("title", "Survivor Supply"),
-                "description": settings.get("description", ""), "map_name": result.get("map_name", "DayZ"),
-                "item_count": len(result.get("items", []))})
-    return render_template("member_shops.html", shops=shops)
+    """Keep the legacy URL pointing at the live eligible-server selector."""
+    return redirect(url_for("member_shop_directory"))
 
 
 @app.route("/member-shop/<guild_id>", methods=["GET"])
