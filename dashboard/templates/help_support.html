@@ -38,6 +38,10 @@
     <button id="support-send" type="submit">Send message</button>
   </form>
   <div id="support-status" class="support-status" role="status"></div>
+  <div id="support-resolution" style="display:none;gap:10px;flex-wrap:wrap;margin-top:8px">
+    <button id="support-solved" type="button" class="support-escalate" style="background:#315b3b">Yes, that solved it</button>
+    <button id="support-unsolved" type="button" class="support-escalate">No, I still need help</button>
+  </div>
   <a id="support-discord" class="support-escalate" href="https://discord.gg/9eWMEwxruC" target="_blank" rel="noopener noreferrer" hidden>Still need help? Join our Discord support server</a>
 </section>
 {% endblock %}
@@ -50,6 +54,9 @@
   const send=document.getElementById('support-send');
   const status=document.getElementById('support-status');
   const discord=document.getElementById('support-discord');
+  const resolution=document.getElementById('support-resolution');
+  const solved=document.getElementById('support-solved');
+  const unsolved=document.getElementById('support-unsolved');
   const history=[];
   function addMessage(text,who){
     const node=document.createElement('div');
@@ -69,6 +76,8 @@
     addMessage(message,'user');
     history.push({role:'user',content:message});
     input.value='';
+    resolution.style.display='none';
+    discord.hidden=true;
     send.disabled=true;
     status.textContent='Captain Jack is checking the charts...';
     try{
@@ -81,8 +90,8 @@
       if(!response.ok||!data.ok)throw new Error(data.error||'Support is temporarily unavailable.');
       addMessage(data.reply,'jack');
       history.push({role:'assistant',content:data.reply});
-      status.textContent='Did that solve your issue? If not, you can contact the crew on Discord.';
-      discord.hidden=false;
+      status.textContent='Did that solve your issue, matey?';
+      resolution.style.display='flex';
     }catch(error){
       addMessage("Arrr, I couldn't reach the support service just now. "+error.message,'jack');
       showEscalation();
@@ -90,6 +99,15 @@
       send.disabled=false;
       input.focus();
     }
+  });
+  solved.addEventListener('click',function(){
+    resolution.style.display='none';
+    discord.hidden=true;
+    status.textContent="Brilliant! Glad we got your ship back on course. Fair winds, matey!";
+  });
+  unsolved.addEventListener('click',function(){
+    resolution.style.display='none';
+    showEscalation();
   });
 })();
 </script>
