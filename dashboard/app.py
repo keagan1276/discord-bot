@@ -538,10 +538,20 @@ def callback():
         ]
         return redirect(url_for("member_shops"))
 
-    session["manageable_guilds"] = guilds
-    session["member_guild_ids"] = [str(guild.get("id")) for guild in all_user_guilds]
-    # Do not copy every full Discord guild object into Flask's signed cookie.
-    # That payload can exceed browsers' 4 KB cookie limit and break OAuth login.
+    # Keep only the fields used by the server picker and permission checks.
+    # Full Discord guild payloads can exceed the browser's 4 KB session-cookie limit.
+    session["manageable_guilds"] = [
+        {
+            "id": str(guild.get("id", "")),
+            "name": str(guild.get("name", "")),
+            "icon": guild.get("icon"),
+            "owner": bool(guild.get("owner")),
+            "permissions": str(guild.get("permissions", "0")),
+        }
+        for guild in guilds
+        if guild.get("id")
+    ]
+    session["member_guild_ids"] = [str(guild.get("id")) for guild in all_user_guilds if guild.get("id")]
     return redirect(url_for("servers"))
 
 
@@ -556,8 +566,14 @@ def member_portal():
 @app.route("/admin-dashboard")
 def admin_dashboard():
     """Entry point for server administrators; preserves their destination through Discord OAuth."""
-    if current_user():
+    if current_user() and "manageable_guilds" in session:
         return redirect(url_for("servers"))
+
+    # A user may already have a member-only session. Re-authenticate through
+    # the admin OAuth path so the session receives the guild permissions needed
+    # by the server picker, instead of treating the member session as admin.
+    if current_user():
+        session.clear()
     return redirect(url_for("login", portal="admin"))
 
 
