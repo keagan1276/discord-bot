@@ -3882,6 +3882,39 @@ def dayz_map_data():
     return jsonify(result)
 
 
+@app.route("/integrations/dayz/linked-accounts")
+@login_required
+def dayz_linked_accounts():
+    gid, settings = require_dayz_guild()
+    if not gid:
+        return redirect(url_for("servers"))
+    result = bot_api_get(f"/api/dashboard/dayz/{gid}/linked-accounts") or {}
+    linked = result.get("linked_accounts", []) if isinstance(result, dict) else []
+    guild_members = bot_api_get(f"/api/guild/{gid}/members") or []
+    members_by_id = {
+        str(member.get("id")): member
+        for member in guild_members if isinstance(member, dict)
+    }
+    rows = []
+    for item in linked:
+        member = members_by_id.get(str(item.get("discord_id", "")), {})
+        rows.append({
+            "gamertag": str(item.get("gamertag", "")),
+            "discord_id": str(item.get("discord_id", "")),
+            "discord_name": str(member.get("name") or member.get("username") or "Unknown Discord member"),
+            "member_found": bool(member),
+        })
+    rows.sort(key=lambda item: item["gamertag"].casefold())
+    return render_template(
+        "dayz/linked_accounts.html",
+        dayz=settings,
+        dayz_tab="linked",
+        linked_accounts=rows,
+        linked_total=len(rows),
+        link_error=result.get("error", "") if isinstance(result, dict) else "Could not load linked accounts.",
+    )
+
+
 @app.route("/integrations/dayz/stats")
 def dayz_stats_dashboard():
     gid,s=require_dayz_guild();stats=load_or_create_json(os.path.join(BASE_DIR,"dayz_stats.json"),{"servers":{}});players=stats.get("servers",{}).get(str(gid),{}).get("players",{});ranked=sorted(players.items(),key=lambda x:-int(x[1].get("kills",0)));return render_template("dayz/stats.html",dayz=s,players=ranked,dayz_tab="stats")
