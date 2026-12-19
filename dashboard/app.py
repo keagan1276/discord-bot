@@ -3780,7 +3780,8 @@ def member_faction_page(guild_id):
     return render_template("member_faction.html", guild_id=guild_id,
         discord_user=current_user(), faction=response.get("faction", {}),
         members=faction_members, available_members=available_members,
-        radar_ignored=response.get("radar_ignored", []))
+        radar_ignored=response.get("radar_ignored", []),
+        radar_zones=response.get("radar_zones", []))
 
 
 @app.route("/member-shop/<guild_id>/faction/members", methods=["POST"])
@@ -3793,6 +3794,16 @@ def member_faction_members(guild_id):
     result = bot_api_post(f"/api/member/dayz/{guild_id}/faction/members", payload)
     return jsonify(result), (200 if result.get("ok") else 400)
 
+
+@app.route("/member-shop/<guild_id>/faction/settings", methods=["POST"])
+@login_required
+def member_faction_settings(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    payload = request.get_json(silent=True) or {}
+    payload["user_id"] = str(current_user().get("id"))
+    result = bot_api_post(f"/api/member/dayz/{guild_id}/faction/settings", payload)
+    return jsonify(result), (200 if result.get("ok") else 400)
 
 @app.route("/member-shop/<guild_id>/bounties-page", methods=["GET"])
 @login_required
