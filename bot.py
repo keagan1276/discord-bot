@@ -582,6 +582,8 @@ def api_dayz_map(guild_id):
     return jsonify({
         "ok": True, "guild_id": str(guild_id), "positions": positions,
         "points": dayz_heatmap_data(guild_id, limit=2000), "bounties": bounties,
+        "build_logs": list(stats.get("build_logs", []))[-200:][::-1],
+        "placement_logs": list(stats.get("placement_logs", []))[-200:][::-1],
         "updated_at": time.time()
     })
 
@@ -2257,6 +2259,23 @@ async def dayz_log_loop():
                             await _dz_economy(gid, config, event)
                         elif event["type"] == "pve_death":
                             dayz_record_death(gid, event)
+                        elif event["type"] in {"build", "placement"}:
+                            event_store = stats["servers"].setdefault(
+                                str(gid), {"players": {}, "positions": {}}
+                            )
+                            key = "build_logs" if event["type"] == "build" else "placement_logs"
+                            records = event_store.setdefault(key, [])
+                            records.append({
+                                "type": event["type"],
+                                "player": str(event.get("player", "Unknown"))[:64],
+                                "player_guid": str(event.get("player_guid", ""))[:96],
+                                "action": str(event.get("action", ""))[:32],
+                                "item": str(event.get("item", "Unknown"))[:160],
+                                "position": event.get("position") if isinstance(event.get("position"), dict) else {},
+                                "recorded_at": time.time(),
+                                "raw": str(event.get("raw", ""))[:500],
+                            })
+                            del records[:-1000]
                     delivered_set.add(event["id"])
                     delivered_ids.append(event["id"])
                     seen_by_file[filename] = delivered_ids[-1000:]
