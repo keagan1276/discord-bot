@@ -19,7 +19,7 @@ from dotenv import load_dotenv
 load_dotenv()
 import re
 from flask import Flask, jsonify, request
-from threading import Thread
+from threading import Thread, Lock
 from discord.ext import tasks
 import secrets
 import urllib.request
@@ -29,6 +29,7 @@ import ftplib
 import fnmatch
 import hashlib
 import io
+import base64
 import posixpath
 
 import dayz_features
@@ -7135,102 +7136,143 @@ def discord_builder_apply():
 def dashboard_logo_generate():
     if not dashboard_authorized():
         return jsonify({"ok": False, "error": "Unauthorized"}), 401
-    if not GEMINI_API_KEY:
-        return jsonify({"ok": False, "error": "Image generation is not configured on the bot service."}), 503
+
+    cloudflare_account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    cloudflare_api_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    if not cloudflare_account_id or not cloudflare_api_token:
+        return jsonify({
+            "ok": False,
+            "error": "Free image generation is not connected yet. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to the Discord Bot service in Railway."
+        }), 503
 
     payload = request.get_json(silent=True) or {}
     brand = str(payload.get("brand", "")).strip()[:80]
     brief = str(payload.get("brief", "")).strip()[:1200]
-    style = str(payload.get("style", "modern esports")).strip()[:60]
-    palette = str(payload.get("palette", "navy, gold and white")).strip()[:120]
+    style = str(payload.get("style", "premium modern esports identity")).strip()[:80]
+    palette = str(payload.get("palette", "charcoal black, antique gold and bone white")).strip()[:120]
     aspect_ratio = str(payload.get("aspect_ratio", "1:1")).strip()
     if aspect_ratio not in ("1:1", "3:4", "4:3", "16:9"):
         aspect_ratio = "1:1"
     if not brand or not brief:
         return jsonify({"ok": False, "error": "Enter a brand name and a short description."}), 400
 
+    # FLUX.1 Schnell on Workers AI currently accepts prompt and steps.
+    # The requested layout is described in the prompt; the model's native
+    # output dimensions are retained rather than claiming unsupported ratios.
+    layout_guidance = {
+        "1:1": "square composition, centred emblem with balanced margins",
+        "3:4": "portrait-oriented emblem composition, centred with generous vertical breathing room",
+        "4:3": "landscape-oriented logo composition, centred with generous horizontal breathing room",
+        "16:9": "wide horizontal logo composition, centred with generous horizontal breathing room",
+    }[aspect_ratio]
     prompt = (
-        "Create a professional, original esports and gaming brand LOGO, not a mockup, "
-        "not a photograph, and not a poster. It must look like finished identity artwork "
-        "made by a senior sports branding studio.\n"
-        f"Exact brand wording to include if legible: {brand}.\n"
-        f"Creative brief: {brief}\n"
-        f"Visual direction: {style}.\n"
-        f"Colour palette: {palette}.\n"
-        "Use a strong central emblem, distinctive silhouette, clean composition, "
-        "crisp detailed illustration, controlled highlights, balanced negative space, "
-        "and bold readable lettering. Make it instantly recognisable at Discord avatar size. "
-        "No watermarks, no extra slogans, no UI, no presentation mockup, no border around "
-        "the canvas. Keep all important artwork inside the frame. Prefer a clean isolated "
-        "logo presentation with a simple dark or neutral background."
+        "Create original professional gaming brand logo artwork, not a mockup, "
+        "photograph, poster, or screenshot. Finished identity artwork from a senior "
+        "sports branding studio. "
+        f"Brand name: {brand}. Creative brief: {brief}. "
+        f"Visual direction: {style}. Colour palette: {palette}. "
+        f"Composition: {layout_guidance}. "
+        "Use a strong central emblem, distinctive silhouette, crisp detailed "
+        "illustration, controlled highlights, clean negative space and bold "
+        "readable lettering. Make it recognisable at Discord avatar size. "
+        "No watermark, no extra slogans, no UI, no presentation mockup, no frame."
+    )[:2048]
+
+    # Simple global cooldown prevents accidental rapid repeat requests.
+    global _LOGO_LAST_REQUEST_AT
+    now = time.monotonic()
+    with _LOGO_REQUEST_LOCK:
+        wait_remaining = 20 - (now - _LOGO_LAST_REQUEST_AT)
+        if wait_remaining > 0:
+            return jsonify({
+                "ok": False,
+                "error": f"Please wait {int(wait_remaining) + 1} seconds before generating another logo."
+            }), 429
+        _LOGO_LAST_REQUEST_AT = now
+
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{urllib.parse.quote(cloudflare_account_id, safe='')}/ai/run/"
+        "@cf/black-forest-labs/flux-1-schnell"
     )
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent"
-    body = json.dumps({
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "responseModalities": ["IMAGE"],
-            "imageConfig": {"aspectRatio": aspect_ratio, "imageSize": "1K"}
-        }
-    }).encode("utf-8")
-    req = urllib.request.Request(url, data=body, method="POST", headers={
-        "x-goog-api-key": GEMINI_API_KEY,
+    body = json.dumps({"prompt": prompt, "steps": 4}).encode("utf-8")
+    api_req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Authorization": f"Bearer {cloudflare_api_token}",
         "Content-Type": "application/json",
-        "User-Agent": "PiratesBot-LogoMaker/2.0"
+        "User-Agent": "PiratesBot-Free-LogoMaker/1.0",
     })
     try:
-        with urllib.request.urlopen(req, timeout=110) as response:
-            result = json.loads(response.read().decode("utf-8", errors="replace"))
+        with urllib.request.urlopen(api_req, timeout=120) as response:
+            response_bytes = response.read()
+            response_type = response.headers.get("Content-Type", "").lower()
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", errors="replace")
         try:
-            error_payload = json.loads(detail)
-            api_error = error_payload.get("error") or {}
-            api_message = str(api_error.get("message") or detail)
-            api_status = str(api_error.get("status") or "")
+            parsed_error = json.loads(detail)
+            messages = parsed_error.get("errors") or []
+            api_message = "; ".join(
+                str(item.get("message", "")) for item in messages if isinstance(item, dict)
+            ) or str(parsed_error.get("result", {}).get("error", "")) or detail
         except Exception:
-            api_message = detail or "No error details returned by Gemini."
-            api_status = ""
-        api_message = " ".join(api_message.split())[:700]
-        print(
-            f"Logo image API returned HTTP {error.code} "
-            f"({api_status or 'unknown status'}): {api_message}"
-        )
+            api_message = detail
+        api_message = " ".join(api_message.split())[:500]
+        print(f"Cloudflare logo API returned HTTP {error.code}: {api_message}")
         if error.code == 429:
             return jsonify({
                 "ok": False,
-                "error": (
-                    "Gemini has rate-limited image generation or the image quota "
-                    "for this API key is exhausted. Check the Gemini API quota "
-                    "for the configured key and try again when the limit resets. "
-                    f"Gemini says: {api_message}"
-                )
+                "error": "Cloudflare's free daily AI allowance or model capacity is currently exhausted. It will be available again when the free allowance resets. No paid fallback is enabled."
             }), 429
+        if error.code in (401, 403):
+            return jsonify({
+                "ok": False,
+                "error": "Cloudflare rejected the image-generation credentials. Check the account ID and Workers AI API token in Railway."
+            }), 502
         return jsonify({
             "ok": False,
-            "error": f"Gemini image generation returned HTTP {error.code}: {api_message}"
+            "error": f"Cloudflare image generation returned HTTP {error.code}: {api_message}"
         }), 502
+    except (urllib.error.URLError, TimeoutError) as error:
+        print(f"Cloudflare logo connection error: {error}")
+        return jsonify({"ok": False, "error": "Cloudflare image generation could not be reached. Please try again."}), 502
     except Exception as error:
-        print(f"Logo image generation failed: {str(error)[:300]}")
-        return jsonify({"ok": False, "error": "Image generation failed or timed out. Please try again."}), 502
+        print(f"Cloudflare logo generation failed: {str(error)[:300]}")
+        return jsonify({"ok": False, "error": "Image generation failed. Please try again."}), 502
 
-    candidates = result.get("candidates") or []
-    parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
-    for part in parts:
-        image_data = part.get("inlineData") or part.get("inline_data")
-        if isinstance(image_data, dict) and image_data.get("data"):
-            mime_type = image_data.get("mimeType") or image_data.get("mime_type") or "image/png"
-            if mime_type not in ("image/png", "image/jpeg", "image/webp"):
-                continue
-            return jsonify({
-                "ok": True,
-                "image": image_data["data"],
-                "mime_type": mime_type,
-                "filename": "pirates-logo." + ("jpg" if mime_type == "image/jpeg" else "webp" if mime_type == "image/webp" else "png"),
-                "model": "gemini-3.1-flash-image"
-            })
+    image_data = None
+    mime_type = "image/png"
+    try:
+        if "json" in response_type or response_bytes.lstrip().startswith(b"{"):
+            result = json.loads(response_bytes.decode("utf-8", errors="replace"))
+            image_data = (result.get("result") or {}).get("image")
+            if not image_data and isinstance(result.get("result"), str):
+                image_data = result["result"]
+            if not image_data:
+                raise ValueError("Cloudflare returned JSON without image data")
+        else:
+            image_data = base64.b64encode(response_bytes).decode("ascii")
+            if response_bytes.startswith(b"\xff\xd8\xff"):
+                mime_type = "image/jpeg"
+            elif response_bytes.startswith(b"RIFF") and response_bytes[8:12] == b"WEBP":
+                mime_type = "image/webp"
+    except Exception as error:
+        print(f"Cloudflare logo response parsing failed: {str(error)[:250]}")
+        return jsonify({"ok": False, "error": "Cloudflare did not return a usable image. Please try again."}), 502
 
-    print("Logo image model returned no image data.")
-    return jsonify({"ok": False, "error": "The image model returned no artwork. Please try a different description."}), 502
+    if not isinstance(image_data, str) or not image_data:
+        return jsonify({"ok": False, "error": "Cloudflare returned no image data. Please try again."}), 502
+
+    return jsonify({
+        "ok": True,
+        "image": image_data,
+        "mime_type": mime_type,
+        "filename": "pirates-logo.png" if mime_type == "image/png" else "pirates-logo.jpg" if mime_type == "image/jpeg" else "pirates-logo.webp",
+        "model": "FLUX.1 Schnell via Cloudflare Workers AI",
+        "watermark": False,
+    })
+
+
+_LOGO_REQUEST_LOCK = Lock()
+_LOGO_LAST_REQUEST_AT = 0.0
 
 
 
