@@ -316,6 +316,9 @@ def protect_dashboard():
     endpoint = request.endpoint or ""
 
     public_endpoints = {
+        "home",
+        "member_portal",
+        "admin_dashboard",
         "login",
         "callback",
         "logout",
@@ -429,8 +432,11 @@ def login():
     # value. This avoids losing the CSRF check when mobile browsers drop or
     # partition the session cookie during Discord's cross-site redirect.
     state_serializer = URLSafeTimedSerializer(app.secret_key)
+    portal = request.args.get("portal", "admin").strip().lower()
+    if portal not in {"admin", "member"}:
+        portal = "admin"
     state = state_serializer.dumps(
-        {"nonce": secrets.token_urlsafe(32)},
+        {"nonce": secrets.token_urlsafe(32), "portal": portal},
         salt="discord-oauth-state",
     )
 
@@ -518,7 +524,7 @@ def callback():
         "avatar": user.get("avatar"),
     }
 
-    if os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
+    if state_payload.get("portal") == "member" or os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
         bot_guilds = bot_api_get("/api/guilds") or []
         bot_guild_ids = {
             str(guild.get("id"))
@@ -537,6 +543,22 @@ def callback():
     # Do not copy every full Discord guild object into Flask's signed cookie.
     # That payload can exceed browsers' 4 KB cookie limit and break OAuth login.
     return redirect(url_for("servers"))
+
+
+@app.route("/member-portal")
+def member_portal():
+    """Entry point for members; preserves their destination through Discord OAuth."""
+    if current_user():
+        return redirect(url_for("member_shops"))
+    return redirect(url_for("login", portal="member"))
+
+
+@app.route("/admin-dashboard")
+def admin_dashboard():
+    """Entry point for server administrators; preserves their destination through Discord OAuth."""
+    if current_user():
+        return redirect(url_for("servers"))
+    return redirect(url_for("login", portal="admin"))
 
 
 @app.route("/logout")
@@ -1121,39 +1143,10 @@ def help_support_chat():
 
 @app.route("/")
 def home():
-
+    """Public landing page that routes members and administrators to their portal."""
     if os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
         return redirect(url_for("member_shops"))
-
-    status = bot_api_get(
-        "/api/bot-status"
-    )
-
-    commands_data = bot_api_get(
-        "/api/commands"
-    )
-
-    if status is None:
-        status = {
-            "online": False,
-            "bot_name": "DayZ Discord Bot",
-            "servers": 0,
-            "members": 0,
-            "latency_ms": 0
-        }
-
-    if commands_data is None:
-        commands_data = {
-            "prefix_commands": [],
-            "slash_commands": [],
-            "total": 0
-        }
-
-    return render_template(
-        "index.html",
-        bot_status=status,
-        commands_data=commands_data
-    )
+    return render_template("portal_selector.html")
 
 
 @app.route("/commands")
