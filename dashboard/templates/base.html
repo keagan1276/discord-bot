@@ -30,6 +30,31 @@
         min-height: 100vh;
     }
 
+    .landing-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 13px;
+        border: 1px solid #b9853d;
+        border-radius: 8px;
+        color: #f0c777;
+        background: linear-gradient(135deg, #3a1c12, #1b0d09);
+        text-decoration: none;
+        font-weight: 750;
+        white-space: nowrap;
+        transition: border-color .18s ease, transform .18s ease, background .18s ease;
+    }
+
+    .landing-back:hover {
+        border-color: #f0c36e;
+        background: linear-gradient(135deg, #552719, #28120c);
+        transform: translateY(-1px);
+    }
+
+    @media (max-width: 560px) {
+        .landing-back { padding: 7px 9px; font-size: 12px; }
+    }
+
     /*
      * FIXED SIDEBAR
      * The logo stays at the top.
@@ -442,6 +467,8 @@
         </div>
 
         <div class="topbar-actions">
+
+            <a class="landing-back" href="/" title="Return to the Pirates Bot landing page">← Landing page</a>
 
             {% if is_bot_owner %}
 
