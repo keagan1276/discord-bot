@@ -3558,6 +3558,89 @@ def save_guild_log(
 # MESSAGE LOG EVENTS
 # =========================================================
 
+# =========================================================
+# AI ROAST MODE
+# =========================================================
+
+_ROAST_LAST_REPLY = {}
+
+def _generate_ai_roast(author_name, message_text, tone):
+    """Generate a short, playful gaming roast using the configured Gemini model."""
+    if not GEMINI_API_KEY:
+        raise RuntimeError("GEMINI_API_KEY is not configured")
+    style = {
+        "light": "friendly, gentle gaming banter",
+        "savage": "sharp but playful gaming banter",
+        "chaotic": "absurd, pirate-flavoured gaming banter",
+    }.get(str(tone).lower(), "sharp but playful gaming banter")
+    prompt = (
+        "Write one short, funny roast replying to this Discord message. "
+        "Keep it playful and about the message or gaming situation, not protected traits. "
+        "No slurs, threats, sexual content, or genuinely hateful language. "
+        f"Tone: {style}. Address the person as {author_name}. "
+        "Return only the roast, maximum 2 sentences.\n"
+        f"Discord message: {message_text[:1200]}"
+    )
+    body = json.dumps({
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.9, "maxOutputTokens": 120},
+    }).encode("utf-8")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{PIRATE_AI_MODEL}:generateContent"
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as response:
+        result = json.loads(response.read().decode("utf-8", errors="replace"))
+    return str(result["candidates"][0]["content"]["parts"][0]["text"]).strip()
+
+
+@bot.event
+async def on_message(message):
+    # Preserve normal prefix-command handling; commands must never be roasted.
+    if not message.guild or message.author.bot:
+        await bot.process_commands(message)
+        return
+    ctx = await bot.get_context(message)
+    if ctx.valid:
+        await bot.process_commands(message)
+        return
+
+    try:
+        root = _read_config(ROAST_AI_FILE, {"guilds": {}})
+        guild_settings = root.get("guilds", {}).get(str(message.guild.id), {})
+        if not isinstance(guild_settings, dict) or not guild_settings.get("enabled", False):
+            return
+        channel_id = str(guild_settings.get("channel_id", "*") or "*")
+        if channel_id not in {"*", "all", str(message.channel.id)}:
+            return
+        excluded = {str(value) for value in guild_settings.get("excluded_user_ids", [])}
+        if str(message.author.id) in excluded:
+            return
+        content = str(message.content or "").strip()
+        if len(content) < 3 or not content:
+            return
+        cooldown = max(10, min(600, int(guild_settings.get("cooldown", 30) or 30)))
+        chance = max(5, min(100, int(guild_settings.get("chance", 25) or 25)))
+        now = time.monotonic()
+        last = _ROAST_LAST_REPLY.get((message.guild.id, message.author.id), 0)
+        if now - last < cooldown or random.randint(1, 100) > chance:
+            return
+        _ROAST_LAST_REPLY[(message.guild.id, message.author.id)] = now
+        roast = await asyncio.to_thread(
+            _generate_ai_roast,
+            message.author.display_name,
+            content,
+            guild_settings.get("tone", "savage"),
+        )
+        if roast:
+            await message.reply(roast[:1900], mention_author=False)
+    except Exception as error:
+        print(f"AI Roast Mode error in guild {message.guild.id}: {type(error).__name__}: {error}")
+    finally:
+        await bot.process_commands(message)
+
+
 @bot.event
 async def on_message_delete(
     message: discord.Message
