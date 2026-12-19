@@ -21,9 +21,15 @@
     @media(max-width:760px){.dayz-map-layout{grid-template-columns:1fr}.dayz-map{aspect-ratio:1/1}}
   </style>
   {% if not map_data_available %}<p class="integration-help">The bot map API could not be reached. Check the bot service and dashboard API key.</p>{% endif %}
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0 16px">
+    <label for="dayz-tracked-player">Movement history:</label>
+    <select id="dayz-tracked-player" style="min-width:220px;padding:8px;border-radius:8px"><option value="">Select a player</option></select>
+    <span id="dayz-trail-summary" class="dayz-map-muted">Select a player to view their recorded route.</span>
+  </div>
   <div class="dayz-map-layout">
     <div class="dayz-map" id="dayz-live-map" data-map-size="{{ dayz.map_size|default(12800) }}">
       <img class="dayz-map-base" src="{{ map_image_url }}" alt="{{ dayz.map_name }} terrain map">
+      <svg id="dayz-map-trail" viewBox="0 0 1000 1000" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none"><polyline id="dayz-map-trail-line" points="" fill="none" stroke="#ffd166" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
       <div id="dayz-map-points">
       {% for h in heatmap|default([]) %}
         {% if h.x is defined and h.z is defined %}
@@ -51,36 +57,41 @@
       <div class="dayz-map-row"><strong>{{ h.type|default('event')|capitalize }}</strong> · {{ h.player|default(h.killer|default('Unknown')) }}{% if h.victim %} → {{ h.victim }}{% endif %}<br><span class="dayz-map-muted">X {{ h.x|round(1) }}, Z {{ h.z|round(1) }} · {{ h.timestamp|default(0)|int }}</span></div>
     {% else %}<p class="dayz-map-muted">No activity has been recorded yet.</p>{% endfor %}
   </div>
-  <h3 style="margin-top:20px">Build &amp; placed-item logs</h3>
-  <p class="integration-help">No verified build/placement events are currently exposed by the connected ADM parser. This section will not invent placements: DayZ/Nitrado must provide player-attributed build or item-placement log lines before these can be shown reliably.</p>
+  <section id="build-logs" class="integration-panel" style="margin-top:20px"><h3>🏗 Build logs</h3><p class="dayz-map-muted">No builds recorded yet. This will populate only when the server provides verifiable player-attributed construction events.</p></section>
+  <section id="item-logs" class="integration-panel" style="margin-top:12px"><h3>📦 Placed-item logs</h3><p class="dayz-map-muted">No placed items recorded yet. Vanilla ADM lines currently parsed by the bot do not expose reliable placement events, so nothing is fabricated here.</p></section>
+  <section class="integration-panel" style="margin-top:12px"><h3>📡 Tracking status</h3><p class="dayz-map-muted">Position pins and trails depend on position records arriving in the Nitrado ADM feed. If this stays empty while players are online, enable the server player-position logging option and check the bot service log for parsed positions.</p></section>
 </section>
 <script>
 (function(){
-  const map=document.getElementById('dayz-live-map');
-  if(!map)return;
-  const guildId={{ session.selected_guild_id|tojson }};
+  const map=document.getElementById('dayz-live-map'); if(!map)return;
   const mapSize=Number(map.dataset.mapSize)||12800;
-  const points=document.getElementById('dayz-map-points');
-  const playerList=document.getElementById('dayz-player-list');
-  const eventList=document.getElementById('dayz-event-list');
-  const count=document.getElementById('dayz-player-count');
-  const updated=document.getElementById('dayz-map-updated');
-  function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  const points=document.getElementById('dayz-map-points'), playerList=document.getElementById('dayz-player-list');
+  const eventList=document.getElementById('dayz-event-list'), count=document.getElementById('dayz-player-count');
+  const updated=document.getElementById('dayz-map-updated'), selector=document.getElementById('dayz-tracked-player');
+  const trail=document.getElementById('dayz-map-trail-line'), trailSummary=document.getElementById('dayz-trail-summary');
+  let latestData={positions:[],points:[]}, selected='';
+  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function dot(x,z,cls,title){const el=document.createElement('div');el.className='dayz-map-dot '+cls;el.style.left=(x/mapSize*100)+'%';el.style.top=(100-z/mapSize*100)+'%';el.title=title;return el;}
-  async function refresh(){
-    try{
-      const response=await fetch('/integrations/dayz/map-data',{headers:{'Accept':'application/json'},cache:'no-store'});
-      if(!response.ok)throw new Error('Map refresh failed');
-      const data=await response.json();
-      points.replaceChildren();
-      (data.points||[]).forEach(p=>{if(Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.z))){const kind=p.type==='activity'?'activity':(p.type==='death'?'death':'kill');points.appendChild(dot(Number(p.x),Number(p.z),'dayz-map-'+kind,kind+' · '+(p.player||p.killer||'')));}});
-      (data.positions||[]).forEach(p=>points.appendChild(dot(Number(p.x),Number(p.z),'dayz-map-player',p.name+' · X '+p.x+' Y '+p.y+' Z '+p.z)));
-      count.textContent=(data.positions||[]).length;
-      playerList.innerHTML=(data.positions||[]).map(p=>'<div class="dayz-map-row"><strong>'+esc(p.name)+'</strong><br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+' · Y '+Number(p.y).toFixed(1)+' · Z '+Number(p.z).toFixed(1)+'</span><br><span class="dayz-map-muted">Last position: '+new Date(Number(p.updated_at||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No player positions have been recorded yet.</p>';
-      eventList.innerHTML=(data.points||[]).slice(-100).reverse().map(p=>'<div class="dayz-map-row"><strong>'+esc(p.type||'event')+'</strong> · '+esc(p.player||p.killer||'Unknown')+(p.victim?' → '+esc(p.victim):'')+'<br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+', Z '+Number(p.z).toFixed(1)+' · '+new Date(Number(p.timestamp||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No activity has been recorded yet.</p>';
-      updated.textContent='Updated '+new Date(Number(data.updated_at||Date.now()/1000)*1000).toLocaleTimeString()+' · refreshes every 30 seconds';
-    }catch(error){updated.textContent='Could not refresh map data; showing the last loaded snapshot.';}
+  function draw(data){
+    latestData=data;
+    points.replaceChildren();
+    const positions=data.positions||[], history=data.points||[];
+    const names=[...new Set(history.filter(p=>p.type==='activity'&&p.player).map(p=>p.player))];
+    positions.forEach(p=>{if(p.name&&!names.includes(p.name))names.push(p.name);});
+    const previous=selected; selector.innerHTML='<option value="">Select a player</option>'+names.sort((a,b)=>a.localeCompare(b)).map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+    selected=names.includes(previous)?previous:(names[0]||''); selector.value=selected;
+    history.forEach(p=>{if(Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.z))){const kind=p.type==='activity'?'activity':(p.type==='death'?'death':'kill');points.appendChild(dot(Number(p.x),Number(p.z),'dayz-map-'+kind,kind+' · '+(p.player||p.killer||'')));}});
+    positions.forEach(p=>points.appendChild(dot(Number(p.x),Number(p.z),'dayz-map-player',p.name+' · X '+p.x+' Y '+p.y+' Z '+p.z)));
+    const route=history.filter(p=>p.type==='activity'&&p.player===selected).sort((a,b)=>Number(a.timestamp)-Number(b.timestamp));
+    trail.setAttribute('points',route.map(p=>((Number(p.x)/mapSize)*1000)+','+(1000-(Number(p.z)/mapSize)*1000)).join(' '));
+    trailSummary.textContent=selected?(route.length+' recorded movement samples · '+(route.length?'oldest to newest':'no trail samples yet')):'No player movement samples recorded.';
+    count.textContent=positions.length;
+    playerList.innerHTML=positions.map(p=>'<div class="dayz-map-row"><strong>'+esc(p.name)+'</strong><br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+' · Y '+Number(p.y).toFixed(1)+' · Z '+Number(p.z).toFixed(1)+'</span><br><span class="dayz-map-muted">Last position: '+(p.updated_at?new Date(Number(p.updated_at)*1000).toLocaleString():'Unknown')+'</span></div>').join('')||'<p class="dayz-map-muted">No player positions have been recorded yet.</p>';
+    eventList.innerHTML=history.slice(-100).reverse().map(p=>'<div class="dayz-map-row"><strong>'+esc(p.type||'event')+'</strong> · '+esc(p.player||p.killer||'Unknown')+(p.victim?' → '+esc(p.victim):'')+'<br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+', Z '+Number(p.z).toFixed(1)+' · '+new Date(Number(p.timestamp||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No activity has been recorded yet.</p>';
+    updated.textContent='Updated '+new Date(Number(data.updated_at||Date.now()/1000)*1000).toLocaleTimeString()+' · refreshes every 30 seconds';
   }
+  selector.addEventListener('change',()=>{selected=selector.value;draw(latestData);});
+  async function refresh(){try{const r=await fetch('/integrations/dayz/map-data',{headers:{'Accept':'application/json'},cache:'no-store'});if(!r.ok)throw new Error('Map refresh failed');draw(await r.json());}catch(e){updated.textContent='Could not refresh map data; showing the last loaded snapshot.';}}
   refresh();setInterval(refresh,30000);
 })();
 </script>
