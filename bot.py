@@ -1878,6 +1878,29 @@ async def _dz_upsert_feed(guild_id, channel_id, feed_key, embed, file=None):
             message = None
     upload = discord.File(file, filename="dayz-heatmap.png") if file is not None else None
     if message is None:
+        # The state file can be reset or unavailable during a redeploy. Recover
+        # the existing bot-owned feed post from channel history before sending,
+        # otherwise every restart creates another copy of the same leaderboard.
+        matching_messages = []
+        expected_title = str(embed.title or "").strip()
+        try:
+            async for candidate in channel.history(limit=100):
+                if candidate.author.id != bot.user.id or not candidate.embeds:
+                    continue
+                if any(str(item.title or "").strip() == expected_title for item in candidate.embeds):
+                    matching_messages.append(candidate)
+        except (discord.Forbidden, discord.HTTPException) as history_error:
+            print(f"DayZ {feed_key} duplicate recovery could not read channel history: {history_error}")
+        if matching_messages:
+            # History is newest-first. Keep the newest copy and remove older
+            # bot-owned duplicates so the channel is repaired as well.
+            message = matching_messages[0]
+            for duplicate in matching_messages[1:]:
+                try:
+                    await duplicate.delete()
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    pass
+    if message is None:
         if upload is not None:
             message = await channel.send(embed=embed, file=upload)
         else:
