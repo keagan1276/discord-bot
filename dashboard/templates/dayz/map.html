@@ -78,8 +78,7 @@
     latestData=data;
     points.replaceChildren();
     const positions=data.positions||[], history=data.points||[];
-    const names=[...new Set(history.filter(p=>p.type==='activity'&&p.player).map(p=>p.player))];
-    positions.forEach(p=>{if(p.name&&!names.includes(p.name))names.push(p.name);});
+    const names=[...new Set([...(data.players||[]).map(p=>p.name),...history.filter(p=>p.type==='activity'&&p.player).map(p=>p.player),...positions.map(p=>p.name)].filter(Boolean))];
     const previous=selected; selector.innerHTML='<option value="">Select a player</option>'+names.sort((a,b)=>a.localeCompare(b)).map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
     selected=names.includes(previous)?previous:(names[0]||''); selector.value=selected;
     history.forEach(p=>{if(Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.z))){const kind=p.type==='activity'?'activity':(p.type==='death'?'death':'kill');points.appendChild(dot(Number(p.x),Number(p.z),'dayz-map-'+kind,kind+' · '+(p.player||p.killer||'')));}});
