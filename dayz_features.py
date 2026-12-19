@@ -1288,7 +1288,7 @@ def register_dayz_commands(bot):
         await reply(interaction, "Reset announcements disabled.")
 
 
-    for group in (zone, faction, radar, reset, event):
+    for group in (faction, radar, reset, event):
         bot.tree.add_command(group)
 
     @tasks.loop(seconds=20)
