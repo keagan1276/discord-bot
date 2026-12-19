@@ -1,0 +1,41 @@
+{% extends "dayz/base.html" %}
+{% block dayz_title %}Linked Accounts{% endblock %}
+{% block dayz_content %}
+<div class="integration-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+    <div><h2>🔗 Linked DayZ Accounts</h2><p>Discord members who have linked a DayZ gamertag.</p></div>
+    <div class="stat-card"><strong>{{ linked_total }}</strong><span>Linked accounts</span></div>
+  </div>
+  {% if link_error %}<div class="alert warning" role="status">{{ link_error }}</div>{% endif %}
+  <div style="margin:16px 0"><input id="linked-search" type="search" placeholder="Search gamertag or Discord member…" aria-label="Search linked accounts" style="width:100%;max-width:420px"></div>
+  {% if linked_accounts %}
+  <div class="table-wrap"><table class="data-table" id="linked-table"><thead><tr><th>DayZ gamertag</th><th>Discord member</th><th>Discord ID</th><th>Status</th></tr></thead><tbody>
+  {% for account in linked_accounts %}
+  <tr><td><strong>{{ account.gamertag }}</strong></td><td>{{ account.discord_name }}</td><td><code>{{ account.discord_id }}</code></td><td>{% if account.member_found %}<span class="status-pill success">Linked</span>{% else %}<span class="status-pill warning">Discord member not found</span>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  <p id="linked-empty" hidden>No linked accounts match your search.</p>
+  {% else %}
+  <p>No DayZ accounts have been linked in this Discord server yet.</p>
+  {% endif %}
+</div>
+<script>
+(() => {
+  const input = document.getElementById("linked-search");
+  const table = document.getElementById("linked-table");
+  if (!input || !table) return;
+  const rows = [...table.querySelectorAll("tbody tr")];
+  const empty = document.getElementById("linked-empty");
+  input.addEventListener("input", () => {
+    const query = input.value.trim().toLocaleLowerCase();
+    let visible = 0;
+    rows.forEach(row => {
+      const match = row.textContent.toLocaleLowerCase().includes(query);
+      row.hidden = !match;
+      if (match) visible++;
+    });
+    if (empty) empty.hidden = visible !== 0;
+  });
+})();
+</script>
+{% endblock %}
