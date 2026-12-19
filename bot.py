@@ -7060,6 +7060,9 @@ def dashboard_logo_generate():
         with urllib.request.urlopen(req, timeout=35) as response:
             result = json.loads(response.read().decode("utf-8", errors="replace"))
         svg = "\n".join(part.get("text", "") for part in result["candidates"][0]["content"]["parts"] if isinstance(part, dict)).strip()
+        svg_start = svg.find("<svg")
+        if svg_start >= 0:
+            svg = svg[svg_start:]
         svg = re.sub(r"^\x60\x60\x60(?:svg|xml)?\s*|\s*\x60\x60\x60$", "", svg, flags=re.IGNORECASE)
         svg = re.sub(r"<script\b[^>]*>.*?</script\s*>", "", svg, flags=re.IGNORECASE | re.DOTALL)
         svg = re.sub(r"<foreignObject\b[^>]*>.*?</foreignObject\s*>", "", svg, flags=re.IGNORECASE | re.DOTALL)
