@@ -6870,6 +6870,162 @@ async def wipe_everyone_command(interaction: discord.Interaction):
 bot.tree.add_command(wipe_group)
 
 
+
+# AI Discord Server Builder
+def _builder_slug(value):
+    value = re.sub(r"[^a-z0-9-]+", "-", str(value or "").lower()).strip("-")
+    return re.sub(r"-{2,}", "-", value)[:90]
+
+
+def _builder_clean_plan(raw):
+    if not isinstance(raw, dict):
+        raise ValueError("Invalid server plan.")
+    roles = []
+    for item in (raw.get("roles", [])[:12] if isinstance(raw.get("roles"), list) else []):
+        name = re.sub(r"[^A-Za-z0-9 _-]", "", str(item)).strip()[:80]
+        if name and name.casefold() not in {x.casefold() for x in roles}:
+            roles.append(name)
+    for required in ("Admin", "Moderator", "Helper", "Member"):
+        if required.casefold() not in {x.casefold() for x in roles}:
+            roles.append(required)
+    categories = []
+    source = raw.get("categories", [])
+    if not isinstance(source, list):
+        raise ValueError("Invalid category list.")
+    for item in source[:10]:
+        if not isinstance(item, dict):
+            continue
+        name = re.sub(r"[^A-Za-z0-9 _-]", "", str(item.get("name", ""))).strip()[:90]
+        channels = []
+        for channel in (item.get("channels", [])[:10] if isinstance(item.get("channels"), list) else []):
+            slug = _builder_slug(channel)
+            if slug and slug not in channels:
+                channels.append(slug)
+        if name and channels:
+            categories.append({"name": name, "private": bool(item.get("private", False)), "channels": channels})
+    if not categories or sum(len(x["channels"]) for x in categories) > 65:
+        raise ValueError("The AI plan did not contain a safe, usable channel layout.")
+    return {"roles": roles[:12], "categories": categories}
+
+
+@app.route("/api/dashboard/discord-builder/preview", methods=["POST"])
+def discord_builder_preview():
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not GEMINI_API_KEY:
+        return jsonify({"ok": False, "error": "AI Server Builder needs GEMINI_API_KEY configured on the bot service."}), 503
+    payload = request.get_json(silent=True) or {}
+    guild_id = str(payload.get("guild_id", "")).strip()
+    description = str(payload.get("description", "")).strip()
+    if not guild_id.isdigit() or bot.get_guild(int(guild_id)) is None:
+        return jsonify({"ok": False, "error": "Selected server is not connected to the bot."}), 404
+    if not description or len(description) > 2000:
+        return jsonify({"ok": False, "error": "Describe the server in 1–2,000 characters."}), 400
+    instruction = (
+        "Create a practical Discord server plan. Return ONLY JSON with shape "
+        '{"roles":["Admin","Moderator","Helper","Member"],"categories":['
+        '{"name":"START HERE","private":false,"channels":["welcome","rules"]}]}. '
+        "Use 4-12 roles and 3-10 categories, 1-10 text channel slugs per category. "
+        "Channel names are lowercase hyphenated slugs. Mark staff-only categories private=true. "
+        "Include DayZ areas when relevant. Do not include voice channels, permissions, "
+        "mentions, deletions or edits to existing items."
+    )
+    body = json.dumps({
+        "systemInstruction": {"parts": [{"text": instruction}]},
+        "contents": [{"role": "user", "parts": [{"text": description}]}],
+        "generationConfig": {"temperature": 0.35, "maxOutputTokens": 1400, "responseMimeType": "application/json"}
+    }).encode("utf-8")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{PIRATE_AI_MODEL}:generateContent"
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json",
+        "User-Agent": "PiratesBot-ServerBuilder/1.0"
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=25) as response:
+            result = json.loads(response.read().decode("utf-8", errors="replace"))
+        raw_text = result["candidates"][0]["content"]["parts"][0]["text"]
+        plan = _builder_clean_plan(json.loads(raw_text))
+    except Exception as error:
+        print(f"Discord builder plan error: {error}")
+        return jsonify({"ok": False, "error": "Captain Jack could not generate a valid plan. Try a more specific description."}), 502
+    return jsonify({"ok": True, "plan": plan})
+
+
+async def _discord_builder_apply(guild, plan):
+    me = guild.me
+    if me is None or not me.guild_permissions.manage_channels or not me.guild_permissions.manage_roles:
+        raise PermissionError("Pirates Bot needs Manage Channels and Manage Roles permissions.")
+    made_roles, old_roles, made_categories, old_categories = [], [], [], []
+    made_channels, old_channels, errors = [], [], []
+    role_lookup = {r.name.casefold(): r for r in guild.roles}
+    staff_roles = []
+    for name in plan["roles"]:
+        role = role_lookup.get(name.casefold())
+        if role is None:
+            try:
+                role = await guild.create_role(name=name, reason="Pirates Bot AI Server Builder")
+                made_roles.append(role.name)
+            except discord.HTTPException as error:
+                errors.append(f"Role {name}: {str(error)[:100]}")
+                continue
+        else:
+            old_roles.append(role.name)
+        if any(word in role.name.casefold() for word in ("admin", "moderator", "helper")):
+            staff_roles.append(role)
+    category_lookup = {c.name.casefold(): c for c in guild.categories}
+    for item in plan["categories"]:
+        category = category_lookup.get(item["name"].casefold())
+        if category is None:
+            overwrites = {}
+            if item["private"]:
+                overwrites[guild.default_role] = discord.PermissionOverwrite(view_channel=False)
+                for role in staff_roles:
+                    overwrites[role] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True)
+            try:
+                category = await guild.create_category(name=item["name"], overwrites=overwrites, reason="Pirates Bot AI Server Builder")
+                made_categories.append(category.name)
+            except discord.HTTPException as error:
+                errors.append(f"Category {item['name']}: {str(error)[:100]}")
+                continue
+        else:
+            old_categories.append(category.name)
+        existing = {c.name.casefold() for c in category.text_channels}
+        for name in item["channels"]:
+            if name.casefold() in existing:
+                old_channels.append(f"{category.name}/{name}")
+                continue
+            try:
+                await guild.create_text_channel(name=name, category=category, reason="Pirates Bot AI Server Builder")
+                made_channels.append(f"{category.name}/{name}")
+            except discord.HTTPException as error:
+                errors.append(f"Channel {category.name}/{name}: {str(error)[:100]}")
+    return {"created_roles": made_roles, "existing_roles": old_roles,
+            "created_categories": made_categories, "existing_categories": old_categories,
+            "created_channels": made_channels, "existing_channels": old_channels, "errors": errors}
+
+
+@app.route("/api/dashboard/discord-builder/apply", methods=["POST"])
+def discord_builder_apply():
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    guild_id = str(payload.get("guild_id", "")).strip()
+    guild = bot.get_guild(int(guild_id)) if guild_id.isdigit() else None
+    if guild is None:
+        return jsonify({"ok": False, "error": "Selected server is not connected to the bot."}), 404
+    try:
+        plan = _builder_clean_plan(payload.get("plan"))
+        future = asyncio.run_coroutine_threadsafe(_discord_builder_apply(guild, plan), bot.loop)
+        result = future.result(timeout=110)
+    except PermissionError as error:
+        return jsonify({"ok": False, "error": str(error)}), 403
+    except Exception as error:
+        print(f"Discord builder apply error for guild {guild_id}: {error}")
+        return jsonify({"ok": False, "error": "Build failed. Check bot permissions and service logs."}), 502
+    return jsonify({"ok": not bool(result["errors"]), **result})
+
+
+
 TOKEN = os.getenv("DISCORD_TOKEN")
 
 if not TOKEN:
