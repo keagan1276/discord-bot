@@ -486,7 +486,21 @@ def callback():
         },
         timeout=10,
     )
-    token_response.raise_for_status()
+    if not token_response.ok:
+        # Log Discord's OAuth error code and description, never credentials or
+        # the authorization code, so configuration problems can be diagnosed.
+        try:
+            oauth_error = token_response.json()
+        except ValueError:
+            oauth_error = {}
+        app.logger.error(
+            "Discord OAuth token exchange failed: status=%s error=%s description=%s",
+            token_response.status_code,
+            oauth_error.get("error", "unknown"),
+            oauth_error.get("error_description", "No description returned"),
+        )
+        abort(502, "Discord sign-in failed during token exchange. Please try again or contact support.")
+
     access_token = token_response.json()["access_token"]
 
     auth_headers = {
