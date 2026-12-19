@@ -551,6 +551,41 @@ def dashboard_apply_feature(feature):
         return jsonify({"error": str(error)}), 500
 
 
+@app.route("/api/dayz/map/<int:guild_id>", methods=["GET"])
+def api_dayz_map(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if bot.get_guild(guild_id) is None:
+        return jsonify({"ok": False, "error": "Guild not found"}), 404
+    stats = _dz_stats().get("servers", {}).get(str(guild_id), {})
+    positions = []
+    for guid, player in (stats.get("positions", {}) or {}).items():
+        if not isinstance(player, dict):
+            continue
+        try:
+            x, z = float(player["x"]), float(player["z"])
+            y = float(player.get("y", 0) or 0)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not (0 <= x <= 20000 and 0 <= z <= 20000 and -100 <= y <= 2000):
+            continue
+        positions.append({
+            "guid": str(guid), "name": str(player.get("name", "Unknown"))[:64],
+            "x": x, "y": y, "z": z, "updated_at": float(player.get("updated_at", 0) or 0)
+        })
+    positions.sort(key=lambda item: item["updated_at"], reverse=True)
+    bounty_root = _dz_bounties()
+    bounties = [
+        item for item in bounty_root.get("guilds", {}).get(str(guild_id), {}).get("items", [])
+        if isinstance(item, dict) and item.get("status") == "active"
+    ]
+    return jsonify({
+        "ok": True, "guild_id": str(guild_id), "positions": positions,
+        "points": dayz_heatmap_data(guild_id, limit=2000), "bounties": bounties,
+        "updated_at": time.time()
+    })
+
+
 @app.route("/api/dayz/heatmap/<int:guild_id>", methods=["GET"])
 def api_dayz_heatmap(guild_id):
     if not dashboard_authorized():
