@@ -690,7 +690,9 @@ def select_server(guild_id):
         return redirect(url_for("servers"))
 
     session["selected_guild_id"] = str(guild_id)
-    return redirect(url_for("home"))
+    # A selected admin server should enter the authenticated dashboard, not
+    # the public portal selector rendered by the home route.
+    return redirect(url_for("welcome"))
 
 
 @app.route("/owner")
