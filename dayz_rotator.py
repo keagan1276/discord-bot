@@ -547,7 +547,44 @@ def execute_rotation(config, state, guild_id=None):
                 )
         except Exception as cleanup_error:
             cleanup_failed.append(f"{old_path}: {str(cleanup_error)[:180]}")
-    next_state["cleanup_pending_paths"] = cleanup_failed
+    # Also find orphaned files from earlier bot rotations whose names were
+    # not present in the saved state (for example after a state reset). Only
+    # inspect this exact output directory and only delete our unique prefix.
+    active_names = {
+        posixpath.basename(str(path).replace("\\\\", "/"))
+        for path in managed_paths
+    }
+    try:
+        entries = dayz_sources._api_list_files(config, remote_custom_directory)
+        seen_orphans = set()
+        for entry in entries:
+            remote_path = dayz_sources._entry_remote_path(entry, remote_custom_directory)
+            if not remote_path:
+                continue
+            if posixpath.normpath(posixpath.dirname(remote_path)) != posixpath.normpath(remote_custom_directory):
+                continue
+            name = posixpath.basename(remote_path)
+            if (
+                name.casefold().startswith("dpp_rotator_")
+                and name.casefold().endswith(".json")
+                and name not in active_names
+                and name not in seen_orphans
+            ):
+                seen_orphans.add(name)
+                mission_path = "custom/" + name
+                try:
+                    dayz_sources._api_delete_file(config, remote_path)
+                except Exception as cleanup_error:
+                    cleanup_failed.append(
+                        f"{mission_path}: {str(cleanup_error)[:180]}"
+                    )
+    except Exception as scan_error:
+        # A failed/incomplete listing must never trigger broad deletion.
+        cleanup_failed.append(
+            f"orphan scan: {str(scan_error)[:180]}"
+        )
+
+    next_state["cleanup_pending_paths"] = list(dict.fromkeys(cleanup_failed))
 
     next_state["managed_paths"] = managed_paths
     next_state["last_selected"] = selected_by_group
