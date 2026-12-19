@@ -3763,6 +3763,19 @@ def member_shop(guild_id):
         discord_user=current_user())
 
 
+@app.route("/member-shop/<guild_id>/faction", methods=["GET"])
+@login_required
+def member_faction_page(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    response = bot_api_get(f"/api/member/dayz/{guild_id}/faction?user_id={current_user().get('id')}")
+    if not isinstance(response, dict) or not response.get("ok"):
+        abort(403, (response or {}).get("error", "Faction page unavailable."))
+    return render_template("member_faction.html", guild_id=guild_id,
+        discord_user=current_user(), faction=response.get("faction", {}),
+        members=response.get("members", []), radar_ignored=response.get("radar_ignored", []))
+
+
 @app.route("/member-shop/<guild_id>/bounties-page", methods=["GET"])
 @login_required
 def member_bounties_page(guild_id):
