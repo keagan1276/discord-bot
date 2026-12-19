@@ -6957,7 +6957,22 @@ def _builder_clean_plan(raw):
             categories.append({"name": name, "private": bool(item.get("private", False)), "channels": channels})
     if not categories or sum(len(x["channels"]) for x in categories) > 65:
         raise ValueError("The AI plan did not contain a safe, usable channel layout.")
-    return {"roles": roles[:12], "categories": categories}
+    feed_source = raw.get("dayz_feeds", {})
+    feed_keys = {
+        "killfeed": "killfeed_channel", "deathfeed": "deathfeed_channel",
+        "hitfeed": "hitfeed_channel", "player_activity": "player_activity_channel",
+        "server_reset": "server_reset_channel", "bounty": "bounty_channel",
+        "leaderboard": "leaderboard_channel", "heatmap": "heatmap_feed_channel",
+    }
+    dayz_feeds = {}
+    if isinstance(feed_source, dict):
+        for key, channel_name in feed_source.items():
+            if key not in feed_keys:
+                continue
+            slug = _builder_slug(channel_name)
+            if slug:
+                dayz_feeds[key] = slug
+    return {"roles": roles[:12], "categories": categories, "dayz_feeds": dayz_feeds}
 
 
 @app.route("/api/dashboard/discord-builder/preview", methods=["POST"])
@@ -6976,11 +6991,17 @@ def discord_builder_preview():
     instruction = (
         "Create a practical Discord server plan. Return ONLY JSON with shape "
         '{"roles":["Admin","Moderator","Helper","Member"],"categories":['
-        '{"name":"START HERE","private":false,"channels":["welcome","rules"]}]}. '
+        '{"name":"START HERE","private":false,"channels":["welcome","rules"]}],'
+        '"dayz_feeds":{"killfeed":"killfeed","deathfeed":"deathfeed","hitfeed":"hitfeed",'
+        '"player_activity":"player-activity","server_reset":"server-status","bounty":"bounty-board",'
+        '"leaderboard":"leaderboard","heatmap":"heatmap"}}. '
         "Use 4-12 roles and 3-10 categories, 1-10 text channel slugs per category. "
         "Channel names are lowercase hyphenated slugs. Mark staff-only categories private=true. "
-        "Include DayZ areas when relevant. Do not include voice channels, permissions, "
-        "mentions, deletions or edits to existing items."
+        "For DayZ servers, include dedicated channels for killfeed, deathfeed, hitfeed, player activity, "
+        "server resets, bounty board, leaderboard and heatmap where appropriate, and map each feed key "
+        "to the exact channel slug in dayz_feeds. Omit feed keys if that feed is not part of the design. "
+        "Include DayZ areas when relevant. Do not include voice channels, permissions, mentions, "
+        "deletions or edits to existing items."
     )
     body = json.dumps({
         "systemInstruction": {"parts": [{"text": instruction}]},
@@ -7051,9 +7072,41 @@ async def _discord_builder_apply(guild, plan):
                 made_channels.append(f"{category.name}/{name}")
             except discord.HTTPException as error:
                 errors.append(f"Channel {category.name}/{name}: {str(error)[:100]}")
+    # Apply feed channel mappings to the same per-guild settings edited by
+    # Dashboard > Integrations > DayZ > Feeds. Keep existing credentials/settings.
+    configured_feeds = []
+    if plan.get("dayz_feeds"):
+        dayz_root = _read_config(DAYZ_FILE, {"servers": {}})
+        dayz_servers = dayz_root.setdefault("servers", {})
+        dayz_settings = dayz_servers.get(str(guild.id), {})
+        if not isinstance(dayz_settings, dict):
+            dayz_settings = {}
+        channel_lookup = {_builder_slug(c.name): c for c in guild.text_channels}
+        feed_settings = {
+            "killfeed": "killfeed_channel", "deathfeed": "deathfeed_channel",
+            "hitfeed": "hitfeed_channel", "player_activity": "player_activity_channel",
+            "server_reset": "server_reset_channel", "bounty": "bounty_channel",
+            "leaderboard": "leaderboard_channel", "heatmap": "heatmap_feed_channel",
+        }
+        for feed_key, channel_slug in plan["dayz_feeds"].items():
+            channel = channel_lookup.get(channel_slug)
+            if channel is None:
+                errors.append(f"Feed {feed_key}: channel #{channel_slug} was not created or found")
+                continue
+            dayz_settings[feed_settings[feed_key]] = str(channel.id)
+            if feed_key == "leaderboard":
+                dayz_settings["leaderboard_enabled"] = True
+            elif feed_key == "heatmap":
+                dayz_settings["heatmap_feed_enabled"] = True
+            configured_feeds.append({"feed": feed_key, "channel": channel.name})
+        if configured_feeds:
+            dayz_settings["guild_id"] = str(guild.id)
+            dayz_servers[str(guild.id)] = dayz_settings
+            _write_config(DAYZ_FILE, dayz_root)
     return {"created_roles": made_roles, "existing_roles": old_roles,
             "created_categories": made_categories, "existing_categories": old_categories,
-            "created_channels": made_channels, "existing_channels": old_channels, "errors": errors}
+            "created_channels": made_channels, "existing_channels": old_channels,
+            "configured_feeds": configured_feeds, "errors": errors}
 
 
 @app.route("/api/dashboard/discord-builder/apply", methods=["POST"])
