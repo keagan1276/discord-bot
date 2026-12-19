@@ -6,5 +6,35 @@
 <nav class="portal-nav"><a class="portal-tab" href="/member-shop/{{ guild_id }}">Shop</a><a class="portal-tab" href="/member-shop/{{ guild_id }}/bounties-page">Bounties</a><a class="portal-tab active" href="/member-shop/{{ guild_id }}/faction">Faction</a></nav>
 <section class="hero"><div class="flag">{{ faction.flag }}</div><h1>{{ faction.name }}</h1><p>{{ faction.motto or "No faction motto set." }}</p><p class="muted">{{ faction.role_name }} · {{ faction.role_colour }} · Radar channel ID {{ faction.radar_channel_id or "Not configured" }}</p><h2>Bank: {{ "{:,}".format(faction.balance) }} coins</h2></section>
 <section class="panel"><h2>Faction members ({{ members|length }})</h2><div class="grid">{% for member in members %}<div class="member">{% if member.avatar_url %}<img src="{{ member.avatar_url }}" alt="">{% endif %}<div><b>{{ member.name }}</b><div class="muted">{{ member.username }}</div></div><span class="tag">{{ member.role }}</span></div>{% else %}<p class="muted">No faction members found.</p>{% endfor %}</div></section>
+<section class="panel"><h2>Manage faction members</h2>
+<p class="muted">Add a Discord member to your faction, or remove an existing member. The faction Discord role is updated automatically.</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+<select id="faction-add-member" style="min-width:260px;max-width:100%;padding:12px;border-radius:9px;background:#17191d;color:#fff;border:1px solid #6a4a24">
+<option value="">Choose a server member…</option>
+{% for member in available_members %}<option value="{{ member.id }}">{{ member.name }} (@{{ member.username }})</option>{% endfor %}
+</select><button type="button" onclick="factionMemberAction('add')" style="padding:12px 18px;border:0;border-radius:9px;background:#c99743;color:#17110a;font-weight:800;cursor:pointer">Add member</button>
+</div><p id="faction-member-status" class="muted" role="status"></p>
+<div class="grid">{% for member in members %}{% if member.role != "Leader" %}<div class="member"><span>{{ member.name }}</span><span class="tag">{{ member.role }}</span><button type="button" onclick="factionMemberAction('remove','{{ member.id }}')" style="padding:8px 12px;border:1px solid #9b4a42;border-radius:8px;background:#321916;color:#ffd5ce;cursor:pointer">Remove</button></div>{% endif %}{% endfor %}</div>
+</section>
+<script>
+async function factionMemberAction(action, memberId) {
+  const select = document.getElementById('faction-add-member');
+  const status = document.getElementById('faction-member-status');
+  const id = memberId || (select ? select.value : '');
+  if (!id) { status.textContent = 'Choose a member first.'; return; }
+  if (action === 'remove' && !window.confirm('Remove this member from the faction?')) return;
+  status.textContent = action === 'add' ? 'Adding member…' : 'Removing member…';
+  try {
+    const response = await fetch('/member-shop/{{ guild_id }}/faction/members', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({action: action, member_id: id})
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || 'Could not update faction membership.');
+    status.textContent = result.message || 'Faction membership updated.';
+    window.location.reload();
+  } catch (error) { status.textContent = error.message; }
+}
+</script>
 <section class="panel"><h2>Member permissions</h2><p class="muted">Saved permissions currently assigned to faction members.</p>{% for member in members %}<p><b>{{ member.name }}</b> — {{ ", ".join(member.permissions) if member.permissions else "No extra permissions" }}</p>{% endfor %}</section><section class="panel"><h2>Radar ignore list</h2><p class="muted">{{ radar_ignored|length }} ignored Discord IDs across configured radar zones.</p></section>
 <p class="muted" style="text-align:center">Signed in as {{ discord_user.global_name or discord_user.username }} · Pirates Member Portal</p></main></body></html>
