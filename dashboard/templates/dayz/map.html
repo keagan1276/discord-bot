@@ -10,7 +10,7 @@
     .dayz-map{position:relative;width:100%;max-width:1100px;aspect-ratio:1/1;overflow:hidden;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#18251c}
     .dayz-map-base{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
     .dayz-map-dot{position:absolute;z-index:2;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.9);border-radius:50%;padding:0}
-    .dayz-map-player{width:12px;height:12px;background:#35a7ff;box-shadow:0 0 0 3px #35a7ff44,0 0 12px #35a7ff}
+    .dayz-map-player{width:12px;height:12px;background:#35a7ff;box-shadow:0 0 0 3px #35a7ff44,0 0 12px #35a7ff}\n    .dayz-map-player-offline{width:10px;height:10px;background:#9aa3ad;opacity:.75}
     .dayz-map-activity{width:6px;height:6px;background:#79c6ff;opacity:.75}
     .dayz-map-kill{width:10px;height:10px;background:#ff5145}
     .dayz-map-death{width:10px;height:10px;background:#b95aff}
@@ -81,12 +81,12 @@
     const previous=selected; selector.innerHTML='<option value="">Select a player</option>'+names.sort((a,b)=>a.localeCompare(b)).map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
     selected=names.includes(previous)?previous:(names[0]||''); selector.value=selected;
     history.forEach(p=>{if(Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.z))){const kind=p.type==='activity'?'activity':(p.type==='death'?'death':'kill');points.appendChild(dot(Number(p.x),Number(p.z),'dayz-map-'+kind,kind+' · '+(p.player||p.killer||'')));}});
-    positions.forEach(p=>points.appendChild(dot(Number(p.x),Number(p.z),'dayz-map-player',p.name+' · X '+p.x+' Y '+p.y+' Z '+p.z)));
+    positions.forEach(p=>points.appendChild(dot(Number(p.x),Number(p.z),p.online?'dayz-map-player':'dayz-map-player-offline',(p.online?'ONLINE':'LAST KNOWN')+' · '+p.name+' · X '+p.x+' Y '+p.y+' Z '+p.z)));
     const route=history.filter(p=>p.type==='activity'&&p.player===selected).sort((a,b)=>Number(a.timestamp)-Number(b.timestamp));
     trail.setAttribute('points',route.map(p=>((Number(p.x)/mapSize)*1000)+','+(1000-(Number(p.z)/mapSize)*1000)).join(' '));
     trailSummary.textContent=selected?(route.length+' recorded movement samples · '+(route.length?'oldest to newest':'no trail samples yet')):'No player movement samples recorded.';
     count.textContent=positions.length;
-    playerList.innerHTML=positions.map(p=>'<div class="dayz-map-row"><strong>'+esc(p.name)+'</strong><br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+' · Y '+Number(p.y).toFixed(1)+' · Z '+Number(p.z).toFixed(1)+'</span><br><span class="dayz-map-muted">Last position: '+(p.updated_at?new Date(Number(p.updated_at)*1000).toLocaleString():'Unknown')+'</span></div>').join('')||'<p class="dayz-map-muted">No player positions have been recorded yet.</p>';
+    playerList.innerHTML=positions.map(p=>'<div class="dayz-map-row"><strong>'+esc(p.name)+'</strong> · <span class="dayz-map-muted">'+(p.online?'ONLINE':'LAST KNOWN')+'</span><br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+' · Y '+Number(p.y).toFixed(1)+' · Z '+Number(p.z).toFixed(1)+'</span><br><span class="dayz-map-muted">Last position: '+(p.updated_at?new Date(Number(p.updated_at)*1000).toLocaleString():'Unknown')+'</span></div>').join('')||'<p class="dayz-map-muted">No player positions have been recorded yet.</p>';
     eventList.innerHTML=history.slice(-100).reverse().map(p=>'<div class="dayz-map-row"><strong>'+esc(p.type||'event')+'</strong> · '+esc(p.player||p.killer||'Unknown')+(p.victim?' → '+esc(p.victim):'')+'<br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+', Z '+Number(p.z).toFixed(1)+' · '+new Date(Number(p.timestamp||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No activity has been recorded yet.</p>';
     const buildRows=data.build_logs||[], placementRows=data.placement_logs||[];
     buildList.innerHTML=buildRows.map(e=>'<div class="dayz-map-row"><strong>'+esc(e.player)+'</strong> · '+esc(e.action)+' '+esc(e.item)+'<br><span class="dayz-map-muted">X '+Number((e.position||{}).x||0).toFixed(1)+', Z '+Number((e.position||{}).z||0).toFixed(1)+' · '+new Date(Number(e.recorded_at||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No builds recorded yet.</p>';
