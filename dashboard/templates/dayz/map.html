@@ -57,8 +57,8 @@
       <div class="dayz-map-row"><strong>{{ h.type|default('event')|capitalize }}</strong> · {{ h.player|default(h.killer|default('Unknown')) }}{% if h.victim %} → {{ h.victim }}{% endif %}<br><span class="dayz-map-muted">X {{ h.x|round(1) }}, Z {{ h.z|round(1) }} · {{ h.timestamp|default(0)|int }}</span></div>
     {% else %}<p class="dayz-map-muted">No activity has been recorded yet.</p>{% endfor %}
   </div>
-  <section id="build-logs" class="integration-panel" style="margin-top:20px"><h3>🏗 Build logs</h3><p class="dayz-map-muted">No builds recorded yet. This will populate only when the server provides verifiable player-attributed construction events.</p></section>
-  <section id="item-logs" class="integration-panel" style="margin-top:12px"><h3>📦 Placed-item logs</h3><p class="dayz-map-muted">No placed items recorded yet. Vanilla ADM lines currently parsed by the bot do not expose reliable placement events, so nothing is fabricated here.</p></section>
+  <section id="build-logs" class="integration-panel" style="margin-top:20px"><h3>🏗 Build logs</h3><p class="dayz-map-muted">Requires <code>adminLogBuildActions = 1;</code> in serverDZ.cfg and <code>-adminlog</code> at server startup.</p><div id="dayz-build-list" class="dayz-map-list"><p class="dayz-map-muted">No builds recorded yet.</p></div></section>
+  <section id="item-logs" class="integration-panel" style="margin-top:12px"><h3>📦 Placed-item logs</h3><p class="dayz-map-muted">Requires <code>adminLogPlacement = 1;</code> in serverDZ.cfg and <code>-adminlog</code> at server startup.</p><div id="dayz-placement-list" class="dayz-map-list"><p class="dayz-map-muted">No placed items recorded yet.</p></div></section>
   <section class="integration-panel" style="margin-top:12px"><h3>📡 Tracking status</h3><p class="dayz-map-muted">Position pins and trails depend on position records arriving in the Nitrado ADM feed. If this stays empty while players are online, enable the server player-position logging option and check the bot service log for parsed positions.</p></section>
 </section>
 <script>
@@ -68,7 +68,7 @@
   const points=document.getElementById('dayz-map-points'), playerList=document.getElementById('dayz-player-list');
   const eventList=document.getElementById('dayz-event-list'), count=document.getElementById('dayz-player-count');
   const updated=document.getElementById('dayz-map-updated'), selector=document.getElementById('dayz-tracked-player');
-  const trail=document.getElementById('dayz-map-trail-line'), trailSummary=document.getElementById('dayz-trail-summary');
+  const trail=document.getElementById('dayz-map-trail-line'), trailSummary=document.getElementById('dayz-trail-summary');\n  const buildList=document.getElementById('dayz-build-list'), placementList=document.getElementById('dayz-placement-list');
   let latestData={positions:[],points:[]}, selected='';
   function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function dot(x,z,cls,title){const el=document.createElement('div');el.className='dayz-map-dot '+cls;el.style.left=(x/mapSize*100)+'%';el.style.top=(100-z/mapSize*100)+'%';el.title=title;return el;}
@@ -88,6 +88,9 @@
     count.textContent=positions.length;
     playerList.innerHTML=positions.map(p=>'<div class="dayz-map-row"><strong>'+esc(p.name)+'</strong><br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+' · Y '+Number(p.y).toFixed(1)+' · Z '+Number(p.z).toFixed(1)+'</span><br><span class="dayz-map-muted">Last position: '+(p.updated_at?new Date(Number(p.updated_at)*1000).toLocaleString():'Unknown')+'</span></div>').join('')||'<p class="dayz-map-muted">No player positions have been recorded yet.</p>';
     eventList.innerHTML=history.slice(-100).reverse().map(p=>'<div class="dayz-map-row"><strong>'+esc(p.type||'event')+'</strong> · '+esc(p.player||p.killer||'Unknown')+(p.victim?' → '+esc(p.victim):'')+'<br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+', Z '+Number(p.z).toFixed(1)+' · '+new Date(Number(p.timestamp||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No activity has been recorded yet.</p>';
+    const buildRows=data.build_logs||[], placementRows=data.placement_logs||[];
+    buildList.innerHTML=buildRows.map(e=>'<div class="dayz-map-row"><strong>'+esc(e.player)+'</strong> · '+esc(e.action)+' '+esc(e.item)+'<br><span class="dayz-map-muted">X '+Number((e.position||{}).x||0).toFixed(1)+', Z '+Number((e.position||{}).z||0).toFixed(1)+' · '+new Date(Number(e.recorded_at||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No builds recorded yet.</p>';
+    placementList.innerHTML=placementRows.map(e=>'<div class="dayz-map-row"><strong>'+esc(e.player)+'</strong> placed '+esc(e.item)+'<br><span class="dayz-map-muted">X '+Number((e.position||{}).x||0).toFixed(1)+', Z '+Number((e.position||{}).z||0).toFixed(1)+' · '+new Date(Number(e.recorded_at||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No placed items recorded yet.</p>';
     updated.textContent='Updated '+new Date(Number(data.updated_at||Date.now()/1000)*1000).toLocaleTimeString()+' · refreshes every 30 seconds';
   }
   selector.addEventListener('change',()=>{selected=selector.value;draw(latestData);});
