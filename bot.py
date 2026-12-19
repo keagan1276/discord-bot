@@ -2866,6 +2866,75 @@ def member_dayz_faction(guild_id):
     }, "members": members, "radar_ignored": ignored})
 
 
+@app.route("/api/member/dayz/<guild_id>/faction/members", methods=["POST"])
+def member_dayz_faction_members(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    user_id = str(payload.get("user_id", "")).strip()
+    member_id = str(payload.get("member_id", "")).strip()
+    action = str(payload.get("action", "")).strip().lower()
+    if not str(guild_id).isdigit() or not user_id.isdigit() or not member_id.isdigit() or action not in {"add", "remove"}:
+        return jsonify({"ok": False, "error": "Invalid faction member request."}), 400
+
+    state = dayz_guild_data(guild_id)
+    faction_key = None
+    faction = None
+    for key, record in state.get("factions", {}).items():
+        if user_id in {str(record.get("leader_id", "")), str(record.get("co_leader_id") or "")} or (
+            record.get("share_leader_permissions") and user_id in [str(v) for v in record.get("members", [])]
+        ) or "manage_members" in record.get("permissions", {}).get(user_id, []):
+            faction_key, faction = key, record
+            break
+    if not faction:
+        return jsonify({"ok": False, "error": "You do not have permission to manage faction members."}), 403
+    if member_id == str(faction.get("leader_id", "")):
+        return jsonify({"ok": False, "error": "The faction leader cannot be removed here."}), 400
+    guild = bot.get_guild(int(guild_id))
+    if guild is None:
+        return jsonify({"ok": False, "error": "Server unavailable."}), 404
+    member = guild.get_member(int(member_id))
+    if member is None:
+        return jsonify({"ok": False, "error": "That Discord member is not in this server."}), 404
+    other_key, _ = dayz_features._faction_for(state, int(member_id))
+    if action == "add" and other_key:
+        return jsonify({"ok": False, "error": "That member already belongs to a faction."}), 400
+    if action == "remove" and member_id not in [str(v) for v in faction.get("members", [])] and member_id != str(faction.get("co_leader_id") or ""):
+        return jsonify({"ok": False, "error": "That member is not in your faction."}), 400
+
+    def apply(data):
+        record = data.setdefault("factions", {}).get(faction_key)
+        if not record:
+            return "Faction not found."
+        if action == "add":
+            if dayz_features._faction_for(data, int(member_id))[0]:
+                return "That member already belongs to a faction."
+            record.setdefault("members", []).append(member_id)
+        else:
+            record["members"] = [str(v) for v in record.get("members", []) if str(v) != member_id]
+            if str(record.get("co_leader_id") or "") == member_id:
+                record["co_leader_id"] = None
+            record.get("permissions", {}).pop(member_id, None)
+        return None
+    error = dayz_features._mutate(int(guild_id), apply)
+    if error:
+        return jsonify({"ok": False, "error": error}), 400
+
+    role_id = str(faction.get("role_id", ""))
+    role = guild.get_role(int(role_id)) if role_id.isdigit() else None
+    if role:
+        async def update_role():
+            if action == "add":
+                await member.add_roles(role, reason="Member portal faction management")
+            else:
+                await member.remove_roles(role, reason="Member portal faction management")
+        try:
+            asyncio.run_coroutine_threadsafe(update_role(), bot.loop).result(timeout=15)
+        except Exception as error:
+            return jsonify({"ok": False, "error": f"Faction membership saved, but Discord role update failed: {error}"}), 500
+    return jsonify({"ok": True, "message": f"{member.display_name} {'added to' if action == 'add' else 'removed from'} the faction."})
+
+
 @app.route("/api/member/dayz/<guild_id>/bounties", methods=["GET", "POST"])
 def member_dayz_bounties(guild_id):
     if not dashboard_authorized():
