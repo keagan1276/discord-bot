@@ -25,7 +25,7 @@
     <label for="logo-format">Logo layout</label>
     <select id="logo-format"><option value="1:1">Square — Discord icon</option><option value="4:3">Landscape — logo</option><option value="16:9">Wide — banner artwork</option><option value="3:4">Portrait — emblem</option></select>
     <button id="logo-generate" class="logo-generate"><span>Generate artwork</span><span aria-hidden="true">↗</span></button>
-    <p class="logo-footnote">Uses an image-generation model to create real artwork. Generation can take a little time.</p>
+    <p class="logo-footnote">Free FLUX image generation via Cloudflare. No watermark and no paid fallback; daily free limits apply.</p>
     <p id="logo-status" role="status" aria-live="polite"></p>
   </section>
   <section class="logo-output">
@@ -57,13 +57,13 @@
 $('logo-generate').addEventListener('click',async()=>{
  const brand=$('logo-brand').value.trim(),brief=$('logo-brief').value.trim();
  if(!brand||!brief){$('logo-status').textContent='Add a brand name and describe the artwork first.';return;}
- const button=$('logo-generate');button.disabled=true;button.querySelector('span').textContent='Generating image…';$('logo-status').textContent='The image model is creating your logo. This can take up to a minute.';$('logo-downloads').hidden=true;
+ const button=$('logo-generate');button.disabled=true;button.querySelector('span').textContent='Generating image…';$('logo-status').textContent='Free FLUX is creating your logo. This can take up to a minute.';$('logo-downloads').hidden=true;
  try{
   const response=await fetch('/api/logo-maker/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({brand,brief,style:$('logo-style').value,palette:$('logo-palette').value.trim(),aspect_ratio:$('logo-format').value})});
   const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||'Image generation failed.');
   currentMime=result.mime_type||'image/png';currentImage='data:'+currentMime+';base64,'+result.image;currentName=result.filename||'pirates-logo.png';
   const img=document.createElement('img');img.alt=brand+' generated logo';img.src=currentImage;const preview=$('logo-preview');preview.replaceChildren(img);
-  $('logo-downloads').hidden=false;$('logo-status').textContent='Your image has been generated. Download the PNG to use it on Discord.';
+  $('logo-downloads').hidden=false;$('logo-status').textContent='Your watermark-free logo is ready. Download it to use on Discord.';
  }catch(error){$('logo-status').textContent=error.message;}
  finally{button.disabled=false;button.querySelector('span').textContent='Generate artwork';}
 });
