@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1672" height="941" viewBox="0 0 1672 941">
+<defs>
+ <radialGradient id="bg"><stop stop-color="#181818"/><stop offset="1" stop-color="#030303"/></radialGradient>
+ <linearGradient id="red" x2="1" y2="1"><stop stop-color="#b20b0b"/><stop offset="1" stop-color="#4c0000"/></linearGradient>
+ <filter id="rough"><feTurbulence baseFrequency=".7" numOctaves="2" seed="8" type="fractalNoise"/><feComposite in="SourceGraphic" operator="in"/></filter>
+ <radialGradient id="shade"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></radialGradient>
+</defs>
+<rect width="1672" height="941" fill="url(#bg)"/>
+<path d="M0 0H420L0 238Z M1672 941H1250L1672 680Z" fill="url(#red)" opacity=".9"/>
+<g fill="#090909" opacity=".8"><path d="M90 615l35-185 26 78 30-120 24 118 36-77 12 183z"/><path d="M1260 620q25-180 62-290q-4 110 16 145q20-150 80-260q-40 170-18 205q40-135 110-190q-74 130-65 215q44-95 110-120q-75 100-85 295z"/></g>
+<g fill="#050505" stroke="#262626" stroke-width="8" opacity=".9"><path d="M85 610l35-170 220 0 45 170z"/><path d="M195 435V260m0 12l-110 160h110zm0 20l130 150H195z"/><path d="M195 270l-70 120h70zm0 10l90 120h-90z"/></g>
+<g stroke="#3b3b3b" stroke-width="16" stroke-linecap="round" fill="none" opacity=".8"><path d="M520 360L1145 700M1150 355L530 700"/></g>
+<g fill="#161616" stroke="#454545" stroke-width="8">
+ <path d="M720 300q-18-105 118-150q142-40 200 65l-10 110q-10 135-145 170q-135-5-160-195z"/>
+ <path d="M720 240q18-120 150-145q130-15 177 78l-8 42q-155-65-319 25z" fill="#720909" stroke="#3e0808"/>
+ <path d="M760 340q35-75 100-38q35 22 4 75q-70 38-104-37zm170 0q35-75 100-38q35 22 4 75q-70 38-104-37z" fill="#030303"/>
+ <path d="M850 395l45-30 38 30-38 70z" fill="#050505"/>
+ <path d="M800 480q95 65 190 0l-20 85q-80 70-150 0z" fill="#050505"/>
+</g>
+<g stroke="#777" stroke-width="8" opacity=".65"><path d="M820 495v54m30-50v60m30-56v65m30-65v65m30-62v55m30-50v42"/></g>
+<rect width="1672" height="941" fill="url(#shade)"/>
+<path d="M0 0L260 0 0 145zm1672 941h-260l260-155z" fill="#bd0808" opacity=".6"/>
+</svg>
