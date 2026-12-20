@@ -3,191 +3,97 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#100704">
+  <meta name="theme-color" content="#080303">
   <title>Pirates Bot | Choose your portal</title>
   <style>
-    :root {
-      color-scheme: dark;
-      font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
-      --gold: #e9bd75;
-      --gold-bright: #ffe2a4;
-      --red: #ed241d;
-      --ink: #f7e5c1;
-    }
-    * { box-sizing: border-box; }
-    html { min-height: 100%; background: #030304; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      padding: clamp(14px, 2vw, 26px) 18px 24px;
-      color: var(--ink);
+    :root{color-scheme:dark;--gold:#e8b96e;--pale:#ffe5b0;--red:#ff3026;--ink:#f4dfb7}
+    *{box-sizing:border-box}
+    html{min-height:100%;background:#050304}
+    body{margin:0;min-height:100vh;overflow-x:hidden;color:var(--ink);font-family:Georgia,"Palatino Linotype",serif;
       background:
-        linear-gradient(180deg, rgba(0,0,0,.16), rgba(0,0,0,.48)),
-        url("{{ url_for('static', filename='images/pirates-landing-background-portrait.svg') }}") center 32% / cover fixed,
-        #050405;
-      overflow-x: hidden;
+       radial-gradient(ellipse at 50% 44%,rgba(106,5,5,.42),transparent 38%),
+       radial-gradient(ellipse at 8% 68%,rgba(115,13,8,.24),transparent 30%),
+       radial-gradient(ellipse at 94% 72%,rgba(115,13,8,.2),transparent 28%),
+       linear-gradient(180deg,#090506 0%,#100504 48%,#030304 100%)}
+    body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+      background:url("{{ url_for('static',filename='images/pirates-bot-logo.png') }}") center 39%/min(78vw,820px) auto no-repeat;
+      opacity:.16;filter:sepia(.65) saturate(1.5) contrast(1.3);
+      -webkit-mask-image:linear-gradient(to bottom,transparent 12%,#000 28%,#000 70%,transparent 96%);mask-image:linear-gradient(to bottom,transparent 12%,#000 28%,#000 70%,transparent 96%)}
+    body:after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+      background:repeating-linear-gradient(115deg,transparent 0 115px,rgba(255,53,35,.025) 116px,transparent 118px),
+      radial-gradient(ellipse at center,transparent 42%,rgba(0,0,0,.78) 100%)}
+    main{position:relative;z-index:1;width:min(100% - 34px,1120px);margin:0 auto;padding:22px 0 28px}
+    .brand{text-align:center;margin:0 auto 25px}
+    .banner-wrap{position:relative;width:100%;padding:7px;border:1px solid #d7a15c;border-radius:18px;
+      background:linear-gradient(135deg,#38200f,#090506 48%,#6d1c0e);
+      box-shadow:0 0 0 4px rgba(0,0,0,.85),0 0 0 5px rgba(220,155,78,.46),0 0 34px rgba(255,44,25,.25),inset 0 0 0 1px rgba(255,224,168,.22)}
+    .banner-wrap:before{content:"";position:absolute;inset:11px;border:1px solid rgba(247,190,112,.35);border-radius:11px;pointer-events:none}
+    .banner-wrap img{display:block;width:100%;height:auto;max-height:265px;object-fit:cover;object-position:center;border-radius:11px}
+    .intro{margin:27px 0 0;color:#f3d39b;font-size:clamp(1.25rem,3vw,2rem);line-height:1.3;letter-spacing:.11em;text-transform:uppercase;text-shadow:0 3px 14px #000,0 0 20px rgba(255,64,31,.32)}
+    .divider{display:flex;align-items:center;justify-content:center;gap:22px;width:min(78%,620px);margin:15px auto 0;color:#f8d9a0;font-size:2.7rem;text-shadow:0 0 17px #ff4a27,0 4px 9px #000}
+    .divider:before,.divider:after{content:"";height:2px;flex:1;background:linear-gradient(90deg,transparent,#e6b66d 55%,#ff3828);box-shadow:0 0 11px #ff3828}
+    .divider:after{transform:scaleX(-1)}
+    .choices{display:grid;grid-template-columns:1fr;gap:23px;width:min(100%,1000px);margin:0 auto}
+    .portal{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(150px,260px) minmax(0,1fr);align-items:center;gap:clamp(24px,4vw,48px);
+      min-height:295px;padding:clamp(26px,4vw,48px);overflow:hidden;text-decoration:none;color:var(--ink);
+      border:2px solid #dba45e;border-radius:5px 26px 5px 26px;
+      background:linear-gradient(110deg,rgba(5,3,4,.94),rgba(22,7,5,.84) 50%,rgba(5,3,4,.95));
+      box-shadow:0 0 0 5px rgba(0,0,0,.88),0 0 0 6px rgba(223,160,84,.36),0 18px 45px #000e,0 0 27px rgba(255,38,24,.2),inset 0 0 35px rgba(0,0,0,.76);
+      clip-path:polygon(0 18px,18px 0,calc(100% - 45px) 0,100% 45px,100% calc(100% - 18px),calc(100% - 18px) 100%,45px 100%,0 calc(100% - 45px));
+      transition:transform .2s ease,filter .2s ease}
+    .portal:before{content:"";position:absolute;z-index:-1;inset:9px;border:1px solid rgba(234,178,102,.5);
+      clip-path:polygon(0 14px,14px 0,calc(100% - 35px) 0,100% 35px,100% calc(100% - 14px),calc(100% - 14px) 100%,35px 100%,0 calc(100% - 35px));
+      background:radial-gradient(ellipse at 18% 50%,rgba(135,17,11,.23),transparent 45%),linear-gradient(90deg,transparent,rgba(255,45,27,.04),transparent)}
+    .portal:after{content:"";position:absolute;top:20px;right:20px;width:52px;height:52px;border-top:3px solid var(--red);border-right:3px solid var(--red);
+      filter:drop-shadow(0 0 7px #f22);opacity:.95}
+    .portal:hover,.portal:focus-visible{transform:translateY(-3px);filter:brightness(1.15);outline:none}
+    .portal-art{position:relative;display:grid;place-items:center;justify-self:center;width:min(100%,220px);aspect-ratio:1;border-radius:50%;
+      border:3px solid #e9b968;background:radial-gradient(circle at 50% 42%,rgba(122,20,14,.8),#080405 70%);
+      box-shadow:0 0 0 7px rgba(0,0,0,.78),0 0 0 10px rgba(222,158,78,.62),0 0 30px rgba(255,42,24,.55),inset 0 0 30px rgba(255,45,22,.32);
+      color:#ffe1a4;font-size:clamp(3.8rem,7vw,5.8rem);text-shadow:0 0 20px #f33,0 5px 10px #000}
+    .portal-copy{min-width:0}
+    h2{margin:0 0 13px;color:#f6d9a5;font-size:clamp(2rem,4vw,3.2rem);line-height:1.08;letter-spacing:.025em;text-shadow:0 3px 12px #000,0 0 16px rgba(242,171,85,.28);font-variant:small-caps}
+    .description{display:block;max-width:60ch;margin:0 0 23px;color:#e5cda5;font-family:Arial,Helvetica,sans-serif;font-size:clamp(1rem,1.6vw,1.2rem);line-height:1.52;text-shadow:0 2px 8px #000}
+    .action{display:inline-flex;align-items:center;justify-content:center;gap:18px;max-width:100%;min-width:min(100%,340px);padding:14px 26px;
+      color:#ffe4ad;font-size:clamp(.95rem,1.6vw,1.15rem);font-weight:bold;letter-spacing:.045em;text-transform:uppercase;text-align:left;
+      border:2px solid #ff5637;background:linear-gradient(180deg,#b82a1d 0%,#740d0b 52%,#350606 100%);
+      box-shadow:0 0 0 3px rgba(0,0,0,.9),0 0 19px rgba(255,40,22,.62),inset 0 1px rgba(255,228,173,.55);
+      clip-path:polygon(5% 0,95% 0,100% 50%,95% 100%,5% 100%,0 50%)}
+    .action span{margin-left:auto;font-size:1.55em;line-height:.8}
+    .portal-placeholder{cursor:default}
+    .portal-placeholder:hover{transform:none;filter:none}
+    .portal-placeholder .action{border-color:#c7a064;background:linear-gradient(180deg,#6c4b25,#30200f);box-shadow:0 0 0 3px rgba(0,0,0,.9),inset 0 1px rgba(255,228,173,.3)}
+    footer{width:fit-content;max-width:100%;margin:27px auto 0;padding:12px 25px;text-align:center;color:#e8c28b;font-size:1rem;line-height:1.5;letter-spacing:.08em;text-shadow:0 2px 8px #000;border-top:1px solid rgba(223,163,88,.65);border-bottom:1px solid rgba(223,163,88,.65)}
+    @media(max-width:680px){
+      main{width:calc(100% - 30px);padding:15px 0 23px}
+      .brand{margin-bottom:22px}.banner-wrap{padding:5px;border-radius:14px}.banner-wrap img{max-height:none;border-radius:9px}
+      .intro{margin-top:21px;font-size:clamp(1.02rem,4vw,1.45rem);letter-spacing:.065em}
+      .divider{margin-top:10px;font-size:2.2rem;gap:15px}
+      .choices{gap:19px}
+      .portal{grid-template-columns:124px minmax(0,1fr);gap:20px;min-height:0;padding:24px 19px;clip-path:polygon(0 13px,13px 0,calc(100% - 32px) 0,100% 32px,100% calc(100% - 13px),calc(100% - 13px) 100%,32px 100%,0 calc(100% - 32px))}
+      .portal-art{width:108px;font-size:3rem;box-shadow:0 0 0 5px rgba(0,0,0,.78),0 0 0 7px rgba(222,158,78,.62),0 0 23px rgba(255,42,24,.5),inset 0 0 22px rgba(255,45,22,.3)}
+      h2{font-size:clamp(1.5rem,5.1vw,2rem);margin-bottom:9px}
+      .description{font-size:.94rem;line-height:1.48;margin-bottom:15px}
+      .action{min-width:0;width:100%;padding:11px 15px;font-size:.82rem;gap:8px}
+      .portal:after{top:15px;right:14px;width:40px;height:40px}
+      footer{font-size:.82rem;margin-top:22px;padding:10px 14px}
     }
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 10px;
-      pointer-events: none;
-      z-index: 0;
-      border: 1px solid rgba(219,157,76,.55);
-      outline: 1px solid rgba(219,157,76,.16);
-      outline-offset: 5px;
-      box-shadow: inset 0 0 90px rgba(0,0,0,.62);
-    }
-    main { width: min(100%, 1060px); position: relative; z-index: 1; margin: 0 auto; }
-    .brand { text-align: center; margin: 0 auto 25px; }
-    .banner-wrap {
-      width: min(100%, 1000px);
-      margin: 0 auto;
-      padding: 7px;
-      border: 1px solid #d69a4d;
-      border-radius: 17px;
-      background: linear-gradient(135deg,#24100a,#080506 48%,#4c1b0e);
-      box-shadow: 0 0 24px rgba(245,42,20,.20), 0 14px 44px #000d, inset 0 0 0 2px rgba(255,202,119,.12);
-    }
-    .banner-wrap img {
-      display: block; width: 100%; height: auto; max-height: 250px;
-      object-fit: cover; object-position: center; border-radius: 10px;
-    }
-    .intro {
-      margin: 24px 0 0; color: #f2d39b;
-      font-size: clamp(1.2rem, 3vw, 2rem);
-      line-height: 1.3; letter-spacing: .12em; text-transform: uppercase;
-      text-shadow: 0 3px 14px #000, 0 0 18px rgba(239,78,30,.25);
-    }
-    .divider {
-      display: flex; align-items: center; gap: 18px;
-      margin: 17px auto 0; width: min(78%, 560px);
-      color: #f7d99d; font-size: 2.2rem;
-      text-shadow: 0 0 14px #e94b24, 0 3px 8px #000;
-    }
-    .divider::before,.divider::after {
-      content: ""; height: 2px; flex: 1;
-      background: linear-gradient(90deg,transparent,#f1b75d,#ff3b27);
-      box-shadow: 0 0 10px #ff3b27;
-    }
-    .divider::after { transform: scaleX(-1); }
-    .choices {
-      display: grid; grid-template-columns: 1fr; gap: 22px;
-      width: min(100%, 920px); margin: 0 auto;
-    }
-    .portal {
-      min-width: 0; min-height: 260px; position: relative; isolation: isolate;
-      display: grid; grid-template-columns: minmax(130px, 235px) minmax(0,1fr);
-      align-items: center; gap: clamp(20px, 3vw, 34px);
-      padding: clamp(22px, 3vw, 34px);
-      overflow: hidden; text-decoration: none; color: var(--ink);
-      border: 2px solid #d89b4c;
-      border-radius: 22px;
-      background:
-        radial-gradient(ellipse at 14% 50%, rgba(147,20,13,.22), transparent 40%),
-        radial-gradient(ellipse at 100% 50%, rgba(255,45,25,.10), transparent 38%),
-        linear-gradient(110deg, rgba(4,3,4,.96), rgba(16,6,5,.90) 55%, rgba(4,3,4,.97));
-      box-shadow: 0 0 0 5px rgba(0,0,0,.72), 0 0 0 6px rgba(220,156,73,.32),
-        0 14px 38px #000e, 0 0 22px rgba(255,42,24,.20), inset 0 0 35px rgba(0,0,0,.72);
-      transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
-    }
-    .portal::before {
-      content: ""; position: absolute; inset: 8px; z-index: -1; pointer-events: none;
-      border: 1px solid rgba(231,172,92,.50); border-radius: 13px;
-      clip-path: polygon(0 5%,5% 0,95% 0,100% 5%,100% 95%,95% 100%,5% 100%,0 95%);
-      box-shadow: inset 0 0 30px rgba(230,45,23,.09);
-    }
-    .portal::after {
-      content: ""; position: absolute; top: 13px; right: 18px; width: 45px; height: 45px;
-      border-top: 2px solid #fa2a20; border-right: 2px solid #fa2a20;
-      filter: drop-shadow(0 0 7px #f22); opacity: .9;
-      clip-path: polygon(0 0,100% 0,100% 100%,80% 100%,80% 20%,0 20%);
-    }
-    .portal:hover,.portal:focus-visible {
-      transform: translateY(-3px); border-color: #ffe0a0;
-      box-shadow: 0 0 0 5px rgba(0,0,0,.72), 0 0 0 6px rgba(255,197,102,.5),
-        0 18px 42px #000e, 0 0 32px rgba(255,42,24,.36), inset 0 0 35px rgba(0,0,0,.72);
-      outline: none;
-    }
-    .portal-art {
-      display: grid; place-items: center; width: min(100%, 215px); aspect-ratio: 1;
-      justify-self: center; border-radius: 50%; position: relative;
-      border: 3px solid #e6ad5e;
-      background: radial-gradient(circle at 50% 45%, rgba(117,25,17,.68), rgba(5,4,5,.96) 68%);
-      box-shadow: 0 0 0 7px rgba(0,0,0,.72), 0 0 0 9px rgba(217,146,65,.50),
-        0 0 26px rgba(255,37,22,.50), inset 0 0 28px rgba(255,45,22,.28);
-      color: #ffe1a2; font-size: clamp(3.2rem, 7vw, 5.4rem);
-      text-shadow: 0 0 18px #f33, 0 4px 8px #000;
-    }
-    .portal-copy { min-width: 0; }
-    h2 {
-      margin: 0 0 12px; color: #f4d49a;
-      font-size: clamp(1.75rem, 3.8vw, 2.8rem); line-height: 1.12;
-      letter-spacing: .025em; text-shadow: 0 3px 12px #000, 0 0 15px rgba(241,165,76,.24);
-      font-variant: small-caps;
-    }
-    .description {
-      max-width: 58ch; color: #e0c69d; line-height: 1.55;
-      margin: 0 0 22px; font-family: Arial, sans-serif;
-      font-size: clamp(.98rem, 1.5vw, 1.12rem); text-shadow: 0 2px 8px #000;
-    }
-    .action {
-      display: inline-flex; align-items: center; justify-content: center; gap: 15px;
-      max-width: 100%; padding: 13px clamp(18px, 3vw, 30px);
-      color: #ffe2a5; font-size: clamp(.95rem, 1.6vw, 1.15rem);
-      font-weight: bold; letter-spacing: .045em; text-transform: uppercase;
-      border: 2px solid #ff4b2c; border-radius: 9px;
-      background: linear-gradient(180deg,#a9271b,#4b0808);
-      box-shadow: 0 0 0 3px rgba(0,0,0,.85), 0 0 18px rgba(255,38,20,.58),
-        inset 0 1px rgba(255,226,164,.36);
-      clip-path: polygon(5% 0,95% 0,100% 50%,95% 100%,5% 100%,0 50%);
-    }
-    .action span { font-size: 1.35em; }
-    .portal-placeholder { cursor: default; }
-    .portal-placeholder:hover { transform: none; }
-    .portal-placeholder .action { border-color: #b58a4f; background: linear-gradient(180deg,#49301b,#1d100a); box-shadow: 0 0 0 3px rgba(0,0,0,.85), inset 0 1px rgba(255,226,164,.2); }
-    footer {
-      text-align: center; color: #e4c18a; font-size: 1rem;
-      margin: 24px auto 0; letter-spacing: .07em; text-shadow: 0 2px 8px #000;
-      padding: 12px 20px; border-top: 1px solid rgba(218,158,80,.55);
-      border-bottom: 1px solid rgba(218,158,80,.55); width: fit-content; max-width: 100%;
-    }
-    @media (max-width: 680px) {
-      body { padding: 12px 14px 22px; background-attachment: scroll; }
-      body::before { inset: 6px; outline-offset: 3px; }
-      .brand { margin-bottom: 19px; }
-      .banner-wrap { padding: 5px; border-radius: 12px; }
-      .banner-wrap img { max-height: none; }
-      .intro { margin-top: 18px; letter-spacing: .07em; font-size: clamp(1.05rem, 4vw, 1.5rem); }
-      .divider { margin-top: 10px; font-size: 1.9rem; }
-      .choices { gap: 17px; }
-      .portal { min-height: 0; grid-template-columns: 92px minmax(0,1fr); gap: 17px; padding: 22px 17px; border-radius: 15px; }
-      .portal-art { width: 82px; border-width: 2px; box-shadow: 0 0 0 4px rgba(0,0,0,.72), 0 0 0 5px rgba(217,146,65,.5), 0 0 18px rgba(255,37,22,.45); font-size: 2.5rem; }
-      h2 { font-size: clamp(1.35rem, 5vw, 1.85rem); margin-bottom: 8px; }
-      .description { font-size: .9rem; line-height: 1.45; margin-bottom: 13px; }
-      .action { padding: 10px 15px; font-size: .83rem; gap: 8px; }
-      footer { font-size: .82rem; line-height: 1.5; margin-top: 19px; }
-    }
-    @media (max-width: 390px) {
-      .portal { grid-template-columns: 1fr; text-align: center; justify-items: center; }
-      .portal-art { width: 78px; }
-      .portal-copy { display: flex; flex-direction: column; align-items: center; }
-    }
-    @media (prefers-reduced-motion: reduce) { .portal { transition: none; } }
+    @media(max-width:390px){.portal{grid-template-columns:1fr;text-align:center;justify-items:center}.portal-art{width:92px}.portal-copy{display:flex;flex-direction:column;align-items:center}.description{max-width:32ch}.action{width:min(100%,300px)}}
+    @media(prefers-reduced-motion:reduce){.portal{transition:none}}
   </style>
 </head>
 <body>
   <main>
     <header class="brand">
       <div class="banner-wrap">
-        <img src="{{ url_for('static', filename='images/pirates-bot-banner.png') }}" alt="Pirates Bot">
+        <img src="{{ url_for('static',filename='images/pirates-bot-banner.png') }}" alt="Pirates Bot">
       </div>
       <p class="intro">Choose your destination, captain</p>
       <div class="divider" aria-hidden="true">⚓</div>
     </header>
-    <section class="choices" aria-label="Choose a dashboard">
+    <section class="choices" aria-label="Choose your destination">
       <a class="portal" href="/member-portal">
-        <span class="portal-art" aria-hidden="true">☠</span>
+        <span class="portal-art" aria-hidden="true">☠️</span>
         <span class="portal-copy">
           <h2>Member Portal</h2>
           <span class="description">Step aboard to access your member area, community features and available DayZ server services.</span>
@@ -195,7 +101,7 @@
         </span>
       </a>
       <a class="portal" href="/admin-dashboard">
-        <span class="portal-art" aria-hidden="true">⚔</span>
+        <span class="portal-art" aria-hidden="true">⚔️</span>
         <span class="portal-copy">
           <h2>Admin Dashboard</h2>
           <span class="description">Take command of your Discord server, bot features, moderation, settings and DayZ integrations.</span>
@@ -211,7 +117,7 @@
         </span>
       </div>
     </section>
-    <footer>Chart your course through the Pirates Bot command deck.</footer>
+    <footer>— Chart your course through the Pirates Bot command deck. —</footer>
   </main>
 </body>
 </html>
