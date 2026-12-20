@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600" viewBox="0 0 900 1600">
+<defs><radialGradient id="b"><stop stop-color="#181818"/><stop offset="1" stop-color="#020202"/></radialGradient><radialGradient id="moon"><stop stop-color="#a20a0a"/><stop offset="1" stop-color="#290000"/></radialGradient><linearGradient id="red" x2="0" y2="1"><stop stop-color="#9d0808"/><stop offset="1" stop-color="#180000"/></linearGradient><radialGradient id="v"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></radialGradient></defs>
+<rect width="900" height="1600" fill="url(#b)"/>
+<circle cx="735" cy="170" r="115" fill="url(#moon)" opacity=".8"/>
+<path d="M0 0L260 0 0 230ZM900 1600H630L900 1320Z" fill="url(#red)"/>
+<g fill="#090909" stroke="#333" stroke-width="8"><path d="M450 250C310 250 235 355 260 500l45 175q145 125 290 0l45-175c25-145-50-250-190-250z"/><path d="M260 380Q310 140 470 150q150 0 190 210-180-80-400 20z" fill="#650505" stroke="#320000"/><path d="M300 460q75-90 140 0l-30 65q-80 55-110-65zm160 0q75-90 140 0l-30 65q-80 55-110-65z" fill="#010101"/><path d="M420 520l35-30 35 30-35 65z" fill="#000"/><path d="M350 620q100 65 200 0l-20 85q-80 65-160 0z" fill="#020202"/></g>
+<g stroke="#666" stroke-width="9" stroke-linecap="round" fill="none"><path d="M90 390L810 850M810 390L90 850"/></g>
+<g fill="#080808" stroke="#333" stroke-width="10"><path d="M130 1120V820l-55 70 55-180 60 180-60-70M190 1150V900l-55 55 55-200 65 200-65-55"/><path d="M520 1300q-20-190 50-350l-15 130q70-150 145-185-75 135-55 230 75-105 150-120-95 110-100 280z"/></g>
+<path d="M500 1320L500 920 360 1120h140L290 1280h210z" fill="#030303" stroke="#333" stroke-width="8"/><path d="M500 930L500 1180 680 1190zM500 1040L360 1160h140z" fill="#080808" stroke="#333" stroke-width="5"/><path d="M0 1390Q200 1340 400 1400T900 1380V1600H0Z" fill="#030303"/><path d="M0 1440q220-50 450 0t450-10M0 1490q220-50 450 0t450-10M0 1540q220-50 450 0t450-10" fill="none" stroke="#680505" stroke-width="8" opacity=".8"/>
+<rect width="900" height="1600" fill="url(#v)"/></svg>
