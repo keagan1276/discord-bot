@@ -95,19 +95,21 @@
       box-shadow: 0 0 8px rgba(226,181,99,.25);
     }
     .divider::after { transform: scaleX(-1); }
-    .choices {
+     .choices {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: clamp(18px, 2.6vw, 30px);
+      grid-template-columns: minmax(0, 1fr);
+      gap: clamp(22px, 3vw, 34px);
       align-items: stretch;
+      width: min(100%, 900px);
+      margin: 0 auto;
     }
     .portal {
       min-width: 0;
-      min-height: 350px;
+      min-height: 430px;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      padding: clamp(24px, 3vw, 38px);
+      padding: clamp(30px, 5vw, 52px);
       position: relative;
       overflow: hidden;
       isolation: isolate;
@@ -116,8 +118,9 @@
       border: 1px solid rgba(204,151,78,.95);
       border-radius: 13px;
       background:
-        linear-gradient(110deg, rgba(8,4,3,.86), rgba(20,8,4,.72)),
-        url("{{ url_for('static', filename='images/pirates-landing-background-portrait.svg') }}") center 48% / cover,
+        linear-gradient(90deg, rgba(7,3,2,.80), rgba(12,4,2,.56) 52%, rgba(7,3,2,.68)),
+        linear-gradient(0deg, rgba(4,2,1,.62), transparent 56%),
+        url("{{ url_for('static', filename='images/pirates-landing-background-portrait.svg') }}") center 42% / cover,
         #1a0b07;
       box-shadow:
         0 22px 55px rgba(0,0,0,.68),
@@ -125,7 +128,7 @@
         inset 0 0 0 6px rgba(205,151,72,.19);
       transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
     }
-    .portal::before {
+     .portal::before {
       content: "";
       position: absolute;
       inset: 10px;
@@ -149,7 +152,7 @@
       box-shadow: 0 27px 60px #000d, 0 0 24px rgba(185,111,44,.22), inset 0 0 0 5px rgba(12,5,3,.64), inset 0 0 0 6px rgba(235,184,91,.27);
       outline: none;
     }
-    .icon {
+     .icon {
       display: grid;
       place-items: center;
       flex: 0 0 auto;
@@ -170,15 +173,15 @@
       letter-spacing: .01em;
       text-shadow: 0 3px 14px #000;
     }
-    .description {
-      max-width: 48ch;
+     .description {
+      max-width: 58ch;
       color: #d4b68b;
       line-height: 1.7;
       margin: 0 0 28px;
       font-size: clamp(1rem, 1.4vw, 1.12rem);
       text-shadow: 0 2px 8px #000;
     }
-    .action {
+     .action {
       margin-top: auto;
       align-self: flex-start;
       max-width: 100%;
@@ -219,8 +222,8 @@
       .banner-wrap img { max-height: none; }
       .intro { margin-top: 20px; letter-spacing: .075em; }
       .divider { margin-top: 18px; }
-      .choices { grid-template-columns: 1fr; gap: 17px; }
-      .portal { min-height: 0; padding: 26px; }
+       .choices { grid-template-columns: 1fr; gap: 18px; }
+      .portal { min-height: 390px; padding: 26px; }
       .icon { width: 64px; height: 64px; font-size: 29px; }
       h2 { margin-top: 22px; font-size: clamp(1.7rem, 7vw, 2.15rem); }
       .description { margin-bottom: 22px; }
