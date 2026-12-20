@@ -26,8 +26,9 @@
       align-items: flex-start;
       padding: clamp(18px, 3.2vw, 42px) 20px 34px;
       background:
-        linear-gradient(180deg, rgba(4,3,3,.24), rgba(4,3,3,.60) 48%, rgba(4,3,3,.78)),
-        url("{{ url_for('static', filename='images/pirates-landing-hero.jpg') }}") center top / 100% auto no-repeat fixed,
+        radial-gradient(ellipse at 50% 18%, rgba(120,18,12,.18), transparent 48%),
+        linear-gradient(180deg, rgba(3,2,3,.40), rgba(3,2,3,.72) 55%, rgba(3,2,3,.88)),
+        url("{{ url_for('static', filename='images/pirates-command-atmosphere.webp') }}") center top / cover fixed,
         #080605;
     }
     body::before {
@@ -115,17 +116,18 @@
       isolation: isolate;
       text-decoration: none;
       color: var(--ink);
-      border: 1px solid rgba(204,151,78,.95);
+      border: 1px solid rgba(225,166,82,.98);
       border-radius: 13px;
       background:
-        linear-gradient(90deg, rgba(7,3,2,.74), rgba(12,4,2,.58) 52%, rgba(7,3,2,.70)),
-        linear-gradient(0deg, rgba(4,2,1,.62), transparent 56%),
-        url("{{ url_for('static', filename='images/pirates-landing-hero.jpg') }}") center 35% / cover,
-        #1a0b07;
+        radial-gradient(ellipse at 50% 0%, rgba(156,26,16,.20), transparent 58%),
+        linear-gradient(115deg, rgba(5,3,4,.91), rgba(18,7,6,.76) 52%, rgba(5,3,4,.92)),
+        url("{{ url_for('static', filename='images/pirates-command-atmosphere.webp') }}") center 48% / cover,
+        #100706;
       box-shadow:
-        0 22px 55px rgba(0,0,0,.68),
-        inset 0 0 0 5px rgba(12,5,3,.64),
-        inset 0 0 0 6px rgba(205,151,72,.19);
+        0 22px 55px rgba(0,0,0,.72),
+        0 0 24px rgba(180,32,18,.14),
+        inset 0 0 0 5px rgba(12,5,3,.70),
+        inset 0 0 0 6px rgba(205,151,72,.22);
       transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
     }
      .portal::before {
@@ -133,8 +135,9 @@
       position: absolute;
       inset: 10px;
       z-index: -1;
-      border: 1px solid rgba(204,153,80,.26);
+      border: 1px solid rgba(226,169,89,.34);
       border-radius: 6px;
+      box-shadow: inset 0 0 26px rgba(196,37,19,.08), 0 0 18px rgba(205,45,22,.10);
       pointer-events: none;
     }
     .portal::after {
@@ -142,14 +145,14 @@
       position: absolute;
       right: 25px;
       top: 20px;
-      color: rgba(235,190,111,.65);
+      color: rgba(255,82,48,.88);
       font-size: 1.35rem;
-      text-shadow: 0 0 16px rgba(220,151,58,.28);
+      text-shadow: 0 0 8px rgba(255,52,25,.75), 0 0 18px rgba(220,65,28,.38);
     }
     .portal:hover,.portal:focus-visible {
       transform: translateY(-4px);
-      border-color: #f0c36e;
-      box-shadow: 0 27px 60px #000d, 0 0 24px rgba(185,111,44,.22), inset 0 0 0 5px rgba(12,5,3,.64), inset 0 0 0 6px rgba(235,184,91,.27);
+      border-color: #ffd27d;
+      box-shadow: 0 27px 60px #000d, 0 0 30px rgba(255,62,31,.24), 0 0 22px rgba(185,111,44,.22), inset 0 0 0 5px rgba(12,5,3,.70), inset 0 0 0 6px rgba(235,184,91,.30);
       outline: none;
     }
      .icon {
@@ -160,8 +163,9 @@
       height: 72px;
       border: 1px solid #c18b48;
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 25%,#9a4a2b,#42190f 72%);
+      background: radial-gradient(circle at 35% 25%,#b34c2a,#42100d 72%);
       color: #f5cc7c;
+      box-shadow: 0 0 18px rgba(255,55,28,.22), 0 7px 20px #0009, inset 0 1px rgba(255,220,164,.16);
       font-size: 32px;
       box-shadow: 0 7px 20px #0009, inset 0 1px rgba(255,220,164,.16);
     }
@@ -192,8 +196,8 @@
       line-height: 1.35;
       border: 1px solid rgba(230,177,93,.78);
       border-radius: 6px;
-      background: linear-gradient(180deg,#9b3824,#581b13);
-      box-shadow: inset 0 1px rgba(255,225,164,.2),0 7px 18px #0008;
+      background: linear-gradient(180deg,#b13b25,#67180f 72%,#3b0d0b);
+      box-shadow: 0 0 16px rgba(255,53,28,.20), inset 0 1px rgba(255,225,164,.2),0 7px 18px #0008;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -214,6 +218,7 @@
         padding: 18px 16px 30px;
         background-attachment: scroll;
         background-position: center top;
+        background-size: auto 100%;
       }
       body::before { inset: 7px; outline-offset: 3px; }
       main { width: min(100%, 560px); }
