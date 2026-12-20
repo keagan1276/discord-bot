@@ -1,0 +1,28 @@
+name: Add exact Pirates landing artwork
+on:
+  push:
+    branches:
+      - dayz-rebuild
+    paths:
+      - .github/workflows/upload-pirates-landing-artwork.yml
+permissions:
+  contents: write
+jobs:
+  add-artwork:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Download the exact artwork
+        run: |
+          mkdir -p dashboard/static/images
+          curl --fail --location --retry 3 --output dashboard/static/images/pirates-landing-exact.webp 'https://d2ol7oe51mr4n9.cloudfront.net/user_3Nd6XqlUre42F0g0XRZq67aayEU/24391e17-09c2-437a-b247-c4c1ebfc5bef.webp'
+          file dashboard/static/images/pirates-landing-exact.webp
+          test "$(wc -c < dashboard/static/images/pirates-landing-exact.webp)" -gt 100000
+      - name: Commit the binary artwork
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dashboard/static/images/pirates-landing-exact.webp
+          git commit -m "Add exact Pirates landing page artwork"
+          git push
