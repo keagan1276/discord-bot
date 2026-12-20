@@ -21,10 +21,9 @@
       margin: 0; min-height: 100vh; color: var(--ink);
       display: grid; place-items: center; padding: 34px 20px;
       background:
-        radial-gradient(ellipse at 50% 0%, rgba(142,57,30,.38), transparent 48%),
-        radial-gradient(ellipse at 10% 90%, rgba(105,48,20,.22), transparent 40%),
-        repeating-linear-gradient(7deg, rgba(255,210,135,.018) 0 2px, transparent 2px 8px),
-        linear-gradient(135deg,#120907,#2b130c 48%,#100806);
+        linear-gradient(rgba(0,0,0,.38),rgba(0,0,0,.48)),
+        url("{{ url_for('static', filename='images/pirates-landing-background.svg') }}") center center / cover fixed,
+        #080808;
     }
     body::before {
       content: ""; position: fixed; inset: 12px; pointer-events: none;
