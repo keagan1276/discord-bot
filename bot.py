@@ -1644,7 +1644,7 @@ def _dz_shop_position(guild_id, user_id):
 
     for position in positions.values():
         if isinstance(position, dict) and str(position.get("name", "")).strip().casefold() in linked_names:
-            add_position(position)
+            add_position(position, next((guid for guid, value in positions.items() if value is position), None))
 
     for name, record in (server.get("players", {}) or {}).items():
         if str(name).strip().casefold() in linked_names and isinstance(record, dict):
@@ -1663,7 +1663,10 @@ def _dz_shop_position(guild_id, user_id):
         if isinstance(position, dict):
             try:
                 stamp = float(record.get("last_logout_at", position.get("updated_at", 0)) or 0)
-                logout_candidates.append((stamp, {\n                    "x": float(position["x"]), "y": float(position.get("y", 0) or 0),\n                    "z": float(position["z"]), "updated_at": stamp, "name": str(record.get("name", "")),\n                }))
+                logout_candidates.append((stamp, {
+                    "x": float(position["x"]), "y": float(position.get("y", 0) or 0),
+                    "z": float(position["z"]), "updated_at": stamp, "name": str(record.get("name", "")),
+                }))
             except (KeyError, TypeError, ValueError):
                 pass
     latest["last_logout_position"] = max(logout_candidates, key=lambda item: item[0])[1] if logout_candidates else None
