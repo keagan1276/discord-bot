@@ -3926,7 +3926,7 @@ def dayz_rentals():
             price = int(request.form.get("price_per_reset", "0"))
             max_quantity = int(request.form.get("max_quantity", "1"))
         except (TypeError, ValueError):
-            flash("Price and maximum quantity must be whole numbers.", "warning")
+            flash("Price and maximum reset duration must be whole numbers.", "warning")
             return redirect(url_for("dayz_rentals"))
 
         xml_fields = ("event_name", "nominal", "min", "max", "lifetime", "restock",
@@ -3936,8 +3936,8 @@ def dayz_rentals():
         xml_values = {key: request.form.get("xml_" + key, "").strip()[:160] for key in xml_fields}
         classname = xml_values["child_type"]
         category = request.form.get("category", "").strip()[:80]
-        if not name or not classname or not category or category not in categories or price < 1 or max_quantity < 1 or max_quantity > 10:
-            flash("Enter a name, choose a category, enter the child vehicle classname, a positive price and quantity from 1–10.", "warning")
+        if not name or not classname or not category or category not in categories or price < 1 or max_quantity < 1 or max_quantity > 30:
+            flash("Enter a name, choose a category, enter the child vehicle classname, a positive price and reset limit from 1–30.", "warning")
             return redirect(url_for("dayz_rentals"))
         if not xml_values["event_name"]:
             flash("Enter the event name for the Events Injector template.", "warning")
