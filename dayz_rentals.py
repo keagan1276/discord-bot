@@ -278,7 +278,7 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
         if event is None:
             raise ValueError(f"Rental event {event_name} is missing from events.xml")
         marker_found = bool(re.search(
-            r"<!--[\\s\\S]*?\\bOrder\\s*:\\s*" + re.escape(order_id) + r"\\b[\\s\\S]*?-->",
+            r"<!--[\s\S]*?\bOrder\s*:\s*" + re.escape(order_id) + r"\\b[\\s\\S]*?-->",
             spawns_text, re.IGNORECASE
         ))
         if not marker_found:
@@ -596,7 +596,7 @@ def _expiry_snapshot(events_text, spawns_text, purchase, registry):
             "child_max": child.get("max") if child is not None else None,
         }
     marker_present = bool(re.search(
-        r"<!--[\\s\\S]*?\\bOrder\\s*:\\s*" + re.escape(order_id) + r"\\b[\\s\\S]*?-->",
+        r"<!--[\s\S]*?\bOrder\s*:\s*" + re.escape(order_id) + r"\\b[\\s\\S]*?-->",
         spawns_text, re.IGNORECASE
     ))
     key = str(purchase.get("event_key", ""))
@@ -631,7 +631,7 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
         # Prefer the exact XML pair saved with each purchase. Re-discovering
         # at expiry can select a different mission after a map/path change.
         saved_pairs = []
-        for purchase in active:
+        for purchase in active + pending_cleanup:
             pair = (registry.get("xml_paths") or {}).get(str(purchase.get("order_id")))
             if isinstance(pair, (list, tuple)) and len(pair) == 2 and all(
                 isinstance(value, str) and value.strip() for value in pair
@@ -703,7 +703,9 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
                         "event_removed": cleanup_before["event_present"] and not cleanup_after["event_present"],
                         "spawn_marker_removed": cleanup_before["rental_spawn_marker_present"] and not cleanup_after["rental_spawn_marker_present"],
                         "cleanup_mode": (
-                            "event_and_spawn_already_absent_reconciled"
+                            "cleanup_armed_for_central_economy"
+                            if purchase.get("cleanup_pending")
+                            else "event_and_spawn_already_absent_reconciled"
                             if not cleanup_before["event_present"] and not cleanup_before["rental_spawn_marker_present"]
                             else "event_removed"
                             if cleanup_before["event_present"] and not cleanup_after["event_present"]
