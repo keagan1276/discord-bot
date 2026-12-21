@@ -4079,7 +4079,10 @@ def dayz_shop():
     catalog = catalogue_response.get("categories", {})
     categories = sorted(category for category in (set(catalog.keys()) | set(shop_settings.get("categories", [])) | {str(i.get("category", "")) for i in shop.get("items", [])}) if str(category).strip() and str(category).casefold() != "rentals")
     roles_response = bot_api_get(f"/api/guild/{guild_id}/roles") or []
-    roles = [role for role in roles_response if isinstance(role, dict) and not role.get("managed") and str(role.get("id", "")).isdigit()]
+    roles = sorted(
+        [role for role in roles_response if isinstance(role, dict) and str(role.get("id", "")).isdigit() and str(role.get("name", "")).strip()],
+        key=lambda role: str(role.get("name", "")).casefold(),
+    )
     return render_template(
         "dayz/shop.html", dayz=settings, shop=shop,
         shop_settings=shop_settings, categories=categories,
