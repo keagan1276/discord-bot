@@ -3983,16 +3983,16 @@ def dayz_shop():
                 stock = int(request.form.get("stock", "-1"))
             except ValueError:
                 flash("Price and stock must be whole numbers.", "warning")
-                return redirect(url_for("dayz_shop"))
+                return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
             if not key or price < 1 or stock < -1:
                 flash("Choose an item and enter a valid price and stock (-1 means unlimited).", "warning")
-                return redirect(url_for("dayz_shop"))
+                return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
             item_type = "pack" if request.form.get("item_type") == "pack" else "single"
             classname = request.form.get("class_name", "").strip()
             display_name = request.form.get("display_name", "").strip()[:100]
             if not key or not display_name:
                 flash("Choose a catalogue item or enter a pack name.", "warning")
-                return redirect(url_for("dayz_shop"))
+                return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
             if item_type == "pack":
                 try:
                     components = json.loads(request.form.get("components", "[]"))
@@ -4000,18 +4000,18 @@ def dayz_shop():
                     components = []
                 if not isinstance(components, list) or not components:
                     flash("A pack must contain at least one catalogue item.", "warning")
-                    return redirect(url_for("dayz_shop"))
+                    return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
                 category = request.form.get("pack_category", "").strip()[:80]
                 if not category:
                     flash("Choose a category for this kit pack.", "warning")
-                    return redirect(url_for("dayz_shop"))
+                    return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
                 classname = "PACK"
             else:
                 category = request.form.get("category", "General").strip()[:80]
                 components = []
                 if not classname or classname == "PACK":
                     flash("Select an item from the DayZ catalogue.", "warning")
-                    return redirect(url_for("dayz_shop"))
+                    return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
             role_id = request.form.get("role_id", "").strip()
             image_data = ""
             image_file = request.files.get("pack_image")
@@ -4019,11 +4019,11 @@ def dayz_shop():
                 import base64
                 if not str(image_file.mimetype or "").lower().startswith("image/"):
                     flash("Please choose an image file.", "warning")
-                    return redirect(url_for("dayz_shop"))
+                    return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
                 image_bytes = image_file.read(1_500_001)
                 if len(image_bytes) > 1_500_000:
                     flash("Pack images must be 1.5 MB or smaller.", "warning")
-                    return redirect(url_for("dayz_shop"))
+                    return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
                 image_data = "data:" + image_file.mimetype + ";base64," + base64.b64encode(image_bytes).decode("ascii")
             item = {
                 "key": key, "type": item_type, "classname": classname, "name": display_name,
@@ -4038,19 +4038,19 @@ def dayz_shop():
                 items[items.index(prior)] = item
             else:
                 items.append(item)
-            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items})
+            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items, "dayz_server_id": profile_id})
             flash("Shop item saved." if result.get("ok") else result.get("error", "Could not save item."), "success" if result.get("ok") else "warning")
         elif action == "delete_item":
             key = request.form.get("key", "")
             items = [i for i in items if str(i.get("key")) != key]
-            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items})
+            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items, "dayz_server_id": profile_id})
             flash("Shop item deleted." if result.get("ok") else result.get("error", "Could not delete item."), "success" if result.get("ok") else "warning")
         elif action in {"deliver_order", "refund_order"}:
             order_id = request.form.get("order_id", "").strip()
             operation = "deliver" if action == "deliver_order" else "refund"
-            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop/orders/{order_id}", {"action": operation})
+            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop/orders/{order_id}", {"action": operation, "dayz_server_id": profile_id})
             flash(("Order marked delivered." if operation == "deliver" else "Order refunded.") if result.get("ok") else result.get("error", "Could not update order."), "success" if result.get("ok") else "warning")
-        return redirect(url_for("dayz_shop"))
+        return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
 
     response = bot_api_get(f"/api/dashboard/dayz/{guild_id}/shop?dayz_server_id={profile_id}") or {}
     catalogue_response = bot_api_get("/api/dashboard/dayz/shop/catalog") or {}
