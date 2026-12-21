@@ -4017,6 +4017,13 @@ def dayz_rental_logs():
         timeout=20,
     )
     logs = result.get("logs", []) if isinstance(result, dict) and result.get("ok") else []
+    for item in logs:
+        try:
+            item["timestamp_display"] = datetime.fromtimestamp(
+                float(item.get("timestamp", 0) or 0), tz=timezone.utc
+            ).strftime("%Y-%m-%d %H:%M:%S")
+        except (TypeError, ValueError, OSError):
+            item["timestamp_display"] = "Unknown"
     rentals = result.get("rentals", []) if isinstance(result, dict) and result.get("ok") else []
     error = "" if isinstance(result, dict) and result.get("ok") else (result or {}).get("error", "Could not load rental logs.")
     return render_template(
