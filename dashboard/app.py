@@ -379,6 +379,7 @@ def protect_dashboard():
         "logs",
         "dayz_rotator",
         "dayz_rentals",
+        "dayz_rental_logs",
         "ai_roast",
         "server_builder",
     }
@@ -4001,6 +4002,26 @@ def dayz_rentals():
         rentals=rentals,
         categories=categories,
         dayz_tab="rentals",
+    )
+
+
+@app.route("/integrations/dayz/rental-logs", methods=["GET"])
+def dayz_rental_logs():
+    guild_id, settings = require_dayz_guild()
+    if not guild_id:
+        return redirect(url_for("servers"))
+    profile_id = str(request.args.get("dayz_server_id") or settings.get("dayz_server_id") or "legacy-default")
+    result = _bot_api_request(
+        "GET",
+        f"/api/dashboard/dayz/{guild_id}/rental-logs?dayz_server_id={profile_id}&limit=500",
+        timeout=20,
+    )
+    logs = result.get("logs", []) if isinstance(result, dict) and result.get("ok") else []
+    rentals = result.get("rentals", []) if isinstance(result, dict) and result.get("ok") else []
+    error = "" if isinstance(result, dict) and result.get("ok") else (result or {}).get("error", "Could not load rental logs.")
+    return render_template(
+        "dayz/rental_logs.html", dayz=settings, logs=logs, rentals=rentals,
+        file_error=error, profile_id=profile_id, dayz_tab="rental_logs",
     )
 
 
