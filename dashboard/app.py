@@ -323,6 +323,8 @@ def protect_dashboard():
         "dayz_tool",
         "dayz_showcase",
         "dayz_build_request",
+        "dayz_help",
+        "dayz_help_chat",
         "member_portal",
         "admin_dashboard",
         "login",
@@ -1295,6 +1297,33 @@ def dayz_services():
 @app.route("/showcase")
 def dayz_showcase():
     return render_template("dayz_site.html", page="showcase", title="Showcase", year=datetime.now(timezone.utc).year)
+
+
+@app.route("/help")
+def dayz_help():
+    return render_template("dayz_site.html", page="help", title="Help", year=datetime.now(timezone.utc).year)
+
+
+@app.route("/api/dayz-help/chat", methods=["POST"])
+def dayz_help_chat():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "error": "Send a valid message."}), 400
+    message = str(payload.get("message", "")).strip()
+    if not message or len(message) > 2000:
+        return jsonify({"ok": False, "error": "Your message must be between 1 and 2,000 characters."}), 400
+    history = payload.get("history", [])
+    safe_history = []
+    if isinstance(history, list):
+        for item in history[-8:]:
+            if isinstance(item, dict) and item.get("role") in {"user", "assistant"}:
+                content = str(item.get("content", "")).strip()
+                if content:
+                    safe_history.append({"role": item["role"], "content": content[:1500]})
+    result = bot_api_post("/api/dashboard/support-chat", {"message": message, "history": safe_history})
+    if not isinstance(result, dict) or not result.get("ok"):
+        return jsonify({"ok": False, "error": (result or {}).get("error", "The AI guide is temporarily unavailable."), "discord_url": "https://discord.gg/9eWMEwxruC"}), 502
+    return jsonify({"ok": True, "reply": str(result.get("reply", "")).strip()})
 
 
 @app.route("/request", methods=["GET", "POST"])
