@@ -3611,9 +3611,27 @@ def dayz_connection():
             new_profile.pop("id", None)
             new_profile.pop("dayz_server_id", None)
             result = bot_api_post(f"/api/dashboard/dayz/{gid}/servers", {"action": "create", "profile": new_profile})
-            flash("DayZ server profile added." if result.get("ok") else result.get("error", "Could not add the DayZ server profile."), "success" if result.get("ok") else "warning")
+            if result.get("ok") and result.get("profile_id") and s.get("nitrado_api_token") and s.get("nitrado_service_id"):
+                paired = bot_api_post(f"/api/dashboard/dayz/{gid}/servers", {
+                    "action": "discover_xml", "profile_id": result["profile_id"]
+                })
+                if paired.get("ok"):
+                    flash("DayZ server profile added; mission XML files paired to the selected map.", "success")
+                else:
+                    flash("Server profile added, but mission XML pairing failed: " + paired.get("error", "Unknown error"), "warning")
+            else:
+                flash("DayZ server profile added." if result.get("ok") else result.get("error", "Could not add the DayZ server profile."), "success" if result.get("ok") else "warning")
             return redirect(url_for("dayz_connection"))
-        save_dayz_settings(s)
+        save_result = save_dayz_settings(s)
+        profile_id = str(s.get("id") or s.get("dayz_server_id") or "").strip()
+        if save_result and save_result.get("ok") and profile_id and s.get("nitrado_api_token") and s.get("nitrado_service_id"):
+            discovered = bot_api_post(f"/api/dashboard/dayz/{gid}/servers", {
+                "action": "discover_xml", "profile_id": profile_id
+            })
+            if discovered.get("ok"):
+                flash("DayZ map saved and its events.xml / cfgeventspawns.xml files were paired.", "success")
+            else:
+                flash("Map settings were saved, but the mission XML pairing could not be confirmed: " + discovered.get("error", "Unknown error"), "warning")
         return redirect(url_for("dayz_connection"))
     return render_template("dayz/connection.html",dayz=s,profiles=profiles,dayz_tab="connection")
 
