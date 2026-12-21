@@ -88,7 +88,7 @@
     <label><input type="checkbox" name="enabled" checked> Available for purchase</label>
     <div style="grid-column:1/-1"><button type="submit">Create pack</button></div>
   </form>
-  <p class="integration-help" style="margin-top:14px">Server assignment: this pack is saved to the currently selected Discord community and its connected DayZ server, <strong>{{ dayz.server_name or 'DayZ server not named' }}</strong>. Separate DayZ server profiles are not yet available in the current shop backend, so this form does not offer a misleading server selector.</p>
+  <p class="integration-help" style="margin-top:14px">This pack will be stored in <strong>{{ selected_dayz.server_name or 'the selected DayZ server' }}</strong> under the selected Discord community.</p>
 </section>
 <section id="shop-catalogue" class="integration-panel">
   <input id="shop-listing-search" type="search" placeholder="Search listings by name, category or item code…" aria-label="Search shop listings">
