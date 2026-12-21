@@ -3,12 +3,12 @@
 <style>
 .rental-admin{display:grid;gap:18px}.rental-hero,.rental-panel{padding:20px;border:1px solid rgba(255,255,255,.12);border-radius:16px;background:rgba(15,25,35,.76)}
 .rental-hero{background:linear-gradient(135deg,rgba(75,48,25,.45),rgba(17,27,38,.96))}
-.rental-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-.rental-grid label{display:grid;gap:6px}.rental-grid input,.rental-grid textarea{width:100%;box-sizing:border-box}
-.rental-template{padding:16px 0;border-top:1px solid rgba(255,255,255,.1)}
-.rental-template h3{margin:0 0 6px}.rental-maps{display:flex;gap:12px;flex-wrap:wrap}.rental-maps label{display:flex;align-items:center;gap:5px}
+.rental-grid{display:grid;grid-template-columns:1fr;gap:12px}.rental-grid>label{display:grid;gap:6px}.rental-grid input,.rental-grid textarea{box-sizing:border-box}
+.rental-template{padding:16px 0;border-top:1px solid rgba(255,255,255,.1)}.rental-template h3{margin:0 0 6px}
+.rental-maps{display:flex;gap:12px;flex-wrap:wrap}.rental-maps label{display:flex;align-items:center;gap:5px}
 .rental-note{padding:13px;border-left:3px solid #d5a65b;background:rgba(213,166,91,.09);border-radius:8px}
-.rental-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rental-xml{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:9px;margin:12px 0}.rental-xml label{display:grid;gap:4px;font-size:12px;color:#d8dee4}.rental-xml input{width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding:7px 8px!important;font-size:13px!important}.rental-subhead{margin:18px 0 6px;font-size:14px;color:#d5a65b}.rental-flags{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0}.rental-flags label{display:flex;gap:6px;align-items:center;font-size:12px}
+.rental-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.xml-editor{display:grid;gap:7px;margin:12px 0;font-family:monospace}.xml-line{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;white-space:nowrap;min-height:30px}.xml-line input{width:110px;max-width:32vw;padding:5px 7px!important;font-family:monospace;font-size:13px!important}.xml-indent{padding-left:24px}.xml-flags{font-family:monospace;white-space:normal}.xml-price{margin-top:18px;max-width:240px}.xml-price input{width:100%}
 </style>
 <div class="rental-admin">
   <section class="rental-hero">
@@ -22,24 +22,28 @@
     <h2>Create a rental template</h2>
     <form method="post" class="rental-grid">
       <input type="hidden" name="action" value="save">
-      <label>Rental display name<input name="name" maxlength="100" required placeholder="e.g. Offroad Rental"></label>
-      <label>Vehicle classname<input name="classname" maxlength="120" required placeholder="Offroad_02"></label>
+      <label>Rental display name<input name="name" maxlength="100" required placeholder="e.g. Box Rental"></label>
       <label>Maximum quantity per order<input type="number" name="max_quantity" min="1" max="10" value="5" required></label>
       <label>Description<input name="description" maxlength="500" placeholder="Rental details and conditions"></label>
-      <div style="grid-column:1/-1">
-        <h3 class="rental-subhead">Events Injector XML values</h3>
-        <div class="rental-xml">
-          <label>Event name<input name="xml_event_name" value="box" required></label>
-          <label>Nominal<input name="xml_nominal" value="box"></label><label>Min<input name="xml_min" value="box"></label><label>Max<input name="xml_max" value="21"></label>
-          <label>Lifetime<input name="xml_lifetime" value="38800"></label><label>Restock<input name="xml_restock" value="box"></label>
-          <label>Safe radius<input name="xml_saferadius" value="box"></label><label>Distance radius<input name="xml_distanceradius" value="box"></label><label>Cleanup radius<input name="xml_cleanupradius" value="box"></label>
-          <label>Position<input name="xml_position" value="box"></label><label>Limit<input name="xml_limit" value="box"></label><label>Active<input name="xml_active" value="box"></label>
+      <div>
+        <h3>Events Injector XML</h3>
+        <div class="xml-editor">
+          <div class="xml-line">&lt;event name="<input name="xml_event_name" required aria-label="Event name">"&gt;</div>
+          {% for key in ['nominal','min','max','lifetime','restock','saferadius','distanceradius','cleanupradius'] %}
+            <div class="xml-line">&nbsp;&nbsp;&lt;{{ key }}&gt;<input name="xml_{{ key }}" value="{{ '21' if key == 'max' else ('38800' if key == 'lifetime' else '') }}" aria-label="{{ key }}">&lt;/{{ key }}&gt;</div>
+          {% endfor %}
+          <div class="xml-line">&nbsp;&nbsp;&lt;flags deletable="0" init_random="0" remove_damaged="1" /&gt;</div>
+          {% for key in ['position','limit'] %}
+            <div class="xml-line">&nbsp;&nbsp;&lt;{{ key }}&gt;<input name="xml_{{ key }}" aria-label="{{ key }}">&lt;/{{ key }}&gt;</div>
+          {% endfor %}
+          <div class="xml-line">&nbsp;&nbsp;&lt;active&gt;<input name="xml_active" value="1" aria-label="active">&lt;/active&gt;</div>
+          <div class="xml-line">&nbsp;&nbsp;&lt;children&gt;</div>
+          <div class="xml-line xml-indent">&lt;child lootmax="<input name="xml_child_lootmax" value="0" aria-label="lootmax">" lootmin="<input name="xml_child_lootmin" value="0" aria-label="lootmin">" max="<input name="xml_child_max" aria-label="child max">" min="<input name="xml_child_min" aria-label="child min">" type="<input name="xml_child_type" aria-label="child type">" /&gt;</div>
+          <div class="xml-line">&nbsp;&nbsp;&lt;/children&gt;</div>
+          <div class="xml-line">&lt;/event&gt;</div>
         </div>
-        <div class="rental-flags"><label><input type="checkbox" name="xml_deletable"> Deletable</label><label><input type="checkbox" name="xml_init_random"> Init random</label><label><input type="checkbox" name="xml_remove_damaged" checked> Remove damaged</label></div>
-        <h4 class="rental-subhead">Child entry</h4>
-        <div class="rental-xml"><label>Loot max<input name="xml_child_lootmax" value="0"></label><label>Loot min<input name="xml_child_lootmin" value="0"></label><label>Child max<input name="xml_child_max" value="box"></label><label>Child min<input name="xml_child_min" value="box"></label><label>Child type<input name="xml_child_type" value="box" required></label></div>
       </div>
-      <label>Price per reset (coins)<input type="number" name="price_per_reset" min="1" step="1" required placeholder="e.g. 500"></label>
+      <label class="xml-price">Price per reset (coins)<input type="number" name="price_per_reset" min="1" step="1" required placeholder="Enter price"></label>
       <div>
         <strong>Supported maps</strong>
         <div class="rental-maps">
@@ -61,27 +65,28 @@
           <input type="hidden" name="action" value="save">
           <input type="hidden" name="rental_id" value="{{ rental.id }}">
           <label>Display name<input name="name" maxlength="100" required value="{{ rental.name }}"></label>
-          <label>Vehicle classname<input name="classname" maxlength="120" required value="{{ rental.classname }}"></label>
           <label>Maximum quantity per order<input type="number" name="max_quantity" min="1" max="10" required value="{{ rental.max_quantity }}"></label>
           <label>Description<input name="description" maxlength="500" value="{{ rental.description }}"></label>
-          <div style="grid-column:1/-1">
-            <h3 class="rental-subhead">Events Injector XML values</h3>
-            {% set x = rental.get('event_xml', {}) %}
-            <div class="rental-xml">
-              <label>Event name<input name="xml_event_name" value="{{ x.get('event_name', 'box') }}" required></label>
-              {% for key, default in [('nominal','box'),('min','box'),('max','21'),('lifetime','38800'),('restock','box'),('saferadius','box'),('distanceradius','box'),('cleanupradius','box'),('position','box'),('limit','box'),('active','box')] %}
-                <label>{{ key|capitalize }}<input name="xml_{{ key }}" value="{{ x.get(key, default) }}"></label>
+          {% set x = rental.get('event_xml', {}) %}
+          <div>
+            <h3>Events Injector XML</h3>
+            <div class="xml-editor">
+              <div class="xml-line">&lt;event name="<input name="xml_event_name" value="{{ x.get('event_name','') }}" required aria-label="Event name">"&gt;</div>
+              {% for key, default in [('nominal',''),('min',''),('max','21'),('lifetime','38800'),('restock',''),('saferadius',''),('distanceradius',''),('cleanupradius','')] %}
+                <div class="xml-line">&nbsp;&nbsp;&lt;{{ key }}&gt;<input name="xml_{{ key }}" value="{{ x.get(key,default) }}" aria-label="{{ key }}">&lt;/{{ key }}&gt;</div>
               {% endfor %}
-            </div>
-            <div class="rental-flags"><label><input type="checkbox" name="xml_deletable" {% if rental.get('deletable', false) %}checked{% endif %}> Deletable</label><label><input type="checkbox" name="xml_init_random" {% if rental.get('init_random', false) %}checked{% endif %}> Init random</label><label><input type="checkbox" name="xml_remove_damaged" {% if rental.get('remove_damaged', true) %}checked{% endif %}> Remove damaged</label></div>
-            <h4 class="rental-subhead">Child entry</h4>
-            <div class="rental-xml">
-              {% for key, default in [('child_lootmax','0'),('child_lootmin','0'),('child_max','box'),('child_min','box'),('child_type','box')] %}
-                <label>{{ key|replace('child_','')|replace('_',' ')|capitalize }}<input name="xml_{{ key }}" value="{{ x.get(key, default) }}" required></label>
+              <div class="xml-line">&nbsp;&nbsp;&lt;flags deletable="0" init_random="0" remove_damaged="1" /&gt;</div>
+              {% for key in ['position','limit'] %}
+                <div class="xml-line">&nbsp;&nbsp;&lt;{{ key }}&gt;<input name="xml_{{ key }}" value="{{ x.get(key,'') }}" aria-label="{{ key }}">&lt;/{{ key }}&gt;</div>
               {% endfor %}
+              <div class="xml-line">&nbsp;&nbsp;&lt;active&gt;<input name="xml_active" value="{{ x.get('active','1') }}" aria-label="active">&lt;/active&gt;</div>
+              <div class="xml-line">&nbsp;&nbsp;&lt;children&gt;</div>
+              <div class="xml-line xml-indent">&lt;child lootmax="<input name="xml_child_lootmax" value="{{ x.get('child_lootmax','0') }}" aria-label="lootmax">" lootmin="<input name="xml_child_lootmin" value="{{ x.get('child_lootmin','0') }}" aria-label="lootmin">" max="<input name="xml_child_max" value="{{ x.get('child_max','') }}" aria-label="child max">" min="<input name="xml_child_min" value="{{ x.get('child_min','') }}" aria-label="child min">" type="<input name="xml_child_type" value="{{ x.get('child_type','') }}" aria-label="child type">" /&gt;</div>
+              <div class="xml-line">&nbsp;&nbsp;&lt;/children&gt;</div>
+              <div class="xml-line">&lt;/event&gt;</div>
             </div>
           </div>
-          <label>Price per reset (coins)<input type="number" name="price_per_reset" min="1" required value="{{ rental.price_per_reset }}"></label>
+          <label class="xml-price">Price per reset (coins)<input type="number" name="price_per_reset" min="1" required value="{{ rental.price_per_reset }}"></label>
           <div>
             <strong>Maps</strong>
             <div class="rental-maps">
