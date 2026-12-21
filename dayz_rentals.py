@@ -195,6 +195,8 @@ def find_event_xml(config, dayz_sources):
     roots.extend([
         "dayzxb_missions/dayzOffline.enoch/db",
         "/dayzxb_missions/dayzOffline.enoch/db",
+        "dayzxb_missions/dayzOffline.enoch",
+        "/dayzxb_missions/dayzOffline.enoch",
     ])
     try:
         bookmarks = dayz_sources._api_file_bookmarks(config)
@@ -212,7 +214,8 @@ def find_event_xml(config, dayz_sources):
     roots = list(dict.fromkeys(root for root in roots if root))
 
     # Nitrado can return the same file from overlapping bookmark roots. Deduplicate
-    # by normalized full path, then pair files only when they share a directory.
+    # by normalized full path. In this mission, events.xml is under db/ while
+    # cfgeventspawns.xml is in the mission root one directory above.
     candidates = {"events.xml": set(), "cfgeventspawns.xml": set()}
     search_errors = []
     for root in roots:
@@ -231,9 +234,13 @@ def find_event_xml(config, dayz_sources):
     pairs = []
     for events_path in sorted(candidates["events.xml"]):
         parent = posixpath.dirname(events_path)
-        spawn_path = posixpath.join(parent, "cfgeventspawns.xml")
-        if spawn_path in candidates["cfgeventspawns.xml"]:
-            pairs.append((events_path, spawn_path))
+        possible_spawn_paths = {
+            posixpath.join(parent, "cfgeventspawns.xml"),
+            posixpath.join(posixpath.dirname(parent), "cfgeventspawns.xml"),
+        }
+        for spawn_path in sorted(possible_spawn_paths):
+            if spawn_path in candidates["cfgeventspawns.xml"]:
+                pairs.append((events_path, spawn_path))
     if len(pairs) == 1:
         return pairs[0]
     if len(pairs) > 1:
@@ -249,7 +256,7 @@ def find_event_xml(config, dayz_sources):
     if bookmark_error:
         detail += " Bookmark lookup: " + bookmark_error
     raise RuntimeError(
-        "Could not find both DayZ mission XML files in the same Nitrado folder. "
+        "Could not find the DayZ mission XML files in the expected mission locations. "
         + " ".join(found) + ". Checked: " + ", ".join(roots[:8]) + "." + detail
     )
 
