@@ -173,7 +173,7 @@ const profileSelect=document.getElementById("shop-dayz-server-select");
 if(profileSelect)profileSelect.addEventListener("change",()=>{window.location.href="/integrations/dayz/shop?dayz_server_id="+encodeURIComponent(profileSelect.value);});
 document.getElementById("dayz-shop-add-form").addEventListener("submit",event=>{
  const title=packName.value.trim(),category=packCategory.value.trim();
- const components=[...packRows.querySelectorAll(".shop-pack-row")].map(row=>{const selects=row.querySelectorAll("select");const item=selects[1];const selected=item.selectedOptions[0];return {classname:item.value,name:selected?selected.dataset.name:"",quantity:row.querySelector('input[type="number"]').value};}).filter(c=>c.classname);
+ const components=[...packRows.querySelectorAll(".shop-pack-row")].map(row=>{const selects=row.querySelectorAll("select");const item=selects[0];const selected=item.selectedOptions[0];return {classname:item.value,name:selected?selected.dataset.name:"",quantity:row.querySelector('input[type="number"]').value};}).filter(c=>c.classname);
  if(!title||!category||!components.length||components.some(c=>!c.name||!Number.isInteger(Number(c.quantity))||Number(c.quantity)<1||Number(c.quantity)>99)){event.preventDefault();alert("Enter a pack name and category, then add at least one valid vanilla item with a quantity from 1 to 99.");return;}
  const slug=title.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"custom-pack";keyInput.value="pack:"+slug+"-"+Date.now().toString(36);nameInput.value=title;componentsInput.value=JSON.stringify(components);
 });
