@@ -263,8 +263,13 @@ def find_event_xml(config, dayz_sources):
     selected_map = str(config.get("map_name") or config.get("dayz_map") or "").strip().casefold()
     aliases = {
         "chernarusplus": ("chernarusplus", "chernarus", "chernarus plus", "cherno"),
+        "chernarus+": ("chernarusplus", "chernarus", "chernarus plus", "cherno"),
+        "livonia": ("enoch", "livonia"),
         "enoch": ("enoch", "livonia"),
         "sakhal": ("sakhal",),
+        "nasdara": ("nasdara", "badlands"),
+        "badlands": ("nasdara", "badlands"),
+        "badlands (nasdara)": ("nasdara", "badlands"),
         "namalsk": ("namalsk",),
         "deerisle": ("deerisle", "deer isle"),
         "panthera": ("panthera",),
