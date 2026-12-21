@@ -14,7 +14,7 @@
   <section class="rental-hero">
     <div class="dayz-shop-kicker">PIRATE MAN CODES · EVENTS INJECTOR</div>
     <h2>Rental Manager</h2>
-    <p>Create reusable rental products using the Events Injector event and child-entry fields. Small input boxes mirror the XML values, with the price per reset underneath.</p>
+    <p>Create reusable rental products using the Events Injector event and child-entry fields. All rental templates use the single server map selected under Connection settings.</p>
     <div class="rental-note"><strong>Setup stage:</strong> these templates are saved to this Discord server's DayZ settings. Live Nitrado XML injection, customer multi-rental checkout, reset counting and automatic vehicle cleanup are not enabled yet. No server files are changed by this page.</div>
   </section>
 
@@ -44,14 +44,6 @@
         </div>
       </div>
       <label class="xml-price">Price per reset (coins)<input type="number" name="price_per_reset" min="1" step="1" required placeholder="Enter price"></label>
-      <div>
-        <strong>Supported maps</strong>
-        <div class="rental-maps">
-          {% for map in ["Chernarus", "Livonia", "Sakhal", "Nasdara"] %}
-            <label><input type="checkbox" name="maps" value="{{ map }}" {% if map == dayz.get('map_name', 'Livonia') %}checked{% endif %}>{{ map }}</label>
-          {% endfor %}
-        </div>
-      </div>
       <label><span>Listing status</span><span><input type="checkbox" name="enabled" checked> Available in catalogue</span></label>
       <div><button type="submit">Save rental template</button></div>
     </form>
@@ -87,14 +79,6 @@
             </div>
           </div>
           <label class="xml-price">Price per reset (coins)<input type="number" name="price_per_reset" min="1" required value="{{ rental.price_per_reset }}"></label>
-          <div>
-            <strong>Maps</strong>
-            <div class="rental-maps">
-              {% for map in ["Chernarus", "Livonia", "Sakhal", "Nasdara"] %}
-                <label><input type="checkbox" name="maps" value="{{ map }}" {% if map in rental.maps %}checked{% endif %}>{{ map }}</label>
-              {% endfor %}
-            </div>
-          </div>
           <label><span>Status</span><span><input type="checkbox" name="enabled" {% if rental.enabled %}checked{% endif %}> Available</span></label>
           <div class="rental-actions">
             <button type="submit">Save changes</button>
