@@ -35,6 +35,7 @@ import posixpath
 import dayz_features
 import dayz_rotator
 import dayz_shop
+import dayz_rentals
 import dayz_profiles
 import dayz_sources
 from dayz_parser import parse_admin_log
@@ -992,6 +993,7 @@ DAYZ_PLAYERS_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_players.json")
 DAYZ_BOUNTIES_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_bounties.json")
 DAYZ_SHOP_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_shop.json")
 DAYZ_SPAWN_QUEUE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_spawn_queue.json")
+DAYZ_RENTALS_STATE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_event_rentals.json")
 DAYZ_PROFILES_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_profiles.json")
 XBOX_PLAYERS_FILE = os.path.join(DAYZ_DATA_DIR, "xbox_players.json")
 OPENXBL_API_KEY = os.getenv("OPENXBL_API_KEY", "").strip()
@@ -3001,6 +3003,63 @@ def member_dayz_shop_checkout(guild_id):
             _dz_add_money(guild_id, user_id, price)
             raise
         return jsonify({"ok": True, "order": order, "wallet": _dz_wallet_balance(guild_id, user_id)})
+    except (TypeError, ValueError, RuntimeError) as error:
+        return jsonify({"ok": False, "error": str(error)[:300]}), 400
+    except Exception as error:
+        return jsonify({"ok": False, "error": str(error)[:300]}), 500
+
+
+@app.route("/api/member/dayz/<guild_id>/rentals/checkout", methods=["POST"])
+def member_dayz_rental_checkout(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    user_id = str(payload.get("user_id", "")).strip()
+    rental_id = str(payload.get("rental_id", "")).strip()
+    profile_id = str(payload.get("dayz_server_id", "")).strip() or None
+    if not str(guild_id).isdigit() or not user_id.isdigit() or not rental_id:
+        return jsonify({"ok": False, "error": "Invalid rental checkout details."}), 400
+    config = _dz_config(guild_id, profile_id)
+    profile_id = str(config.get("id") or profile_id or "legacy-default")
+    template = next((r for r in config.get("rental_templates", [])
+                     if isinstance(r, dict) and str(r.get("id")) == rental_id and r.get("enabled")), None)
+    if not template:
+        return jsonify({"ok": False, "error": "That rental listing is no longer available."}), 404
+    try:
+        resets = int(payload.get("resets", 0))
+        x, z = float(payload.get("x")), float(payload.get("z"))
+        y = float(payload.get("y", 0) or 0)
+        max_resets = max(1, min(30, int(template.get("max_quantity", 5) or 5)))
+        if resets < 1 or resets > max_resets:
+            raise ValueError(f"Choose between 1 and {max_resets} server resets.")
+        map_size = int(config.get("map_size", 15360) or 15360)
+        if not (0 <= x <= map_size and 0 <= z <= map_size and -100 <= y <= 2000):
+            raise ValueError("Choose a valid spawn point within the server map.")
+        price = int(template.get("price_per_reset", 0)) * resets
+        if price <= 0:
+            raise ValueError("This rental has an invalid price.")
+        if not _dz_take_money(guild_id, user_id, price):
+            return jsonify({"ok": False, "error": "Your wallet does not have enough coins."}), 400
+        member = bot.get_guild(int(guild_id))
+        member = member.get_member(int(user_id)) if member else None
+        buyer_name = str(getattr(member, "display_name", "") or getattr(member, "name", "") or user_id)[:64]
+        order_id = secrets.token_hex(5).upper()
+        purchase = {
+            "order_id": order_id, "guild_id": str(guild_id), "server_id": profile_id,
+            "user_id": user_id, "buyer_name": buyer_name, "template_id": rental_id,
+            "rental_name": str(template.get("name", "DayZ rental"))[:100],
+            "x": round(x, 2), "y": round(y, 2), "z": round(z, 2),
+            "resets_total": resets, "resets_remaining": resets,
+            "price": price, "created_at": time.time(), "active": True,
+        }
+        try:
+            registry = dayz_rentals.load_state(DAYZ_RENTALS_STATE_FILE)
+            dayz_rentals.purchase_remote(config, template, purchase, registry, DAYZ_RENTALS_STATE_FILE, dayz_sources)
+        except Exception:
+            _dz_add_money(guild_id, user_id, price)
+            raise
+        return jsonify({"ok": True, "wallet": _dz_wallet_balance(guild_id, user_id),
+                        "rental": purchase, "message": f"Rental added to the DayZ event files for {resets} server reset(s)."})
     except (TypeError, ValueError, RuntimeError) as error:
         return jsonify({"ok": False, "error": str(error)[:300]}), 400
     except Exception as error:
