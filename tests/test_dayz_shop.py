@@ -216,5 +216,47 @@ class DayZShopTests(unittest.TestCase):
         self.assertEqual(dayz_shop.list_items(self.shop_path, 123)[0]["stock"], 1)
 
 
+    def test_shop_and_order_queues_are_isolated_between_dayz_profiles(self):
+        dayz_shop.save_shop(self.shop_path, 123, {"enabled": True}, [
+            {"key": "apple", "classname": "Apple", "name": "Apple", "category": "Food",
+             "price": 5, "stock": 2, "who_can_buy": "everyone"},
+        ], server_id="chernarus-profile")
+        dayz_shop.save_shop(self.shop_path, 123, {"enabled": True}, [
+            {"key": "bandage", "classname": "BandageDressing", "name": "Bandage",
+             "category": "Medical", "price": 10, "stock": 4, "who_can_buy": "everyone"},
+        ], server_id="livonia-profile")
+        chernarus_item = dayz_shop.list_items(
+            self.shop_path, 123, server_id="chernarus-profile"
+        )[0]
+        order = dayz_shop.create_order(
+            self.shop_path, self.queue_path, 123, 456, chernarus_item,
+            100, 5, 200, server_id="chernarus-profile"
+        )
+        self.assertEqual(
+            [item["key"] for item in dayz_shop.list_items(
+                self.shop_path, 123, server_id="livonia-profile"
+            )],
+            ["bandage"],
+        )
+        self.assertEqual(
+            dayz_shop.list_orders(
+                self.queue_path, 123, server_id="livonia-profile"
+            ),
+            [],
+        )
+        self.assertEqual(
+            dayz_shop.list_orders(
+                self.queue_path, 123, server_id="chernarus-profile"
+            )[0]["id"],
+            order["id"],
+        )
+        self.assertEqual(
+            dayz_shop.get_shop(
+                self.shop_path, 123, "livonia-profile"
+            )["items"][0]["stock"],
+            4,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
