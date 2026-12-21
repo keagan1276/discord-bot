@@ -3979,7 +3979,21 @@ def dayz_shop():
         shop_settings = dict(current_shop.get("settings", {}))
         items = list(current_shop.get("items", []))
 
-        if action == "save_settings":
+        if action == "add_category":
+            new_category = request.form.get("new_category", "").strip()[:80]
+            saved_categories = list(shop_settings.get("categories", []))
+            if not new_category:
+                flash("Enter a category name first.", "warning")
+            elif any(str(value).casefold() == new_category.casefold() for value in saved_categories):
+                flash("That category already exists.", "warning")
+            elif len(saved_categories) >= 30:
+                flash("You can save up to 30 shop categories.", "warning")
+            else:
+                saved_categories.append(new_category)
+                shop_settings["categories"] = saved_categories
+                result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items, "dayz_server_id": profile_id})
+                flash("Category saved." if result.get("ok") else result.get("error", "Could not save category."), "success" if result.get("ok") else "warning")
+        elif action == "save_settings":
             shop_settings["enabled"] = "shop_enabled" in request.form
             shop_settings["title"] = request.form.get("shop_title", "DayZ Online Shop").strip()[:100]
             shop_settings["description"] = request.form.get("shop_description", "").strip()[:500]
@@ -4079,9 +4093,11 @@ def dayz_shop():
     catalog = catalogue_response.get("categories", {})
     categories = sorted(category for category in (set(catalog.keys()) | set(shop_settings.get("categories", [])) | {str(i.get("category", "")) for i in shop.get("items", [])}) if str(category).strip() and str(category).casefold() != "rentals")
     roles_response = bot_api_get(f"/api/guild/{guild_id}/roles") or []
+    if isinstance(roles_response, dict):
+        roles_response = roles_response.get("roles", [])
     roles = sorted(
-        [role for role in roles_response if isinstance(role, dict) and str(role.get("id", "")).isdigit() and str(role.get("name", "")).strip()],
-        key=lambda role: str(role.get("name", "")).casefold(),
+        [{"id": str(role.get("id", "")), "name": str(role.get("name", "")).strip()} for role in roles_response if isinstance(role, dict) and str(role.get("id", "")).isdigit() and str(role.get("name", "")).strip()],
+        key=lambda role: role["name"].casefold(),
     )
     return render_template(
         "dayz/shop.html", dayz=settings, shop=shop,
