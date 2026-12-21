@@ -445,6 +445,16 @@ def purchase_remote(config, template, purchase, registry, state_path, dayz_sourc
         _write_verified(config, paths, before, after, dayz_sources)
         updated.setdefault("xml_paths", {})[str(purchase["order_id"])] = list(paths)
         _save_state(state_path, updated)
+        record_log(
+            state_path, purchase.get("guild_id"), purchase.get("server_id"),
+            purchase.get("order_id"), purchase.get("buyer_name"),
+            purchase.get("event_name") or (template.get("event_xml") or {}).get("event_name"),
+            "purchase_created", "success",
+            "Rental purchased; both event and spawn XML files were written and read-back verified.",
+            {"files_verified": [posixpath.basename(path) for path in paths],
+             "x": purchase.get("x"), "z": purchase.get("z"),
+             "resets_purchased": purchase.get("resets_remaining")},
+        )
         return purchase
 
 
@@ -463,6 +473,37 @@ def load_state(path):
         return value if isinstance(value, dict) else {"purchases": [], "baselines": {}}
     except (OSError, ValueError):
         return {"purchases": [], "baselines": {}}
+
+
+def record_log(path, guild_id, server_id, order_id="", buyer_name="", event_name="",
+               action="info", status="info", message="", details=None):
+    """Append a bounded, durable audit entry for the Rental Logs dashboard."""
+    with _LOCK:
+        state = load_state(path)
+        logs = state.setdefault("audit_logs", [])
+        logs.append({
+            "timestamp": time.time(), "guild_id": str(guild_id or ""),
+            "server_id": str(server_id or "legacy-default"),
+            "order_id": str(order_id or ""),
+            "buyer_name": str(buyer_name or "Unknown player")[:100],
+            "event_name": str(event_name or "")[:120],
+            "action": str(action or "info")[:80], "status": str(status or "info")[:24],
+            "message": str(message or "")[:1000],
+            "details": details if isinstance(details, dict) else {},
+        })
+        state["audit_logs"] = logs[-1500:]
+        _save_state(path, state)
+
+
+def list_logs(path, guild_id, server_id=None, limit=250):
+    state = load_state(path)
+    rows = [
+        row for row in state.get("audit_logs", [])
+        if isinstance(row, dict) and str(row.get("guild_id")) == str(guild_id)
+        and (not server_id or str(row.get("server_id")) == str(server_id))
+    ]
+    rows.sort(key=lambda row: float(row.get("timestamp", 0) or 0), reverse=True)
+    return rows[:max(1, min(int(limit or 250), 1000))]
 
 
 def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, guild_id="", server_id=""):
@@ -484,6 +525,8 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
                   paths[1]: dayz_sources._api_download_file(config, paths[1])}
         events_text, spawns_text = before[paths[0]], before[paths[1]]
         expired = []
+        activated = []
+        decremented = []
         for purchase in active:
             # The first reset after purchase is the activation reset: the vehicle
             # spawns in and remains available for its full cycle. Later resets
@@ -491,14 +534,34 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
             if not purchase.get("started", False):
                 purchase["started"] = True
                 purchase["started_at_reset"] = str(restart_id)
+                activated.append(purchase)
                 continue
             purchase["resets_remaining"] = max(0, int(purchase.get("resets_remaining", 0)) - 1)
+            decremented.append(purchase)
             if purchase["resets_remaining"] == 0:
                 events_text, spawns_text, registry = expire_purchase(
                     events_text, spawns_text, purchase, registry
                 )
                 expired.append(purchase["order_id"])
         _write_verified(config, paths, before, {paths[0]: events_text, paths[1]: spawns_text}, dayz_sources)
+        for purchase in activated:
+            record_log(state_path, guild_id, server_id, purchase.get("order_id"),
+                purchase.get("buyer_name"), purchase.get("event_name"), "activated", "success",
+                "First reset detected; rental activated and full purchased duration remains.",
+                {"restart_id": str(restart_id), "resets_remaining": purchase.get("resets_remaining")})
+        for purchase in decremented:
+            if purchase.get("order_id") not in expired:
+                record_log(state_path, guild_id, server_id, purchase.get("order_id"),
+                    purchase.get("buyer_name"), purchase.get("event_name"), "reset_counted", "success",
+                    "Server reset counted against this rental.",
+                    {"restart_id": str(restart_id), "resets_remaining": purchase.get("resets_remaining")})
+        for purchase in active:
+            if purchase.get("order_id") in expired:
+                record_log(state_path, guild_id, server_id, purchase.get("order_id"),
+                    purchase.get("buyer_name"), purchase.get("event_name"), "expired", "success",
+                    "Rental expired; events.xml and cfgeventspawns.xml were read back and verified.",
+                    {"restart_id": str(restart_id),
+                     "files_verified": [posixpath.basename(path) for path in paths]})
         markers[marker_key] = restart_id
         _save_state(state_path, registry)
         return {"expired": expired, "skipped": False}
