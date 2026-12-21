@@ -18,7 +18,7 @@ os.environ.setdefault(
 from dotenv import load_dotenv
 load_dotenv()
 import re
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_file
 from threading import Thread, Lock
 from discord.ext import tasks
 import secrets
@@ -37,6 +37,7 @@ import dayz_rotator
 import dayz_shop
 import dayz_rentals
 import dayz_profiles
+import dayz_adm_archive
 import dayz_sources
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
@@ -994,6 +995,7 @@ DAYZ_BOUNTIES_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_bounties.json")
 DAYZ_SHOP_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_shop.json")
 DAYZ_SPAWN_QUEUE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_spawn_queue.json")
 DAYZ_RENTALS_STATE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_event_rentals.json")
+DAYZ_ADM_ARCHIVE_DIR = os.path.join(DAYZ_DATA_DIR, "adm_archive")
 DAYZ_PROFILES_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_profiles.json")
 XBOX_PLAYERS_FILE = os.path.join(DAYZ_DATA_DIR, "xbox_players.json")
 OPENXBL_API_KEY = os.getenv("OPENXBL_API_KEY", "").strip()
@@ -2418,6 +2420,21 @@ async def dayz_log_loop():
                 (filename for filename, _ in logs),
                 default=None
             )
+            # Archive completed ADM sessions separately from the live poll.
+            # The newest session file remains active and is not archived until a
+            # later file appears, keeping the regular polling window lightweight.
+            try:
+                archived_now = dayz_adm_archive.archive_completed_logs(
+                    DAYZ_DATA_DIR, gid, config.get("id") or "legacy-default",
+                    logs, latest_filename,
+                )
+                if archived_now:
+                    print(
+                        f"DayZ ADM archive: saved {len(archived_now)} completed "
+                        f"session file(s) for guild {gid}."
+                    )
+            except Exception as archive_error:
+                print(f"DayZ ADM archive write failed for guild {gid}: {archive_error}")
             all_event_ids = set()
 
             line_counts = server_state.setdefault("line_counts_by_file", {})
@@ -2906,6 +2923,38 @@ async def dayz_log_loop():
 @dayz_log_loop.before_loop
 async def before_dayz_log_loop(): await bot.wait_until_ready()
 
+
+
+@app.route("/api/dashboard/dayz/<guild_id>/adm-archive", methods=["GET"])
+def dashboard_dayz_adm_archive(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    profile_id = str(request.args.get("dayz_server_id", "")).strip() or None
+    config = _dz_config(guild_id, profile_id)
+    profile_id = str(config.get("id") or profile_id or "legacy-default")
+    files = dayz_adm_archive.list_archived_logs(
+        DAYZ_DATA_DIR, guild_id, profile_id
+    )
+    return jsonify({"ok": True, "files": files, "dayz_server_id": profile_id})
+
+
+@app.route("/api/dashboard/dayz/<guild_id>/adm-archive/<path:filename>", methods=["GET"])
+def dashboard_dayz_adm_archive_download(guild_id, filename):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    profile_id = str(request.args.get("dayz_server_id", "")).strip() or None
+    config = _dz_config(guild_id, profile_id)
+    profile_id = str(config.get("id") or profile_id or "legacy-default")
+    path = dayz_adm_archive.archived_file_path(
+        DAYZ_DATA_DIR, guild_id, profile_id, filename
+    )
+    if not path:
+        return jsonify({"ok": False, "error": "Archived ADM file not found"}), 404
+    return send_file(path, as_attachment=True, download_name=os.path.basename(path), mimetype="text/plain")
 
 
 @app.route("/api/dashboard/dayz/shop/catalog", methods=["GET"])
