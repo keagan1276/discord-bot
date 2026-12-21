@@ -4199,6 +4199,24 @@ def member_shop(guild_id):
         discord_user=current_user())
 
 
+@app.route("/member-shop/<guild_id>/rentals", methods=["GET"])
+@login_required
+def member_rentals_page(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    response = bot_api_get(f"/api/member/dayz/{guild_id}/shop?user_id={current_user().get('id')}")
+    if not isinstance(response, dict) or not response.get("ok"):
+        abort(503, "The member rentals page is unavailable. Please try again shortly.")
+    settings = response.get("settings", {})
+    return render_template(
+        "member_rentals.html",
+        guild_id=guild_id,
+        rentals=response.get("rentals", []),
+        shop_title=settings.get("title", "Survivor Supply"),
+        discord_user=current_user(),
+    )
+
+
 @app.route("/member-shop/<guild_id>/location", methods=["GET"])
 @login_required
 def member_shop_location(guild_id):
