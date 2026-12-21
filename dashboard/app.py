@@ -3857,10 +3857,8 @@ def dayz_rentals():
             flash("Price and maximum quantity must be whole numbers.", "warning")
             return redirect(url_for("dayz_rentals"))
 
-        maps = [value for value in request.form.getlist("maps")
-                if value in {"Chernarus", "Livonia", "Sakhal", "Nasdara"}]
-        if not name or not classname or price < 1 or max_quantity < 1 or max_quantity > 10 or not maps:
-            flash("Enter a name, vehicle classname, positive price, quantity from 1–10 and at least one map.", "warning")
+        if not name or not classname or price < 1 or max_quantity < 1 or max_quantity > 10:
+            flash("Enter a name, vehicle classname, positive price and quantity from 1–10.", "warning")
             return redirect(url_for("dayz_rentals"))
 
         xml_fields = ("event_name", "nominal", "min", "max", "lifetime", "restock",
@@ -3879,7 +3877,6 @@ def dayz_rentals():
             "classname": classname,
             "price_per_reset": price,
             "max_quantity": max_quantity,
-            "maps": maps,
             "enabled": "enabled" in request.form,
             "description": request.form.get("description", "").strip()[:500],
             "event_xml": xml_values,
