@@ -4199,6 +4199,18 @@ def member_shop(guild_id):
         discord_user=current_user())
 
 
+@app.route("/member-shop/<guild_id>/location", methods=["GET"])
+@login_required
+def member_shop_location(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    response = bot_api_get(f"/api/member/dayz/{guild_id}/shop?user_id={current_user().get('id')}")
+    if not isinstance(response, dict) or not response.get("ok"):
+        return jsonify({"ok": False, "error": "Could not refresh your DayZ location."}), 503
+    return jsonify({"ok": True, "last_known_position": response.get("last_known_position")})
+
+
+
 @app.route("/member-shop/<guild_id>/faction", methods=["GET"])
 @login_required
 def member_faction_page(guild_id):
