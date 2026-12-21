@@ -214,25 +214,23 @@ def fetch_logs_api(config):
             posixpath.basename(path).casefold(),
         ),
     )
-    newest_path = max(
-        ordered_paths,
-        key=lambda path: (
-            _filename_timestamp(posixpath.basename(path)) or modified_by_name.get(posixpath.basename(path).casefold()) or float("-inf"),
-            posixpath.basename(path).casefold(),
-        ),
-    )
-    raw = _api_download_file(config, newest_path)
-    filename = posixpath.basename(newest_path)
-    logs.append((filename, raw))
-    print(
-        "DayZ admin log source: Nitrado File Server API; "
-        f"file={filename}; downloaded_bytes={len(raw.encode('utf-8'))}"
-    )
-    print("DayZ Nitrado File Server API downloaded 1 newest .ADM file.")
+    # The newest ADM file may be almost empty immediately after a restart.
+    # Read a short recent window so the previous session can supply the last
+    # known player positions and disconnect records.
+    recent_paths = ordered_paths[-10:]
+    for remote_path in recent_paths:
+        raw = _api_download_file(config, remote_path)
+        filename = posixpath.basename(remote_path)
+        logs.append((filename, raw))
+        print(
+            "DayZ admin log source: Nitrado File Server API; "
+            f"file={filename}; downloaded_bytes={len(raw.encode('utf-8'))}"
+        )
+    print(f"DayZ Nitrado File Server API downloaded {len(logs)} recent .ADM file(s).")
     return logs
 
 def fetch_logs_ftps(config):
-    """Download only the newest .ADM session file over FTPS."""
+    """Download up to ten recent .ADM session files over FTPS."""
     host = str(config.get("ftp_host", "")).strip()
     username = str(config.get("ftp_username", "")).strip()
     password = str(config.get("ftp_password", ""))
@@ -304,40 +302,39 @@ def fetch_logs_ftps(config):
                 f"FTPS found no .ADM files in {directory}; "
                 f"listing_methods={listing_methods or ['none']}; ftp_pwd={current_dir}."
             )
-        newest_path = max(
+        ordered_paths = sorted(
             candidates,
-            key=lambda path: (
-                _filename_timestamp(posixpath.basename(path)) or modified_by_name.get(posixpath.basename(path).casefold()) or float("-inf"),
-                path,
-            ),
+            key=lambda path: (_filename_timestamp(posixpath.basename(path)) or float("-inf"), posixpath.basename(path).casefold()),
         )
+        recent_paths = ordered_paths[-10:]
         print(
             f"DayZ FTPS directory scan: directory={directory}; "
-            f"listing_methods={listing_methods}; adm_files={len(candidates)}; "
-            f"newest_filename={posixpath.basename(newest_path)}"
+            f"listing_methods={listing_methods}; adm_files={len(candidates)}; downloading_recent={len(recent_paths)}"
         )
-
-        modified = "unavailable"
-        try:
-            modified = ftp.sendcmd(f"MDTM {newest_path}").split()[-1]
-        except ftplib.all_errors:
-            pass
-        try:
-            size = ftp.size(newest_path)
-        except ftplib.all_errors:
-            size = None
-        buffer = io.BytesIO()
-        ftp.retrbinary(f"RETR {newest_path}", buffer.write)
-        raw_bytes = buffer.getvalue()
-        raw = raw_bytes.decode("utf-8", errors="replace")
-        filename = posixpath.basename(newest_path)
-        print(
-            "DayZ admin log source: FTPS backup; "
-            f"file={filename}; remote_size={size if size is not None else 'unavailable'}; "
-            f"downloaded_bytes={len(raw_bytes)}; modified_utc={modified}"
-        )
-        print(f"DayZ FTPS backup downloaded 1 newest .ADM file from {directory}.")
-        return [(filename, raw)]
+        logs = []
+        for remote_path in recent_paths:
+            modified = "unavailable"
+            try:
+                modified = ftp.sendcmd(f"MDTM {remote_path}").split()[-1]
+            except ftplib.all_errors:
+                pass
+            try:
+                size = ftp.size(remote_path)
+            except ftplib.all_errors:
+                size = None
+            buffer = io.BytesIO()
+            ftp.retrbinary(f"RETR {remote_path}", buffer.write)
+            raw_bytes = buffer.getvalue()
+            filename = posixpath.basename(remote_path)
+            raw = raw_bytes.decode("utf-8", errors="replace")
+            print(
+                "DayZ admin log source: FTPS backup; "
+                f"file={filename}; remote_size={size if size is not None else 'unavailable'}; "
+                f"downloaded_bytes={len(raw_bytes)}; modified_utc={modified}"
+            )
+            logs.append((filename, raw))
+        print(f"DayZ FTPS backup downloaded {len(logs)} recent .ADM file(s) from {directory}.")
+        return logs
     except ftplib.all_errors as exc:
         raise RuntimeError(f"FTPS backup failed: {exc}") from exc
     finally:
