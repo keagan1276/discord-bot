@@ -129,7 +129,9 @@ def _remove_spawn_entry(spawns_text, order_id, event_name=None, x=None, z=None):
     for comment in re.finditer(r"<!--[\s\S]*?-->", spawns_text):
         if re.search(r"\bOrder\s*:\s*" + re.escape(str(order_id)) + r"\b",
                      comment.group(0), re.IGNORECASE):
-            pos = re.search(r"\s*<pos\b[^>]*/>", spawns_text[comment.end():], re.IGNORECASE)
+            # The generated marker and its <pos> are adjacent children. Do not
+            # let whitespace matching jump across XML tags into another spawn.
+            pos = re.match(r"[ \t\r\n]*<pos\b[^>]*/>", spawns_text[comment.end():], re.IGNORECASE)
             if not pos:
                 raise ValueError(f"Rental order {order_id} has a marker but no following position")
             start = spawns_text.rfind("\n", 0, comment.start()) + 1
@@ -514,7 +516,26 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
             markers[marker_key] = restart_id
             _save_state(state_path, registry)
             return {"expired": [], "skipped": False}
-        paths = find_event_xml(config, dayz_sources)
+        # Prefer the exact XML pair saved with each purchase. Re-discovering
+        # at expiry can select a different mission after a map/path change.
+        saved_pairs = []
+        for purchase in active:
+            pair = (registry.get("xml_paths") or {}).get(str(purchase.get("order_id")))
+            if isinstance(pair, (list, tuple)) and len(pair) == 2 and all(
+                isinstance(value, str) and value.strip() for value in pair
+            ):
+                saved_pairs.append(tuple(pair))
+            else:
+                saved_pairs.append(None)
+        valid_pairs = {pair for pair in saved_pairs if pair}
+        if len(valid_pairs) > 1:
+            raise RuntimeError(
+                "Active rentals for this server point to different saved mission XML pairs; "
+                "refusing to combine cleanup across missions."
+            )
+        paths = list(next(iter(valid_pairs))) if valid_pairs and all(saved_pairs) else find_event_xml(config, dayz_sources)
+        # Verify the saved pair is still readable. Only legacy purchases without
+        # saved paths use discovery; stale saved paths fail safely for inspection.
         before = {paths[0]: dayz_sources._api_download_file(config, paths[0]),
                   paths[1]: dayz_sources._api_download_file(config, paths[1])}
         events_text, spawns_text = before[paths[0]], before[paths[1]]
