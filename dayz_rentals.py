@@ -182,7 +182,7 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
 
 
 def find_event_xml(config, dayz_sources):
-    """Discover the matching mission XML pair without assuming Nitrado paths."""
+    """Discover DayZ's event and event-spawn XMLs from this server's Nitrado file tree."""
     roots = []
     log_path = str(config.get("admin_log_path", "")).strip().replace("\\", "/")
     if log_path:
@@ -191,31 +191,27 @@ def find_event_xml(config, dayz_sources):
         value = str(config.get(key, "")).strip().replace("\\", "/")
         if value:
             roots.append(value.rstrip("/"))
-    # Nitrado browser path supplied for this DayZ Xbox mission.
-    roots.extend([
-        "dayzxb_missions/dayzOffline.enoch/db",
-        "/dayzxb_missions/dayzOffline.enoch/db",
-        "dayzxb_missions/dayzOffline.enoch",
-        "/dayzxb_missions/dayzOffline.enoch",
-    ])
+
+    bookmark_error = ""
     try:
         bookmarks = dayz_sources._api_file_bookmarks(config)
     except Exception as exc:
         bookmarks = []
         bookmark_error = str(exc)
-    else:
-        bookmark_error = ""
     for item in bookmarks:
-        if isinstance(item, dict):
-            value = item.get("path") or item.get("directory") or item.get("name")
-            if isinstance(value, str) and value.strip():
-                roots.append(value.strip().rstrip("/"))
-    roots.extend(["/games", "/"])
-    roots = list(dict.fromkeys(root for root in roots if root))
+        if isinstance(item, str) and item.strip():
+            roots.append(item.strip().rstrip("/"))
+        elif isinstance(item, dict):
+            for key in ("path", "directory", "dir", "full_path", "location", "name"):
+                value = item.get(key)
+                if isinstance(value, str) and value.strip() and ("/" in value or key != "name"):
+                    roots.append(value.strip().rstrip("/"))
+                    break
 
-    # Nitrado can return the same file from overlapping bookmark roots. Deduplicate
-    # by normalized full path. In this mission, events.xml is under db/ while
-    # cfgeventspawns.xml is in the mission root one directory above.
+    # Search from the server-provided roots and Nitrado's own filesystem roots.
+    # Do not bake one customer's mission name or folder structure into the public bot.
+    roots.extend(["/games", "games", "/"])
+    roots = list(dict.fromkeys(root for root in roots if root))
     candidates = {"events.xml": set(), "cfgeventspawns.xml": set()}
     search_errors = []
     for root in roots:
@@ -223,41 +219,54 @@ def find_event_xml(config, dayz_sources):
             try:
                 entries = dayz_sources._api_search_files(config, root, pattern)
             except Exception as exc:
-                search_errors.append(f"{root} ({pattern}): {exc}")
+                search_errors.append(f"{root} [{pattern}]: {exc}")
                 continue
             for entry in entries:
                 path = dayz_sources._entry_remote_path(entry, root).replace("\\", "/")
+                if not path:
+                    continue
                 basename = posixpath.basename(path).casefold()
                 if basename in candidates:
                     candidates[basename].add(posixpath.normpath(path))
 
+    events = sorted(candidates["events.xml"])
+    spawns = sorted(candidates["cfgeventspawns.xml"])
+    if len(events) == 1 and len(spawns) == 1:
+        return events[0], spawns[0]
+
+    # If multiple missions are present, pair files from the closest shared
+    # mission directory; the two XMLs are allowed to live in different subfolders.
     pairs = []
-    for events_path in sorted(candidates["events.xml"]):
-        parent = posixpath.dirname(events_path)
-        possible_spawn_paths = {
-            posixpath.join(parent, "cfgeventspawns.xml"),
-            posixpath.join(posixpath.dirname(parent), "cfgeventspawns.xml"),
-        }
-        for spawn_path in sorted(possible_spawn_paths):
-            if spawn_path in candidates["cfgeventspawns.xml"]:
-                pairs.append((events_path, spawn_path))
-    if len(pairs) == 1:
-        return pairs[0]
-    if len(pairs) > 1:
-        raise RuntimeError(
-            "Found multiple DayZ mission XML pairs in Nitrado. Set the mission folder "
-            "in the DayZ server configuration so rentals can select the correct pair. "
-            + "; ".join(f"{a} + {b}" for a, b in pairs[:6])
-        )
-    found = []
-    for name in ("events.xml", "cfgeventspawns.xml"):
-        found.append(f"{name}: " + (", ".join(sorted(candidates[name])[:5]) or "not found"))
-    detail = (" Search errors: " + " | ".join(search_errors[:4])) if search_errors else ""
+    for event_path in events:
+        for spawn_path in spawns:
+            event_parts = event_path.strip("/").split("/")
+            spawn_parts = spawn_path.strip("/").split("/")
+            common = 0
+            for left, right in zip(event_parts, spawn_parts):
+                if left.casefold() != right.casefold():
+                    break
+                common += 1
+            if common >= 2:
+                pairs.append((event_path, spawn_path, common))
+    if pairs:
+        best_score = max(pair[2] for pair in pairs)
+        best = {(event_path, spawn_path) for event_path, spawn_path, score in pairs if score == best_score}
+        if len(best) == 1:
+            return next(iter(best))
+
+    found = (
+        "events.xml: " + (", ".join(events[:8]) or "not found")
+        + "; cfgeventspawns.xml: " + (", ".join(spawns[:8]) or "not found")
+    )
+    details = []
     if bookmark_error:
-        detail += " Bookmark lookup: " + bookmark_error
+        details.append("bookmark lookup: " + bookmark_error)
+    if search_errors:
+        details.append("search errors: " + " | ".join(search_errors[:5]))
     raise RuntimeError(
-        "Could not find the DayZ mission XML files in the expected mission locations. "
-        + " ".join(found) + ". Checked: " + ", ".join(roots[:8]) + "." + detail
+        "Could not uniquely discover this server's DayZ events.xml and cfgeventspawns.xml. "
+        + found + ". Search roots: " + ", ".join(roots[:12])
+        + (". " + " ; ".join(details) if details else "")
     )
 
 
