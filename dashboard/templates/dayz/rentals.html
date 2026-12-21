@@ -8,13 +8,13 @@
 .rental-template{padding:16px 0;border-top:1px solid rgba(255,255,255,.1)}
 .rental-template h3{margin:0 0 6px}.rental-maps{display:flex;gap:12px;flex-wrap:wrap}.rental-maps label{display:flex;align-items:center;gap:5px}
 .rental-note{padding:13px;border-left:3px solid #d5a65b;background:rgba(213,166,91,.09);border-radius:8px}
-.rental-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rental-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rental-xml{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:9px;margin:12px 0}.rental-xml label{display:grid;gap:4px;font-size:12px;color:#d8dee4}.rental-xml input{width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding:7px 8px!important;font-size:13px!important}.rental-subhead{margin:18px 0 6px;font-size:14px;color:#d5a65b}.rental-flags{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0}.rental-flags label{display:flex;gap:6px;align-items:center;font-size:12px}
 </style>
 <div class="rental-admin">
   <section class="rental-hero">
     <div class="dayz-shop-kicker">PIRATE MAN CODES · EVENTS INJECTOR</div>
     <h2>Rental Manager</h2>
-    <p>Create reusable rental products once. Customers will eventually be able to choose a saved vehicle, enter a location, select the number of server resets and order multiple vehicles in one basket.</p>
+    <p>Create reusable rental products using the Events Injector event and child-entry fields. Small input boxes mirror the XML values, with the price per reset underneath.</p>
     <div class="rental-note"><strong>Setup stage:</strong> these templates are saved to this Discord server's DayZ settings. Live Nitrado XML injection, customer multi-rental checkout, reset counting and automatic vehicle cleanup are not enabled yet. No server files are changed by this page.</div>
   </section>
 
@@ -22,11 +22,24 @@
     <h2>Create a rental template</h2>
     <form method="post" class="rental-grid">
       <input type="hidden" name="action" value="save">
-      <label>Rental display name<input name="name" maxlength="100" required placeholder="e.g. BMW M3 Rental"></label>
-      <label>DayZ vehicle classname<input name="classname" maxlength="120" required placeholder="Exact vehicle classname"></label>
-      <label>Price per reset (coins)<input type="number" name="price_per_reset" min="1" step="1" required placeholder="e.g. 500"></label>
+      <label>Rental display name<input name="name" maxlength="100" required placeholder="e.g. Offroad Rental"></label>
+      <label>Vehicle classname<input name="classname" maxlength="120" required placeholder="Offroad_02"></label>
       <label>Maximum quantity per order<input type="number" name="max_quantity" min="1" max="10" value="5" required></label>
       <label>Description<input name="description" maxlength="500" placeholder="Rental details and conditions"></label>
+      <div style="grid-column:1/-1">
+        <h3 class="rental-subhead">Events Injector XML values</h3>
+        <div class="rental-xml">
+          <label>Event name<input name="xml_event_name" value="box" required></label>
+          <label>Nominal<input name="xml_nominal" value="box"></label><label>Min<input name="xml_min" value="box"></label><label>Max<input name="xml_max" value="21"></label>
+          <label>Lifetime<input name="xml_lifetime" value="38800"></label><label>Restock<input name="xml_restock" value="box"></label>
+          <label>Safe radius<input name="xml_saferadius" value="box"></label><label>Distance radius<input name="xml_distanceradius" value="box"></label><label>Cleanup radius<input name="xml_cleanupradius" value="box"></label>
+          <label>Position<input name="xml_position" value="box"></label><label>Limit<input name="xml_limit" value="box"></label><label>Active<input name="xml_active" value="box"></label>
+        </div>
+        <div class="rental-flags"><label><input type="checkbox" name="xml_deletable"> Deletable</label><label><input type="checkbox" name="xml_init_random"> Init random</label><label><input type="checkbox" name="xml_remove_damaged" checked> Remove damaged</label></div>
+        <h4 class="rental-subhead">Child entry</h4>
+        <div class="rental-xml"><label>Loot max<input name="xml_child_lootmax" value="0"></label><label>Loot min<input name="xml_child_lootmin" value="0"></label><label>Child max<input name="xml_child_max" value="box"></label><label>Child min<input name="xml_child_min" value="box"></label><label>Child type<input name="xml_child_type" value="Offroad_02" required></label></div>
+      </div>
+      <label>Price per reset (coins)<input type="number" name="price_per_reset" min="1" step="1" required placeholder="e.g. 500"></label>
       <div>
         <strong>Supported maps</strong>
         <div class="rental-maps">
@@ -49,9 +62,26 @@
           <input type="hidden" name="rental_id" value="{{ rental.id }}">
           <label>Display name<input name="name" maxlength="100" required value="{{ rental.name }}"></label>
           <label>Vehicle classname<input name="classname" maxlength="120" required value="{{ rental.classname }}"></label>
-          <label>Price per reset<input type="number" name="price_per_reset" min="1" required value="{{ rental.price_per_reset }}"></label>
           <label>Maximum quantity per order<input type="number" name="max_quantity" min="1" max="10" required value="{{ rental.max_quantity }}"></label>
           <label>Description<input name="description" maxlength="500" value="{{ rental.description }}"></label>
+          <div style="grid-column:1/-1">
+            <h3 class="rental-subhead">Events Injector XML values</h3>
+            {% set x = rental.get('event_xml', {}) %}
+            <div class="rental-xml">
+              <label>Event name<input name="xml_event_name" value="{{ x.get('event_name', 'box') }}" required></label>
+              {% for key, default in [('nominal','box'),('min','box'),('max','21'),('lifetime','38800'),('restock','box'),('saferadius','box'),('distanceradius','box'),('cleanupradius','box'),('position','box'),('limit','box'),('active','box')] %}
+                <label>{{ key|capitalize }}<input name="xml_{{ key }}" value="{{ x.get(key, default) }}"></label>
+              {% endfor %}
+            </div>
+            <div class="rental-flags"><label><input type="checkbox" name="xml_deletable" {% if rental.get('deletable', false) %}checked{% endif %}> Deletable</label><label><input type="checkbox" name="xml_init_random" {% if rental.get('init_random', false) %}checked{% endif %}> Init random</label><label><input type="checkbox" name="xml_remove_damaged" {% if rental.get('remove_damaged', true) %}checked{% endif %}> Remove damaged</label></div>
+            <h4 class="rental-subhead">Child entry</h4>
+            <div class="rental-xml">
+              {% for key, default in [('child_lootmax','0'),('child_lootmin','0'),('child_max','box'),('child_min','box'),('child_type',rental.classname)] %}
+                <label>{{ key|replace('child_','')|replace('_',' ')|capitalize }}<input name="xml_{{ key }}" value="{{ x.get(key, default) }}" required></label>
+              {% endfor %}
+            </div>
+          </div>
+          <label>Price per reset (coins)<input type="number" name="price_per_reset" min="1" required value="{{ rental.price_per_reset }}"></label>
           <div>
             <strong>Maps</strong>
             <div class="rental-maps">
