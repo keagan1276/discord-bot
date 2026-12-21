@@ -6,7 +6,7 @@ import re
 import tempfile
 
 _TIMESTAMP_RE = re.compile(
-    r"(20\\d{2})[.\\-/](\\d{2})[.\\-/](\\d{2})[ T](\\d{2}):(\\d{2}):(\\d{2})"
+    r"(20\d{2})[.\-/](\d{2})[.\-/](\d{2})[ T](\d{2}):(\d{2}):(\d{2})"
 )
 
 
@@ -23,7 +23,7 @@ def _parse_timestamp(value):
 
 
 def _start_from_filename(filename):
-    match = re.search(r"(20\\d{2})-(\\d{2})-(\\d{2})_(\\d{2})-(\\d{2})-(\\d{2})", filename)
+    match = re.search(r"(20\d{2})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})", filename)
     if not match:
         return None
     try:
