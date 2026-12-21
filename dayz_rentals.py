@@ -116,7 +116,7 @@ def _add_spawn_entry(spawns_text, event_name, marker, x, z, angle):
                  f"    <!-- {marker} -->\n"
                  f'    <pos x="{x}" z="{z}" a="{angle}" />\n'
                  f"  </event>\n")
-    return spawns_text[:root_close.start()] + insertion + spawns_text[root_close.start:]
+    return spawns_text[:root_close.start()] + insertion + spawns_text[root_close.start():]
 
 
 def _remove_spawn_entry(spawns_text, order_id):
