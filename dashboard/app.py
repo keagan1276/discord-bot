@@ -3969,8 +3969,8 @@ def dayz_shop():
                     flash("A pack must contain at least one catalogue item.", "warning")
                     return redirect(url_for("dayz_shop"))
                 category = request.form.get("pack_category", "").strip()[:80]
-                if not category or category not in shop_settings.get("categories", []) and category not in categories:
-                    flash("Choose a valid category for this kit pack.", "warning")
+                if not category:
+                    flash("Choose a category for this kit pack.", "warning")
                     return redirect(url_for("dayz_shop"))
                 classname = "PACK"
             else:
