@@ -324,6 +324,7 @@ def protect_dashboard():
         "dayz_showcase",
         "dayz_build_request",
         "dayz_help",
+        "website_guide",
         "dayz_help_chat",
         "member_portal",
         "admin_dashboard",
