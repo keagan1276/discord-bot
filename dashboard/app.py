@@ -1198,7 +1198,13 @@ def help_support_chat():
 
 @app.route("/")
 def home():
-    """Public Pirate Man Gaming DayZ website."""
+    """Original Pirates Bot landing page with member and admin portal entry points."""
+    return render_template("portal_selector.html")
+
+
+@app.route("/dayz")
+def dayz_home():
+    """Public Pirate Man Gaming DayZ services website."""
     return render_template("dayz_site.html", page="home", title="Home", year=datetime.now(timezone.utc).year)
 
 
