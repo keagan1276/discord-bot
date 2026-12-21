@@ -593,6 +593,9 @@ def member_portal():
 def admin_dashboard():
     """Entry point for server administrators; preserves their destination through Discord OAuth."""
     if current_user() and "manageable_guilds" in session:
+        selected_guild_id = str(session.get("selected_guild_id", "")).strip()
+        if selected_guild_id and can_manage_guild(selected_guild_id):
+            return redirect(url_for("dashboard_overview"))
         return redirect(url_for("servers"))
 
     # A user may already have a member-only session. Re-authenticate through
@@ -719,9 +722,9 @@ def select_server(guild_id):
         return redirect(url_for("servers"))
 
     session["selected_guild_id"] = str(guild_id)
-    # A selected admin server should enter the authenticated dashboard, not
-    # the public portal selector rendered by the home route.
-    return redirect(url_for("welcome"))
+    # After selecting a Discord server, open the main admin dashboard.
+    # The /welcome route is a separate welcome-message feature, not the dashboard home.
+    return redirect(url_for("dashboard_overview"))
 
 
 @app.route("/owner")
