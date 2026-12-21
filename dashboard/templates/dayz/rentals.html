@@ -19,14 +19,22 @@
   </section>
 
   <section class="rental-panel">
+    <h2>Rental categories</h2>
+    <p>Create the categories you want, then assign each rental template to one.</p>
+    <form method="post" class="rental-grid"><input type="hidden" name="action" value="save_categories"><label>Categories (comma separated)<input name="rental_categories" maxlength="1200" value="{{ categories|join(', ') }}" placeholder="Vehicles, Base Building, Gear Kits"></label><button type="submit">Save categories</button></form>
+  </section>
+
+  <section class="rental-panel">
     <h2>Create a rental template</h2>
     <form method="post" class="rental-grid">
       <input type="hidden" name="action" value="save">
       <label>Rental display name<input name="name" maxlength="100" required placeholder="e.g. Box Rental"></label>
       <label>Maximum quantity per order<input type="number" name="max_quantity" min="1" max="10" value="5" required></label>
       <label>Description<input name="description" maxlength="500" placeholder="Rental details and conditions"></label>
+      <label>Category<select name="category" required><option value="">Choose a category…</option>{% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select></label>
       <div>
-        <h3>Events Injector XML</h3>
+        <p class="integration-help">Category: {{ rental.category or "Uncategorised" }}</p>
+          <h3>Events Injector XML</h3>
         <div class="xml-editor">
           <div class="xml-line">&lt;event name="<input name="xml_event_name" required aria-label="Event name">"&gt;</div>
           {% for key in ['nominal','min','max','lifetime','restock','saferadius','distanceradius','cleanupradius'] %}
@@ -59,6 +67,7 @@
           <label>Display name<input name="name" maxlength="100" required value="{{ rental.name }}"></label>
           <label>Maximum quantity per order<input type="number" name="max_quantity" min="1" max="10" required value="{{ rental.max_quantity }}"></label>
           <label>Description<input name="description" maxlength="500" value="{{ rental.description }}"></label>
+          <label>Category<select name="category" required><option value="">Choose a category…</option>{% for category in categories %}<option value="{{ category }}" {% if rental.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
           {% set x = rental.get('event_xml', {}) %}
           <div>
             <h3>Events Injector XML</h3>
