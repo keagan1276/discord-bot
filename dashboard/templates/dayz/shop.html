@@ -54,6 +54,20 @@
   </div>
 </details>
 
+<section id="shop-categories" class="integration-panel">
+  <div class="dayz-shop-section-heading"><div><h2>Shop categories</h2><p>Create and save categories here. They will be available when you build a pack.</p></div><span>CATEGORY MANAGER</span></div>
+  <form method="post" class="content-grid two">
+    <input type="hidden" name="action" value="add_category">
+    <input type="hidden" name="dayz_server_id" value="{{ profile_id }}">
+    <label>New category name<input name="new_category" maxlength="80" placeholder="e.g. Medical Supplies" required></label>
+    <div style="align-self:end"><button type="submit">Save category</button></div>
+  </form>
+  {% if shop_settings.categories %}
+    <div class="integration-help" style="margin-top:12px">Saved categories: {% for category in shop_settings.categories %}<strong>{{ category }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+  {% else %}
+    <p class="integration-help" style="margin-top:12px">No custom categories saved yet.</p>
+  {% endif %}
+</section>
 <section id="shop-builder" class="integration-panel">
   <div class="dayz-shop-section-heading"><div><h2>Create a pack</h2><p>Build a player-ready pack using the official vanilla DayZ item catalogue.</p></div><span>PACK BUILDER</span></div>
   <form method="post" id="dayz-shop-add-form" class="content-grid two" enctype="multipart/form-data">
@@ -65,7 +79,7 @@
       <datalist id="shop-category-options">{% for category in categories %}<option value="{{ category }}">{% endfor %}</datalist>
     </label>
     <label>Who can buy this pack? <span class="integration-help">(optional — choose a Discord role, or leave as Anyone)</span>
-      <select name="role_id"><option value="">Anyone can buy</option>{% for role in roles %}<option value="{{ role.id }}">{{ role.name }}</option>{% endfor %}</select>
+      <select name="role_id"><option value="">Anyone can buy</option>{% for role in roles %}<option value="{{ role.id }}">{{ role.name }}</option>{% else %}<option value="" disabled>No Discord roles found</option>{% endfor %}</select>
     </label>
     <label>Pack name<input id="shop-pack-name" maxlength="100" placeholder="e.g. Assault Starter Pack" required></label>
     <label>Add picture from files <span class="integration-help">(optional · JPG, PNG or WebP · max 1.5 MB)</span><input type="file" name="pack_image" accept="image/png,image/jpeg,image/webp"></label>
