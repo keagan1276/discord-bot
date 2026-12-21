@@ -119,25 +119,71 @@ def _add_spawn_entry(spawns_text, event_name, marker, x, z, angle):
     return spawns_text[:root_close.start()] + insertion + spawns_text[root_close.start():]
 
 
-def _remove_spawn_entry(spawns_text, order_id):
-    """Remove only the comment and immediately following position for one order."""
+def _remove_spawn_entry(spawns_text, order_id, event_name=None, x=None, z=None):
+    """Remove by order ID, or safely recover by unique event+coordinate match."""
     root = _xml(spawns_text)
     if root.tag != "eventposdef":
         raise ValueError("cfgeventspawns.xml must have an <eventposdef> root")
+
     for comment in re.finditer(r"<!--[\s\S]*?-->", spawns_text):
-        if str(order_id) not in comment.group(0):
-            continue
-        pos = re.search(r"\s*<pos\b[^>]*/>", spawns_text[comment.end():], re.IGNORECASE)
-        if not pos:
-            raise ValueError(f"Tagged spawn for order {order_id} has no following position")
-        start = spawns_text.rfind("\n", 0, comment.start()) + 1
-        end = comment.end() + pos.end()
-        if end < len(spawns_text) and spawns_text[end:end+1] == "\n":
-            end += 1
-        updated = spawns_text[:start] + spawns_text[end:]
-        _xml(updated)
-        return updated
+        if re.search(r"\bOrder\s*:\s*" + re.escape(str(order_id)) + r"\b",
+                     comment.group(0), re.IGNORECASE):
+            pos = re.search(r"\s*<pos\b[^>]*/>", spawns_text[comment.end():], re.IGNORECASE)
+            if not pos:
+                raise ValueError(f"Tagged spawn for order {order_id} has no following position")
+            start = spawns_text.rfind("\n", 0, comment.start()) + 1
+            end = comment.end() + pos.end()
+            if end < len(spawns_text) and spawns_text[end:end+1] == "\n":
+                end += 1
+            updated = spawns_text[:start] + spawns_text[end:]
+            _xml(updated)
+            return updated
+
+    # Recover older/mismatched order markers only when exactly one position
+    # matches both the recorded event name and this purchase's saved x/z.
+    if event_name and x is not None and z is not None:
+        matches = []
+        for opening in re.finditer(r"<event\b[^>]*>", spawns_text, re.IGNORECASE):
+            try:
+                attrs = ET.fromstring(opening.group(0)[:-1] + " />").attrib
+            except ET.ParseError:
+                continue
+            if attrs.get("name") != str(event_name):
+                continue
+            closing = re.search(r"</event\s*>", spawns_text[opening.end():], re.IGNORECASE)
+            if not closing:
+                continue
+            block_start = opening.end()
+            block_end = block_start + closing.start()
+            block = spawns_text[block_start:block_end]
+            for pos in re.finditer(r"<pos\b[^>]*/>", block, re.IGNORECASE):
+                try:
+                    node = ET.fromstring(pos.group(0))
+                    same_x = abs(float(node.get("x")) - float(x)) < 0.01
+                    same_z = abs(float(node.get("z")) - float(z)) < 0.01
+                except (ET.ParseError, TypeError, ValueError):
+                    continue
+                if same_x and same_z:
+                    matches.append((block_start + pos.start(), block_start + pos.end()))
+        if len(matches) == 1:
+            start, end = matches[0]
+            comment = re.search(r"<!--[ \t]*Purchased by:[\s\S]*?-->\s*$", spawns_text[:start])
+            if comment:
+                start = spawns_text.rfind("\n", 0, comment.start()) + 1
+            else:
+                start = spawns_text.rfind("\n", 0, start) + 1
+            if end < len(spawns_text) and spawns_text[end:end+1] == "\n":
+                end += 1
+            updated = spawns_text[:start] + spawns_text[end:]
+            _xml(updated)
+            return updated
+        if len(matches) > 1:
+            raise ValueError(
+                f"Order {order_id} marker is missing and multiple positions in "
+                f"event {event_name} match the saved coordinates; refusing ambiguous cleanup"
+            )
     raise ValueError(f"Tagged spawn for order {order_id} was not found")
+
 
 def add_purchase(events_text, spawns_text, template, purchase, registry):
     """Return updated XML strings and registry; does not perform remote I/O."""
@@ -189,7 +235,9 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
     events = _xml(events_text)
     order_id = str(purchase["order_id"])
     event_name = str(purchase["event_name"])
-    updated_spawns_text = _remove_spawn_entry(spawns_text, order_id)
+    updated_spawns_text = _remove_spawn_entry(
+        spawns_text, order_id, event_name, purchase.get("x"), purchase.get("z")
+    )
     key = str(purchase["event_key"])
     baseline = registry.get("baselines", {}).get(key)
     if not baseline:
