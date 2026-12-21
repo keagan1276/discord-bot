@@ -3968,7 +3968,10 @@ def dayz_shop():
                 if not isinstance(components, list) or not components:
                     flash("A pack must contain at least one catalogue item.", "warning")
                     return redirect(url_for("dayz_shop"))
-                category = "Kits & Packs"
+                category = request.form.get("pack_category", "").strip()[:80]
+                if not category or category not in shop_settings.get("categories", []) and category not in categories:
+                    flash("Choose a valid category for this kit pack.", "warning")
+                    return redirect(url_for("dayz_shop"))
                 classname = "PACK"
             else:
                 category = request.form.get("category", "General").strip()[:80]
