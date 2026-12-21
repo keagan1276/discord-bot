@@ -72,13 +72,13 @@ const lbItems=[
 {n:'7.62x39mm Ammo',c:'Ammo_762x39',g:'Ammo',i:'📦',s:'Inventory'},
 {n:'Kobra Optic',c:'KobraOptic',g:'Attachments',i:'🔭',s:'Inventory'},
 {n:'M4 Suppressor',c:'M4_Suppressor',g:'Attachments',i:'🔩',s:'Inventory'},
-{n:'Bandage Dressing',c:'BandageDressing',g:'Medical',i:'🩹',s:'Inventory'},
+{n:'Bandage Dressing',c:'BandageDressing',g:'Medical',i:'🩹',s:'Inventory',img:'https://orcz.com/images/thumb/1/19/Bandagesdayzstandalone.jpg/400px-Bandagesdayzstandalone.jpg'},
 {n:'Tetracycline Pills',c:'TetracyclineAntibiotics',g:'Medical',i:'💊',s:'Inventory'},
 {n:'Disinfectant Spray',c:'DisinfectantSpray',g:'Medical',i:'🧴',s:'Inventory'},
 {n:'Canteen',c:'Canteen',g:'Food & Drink',i:'🥤',s:'Inventory'},
 {n:'Baked Beans',c:'BakedBeansCan',g:'Food & Drink',i:'🥫',s:'Inventory'},
 {n:'Soda Can',c:'SodaCan_Cola',g:'Food & Drink',i:'🥤',s:'Inventory'},
-{n:'Combat Backpack',c:'AliceBag_Green',g:'Backpacks',i:'🎒',s:'Back'},
+{n:'Alice Backpack',c:'AliceBag_Camo',g:'Backpacks',i:'🎒',s:'Back',img:'https://www.dayztools.de/editor/dayzitems/uploads/AliceBag_Camo_dayztools.webp'},
 {n:'Assault Boots',c:'MilitaryBoots_Black',g:'Clothing',i:'🥾',s:'Feet'},
 {n:'Tactical Shirt',c:'TacticalShirt_Olive',g:'Clothing',i:'🧥',s:'Body'},
 {n:'Cargo Pants',c:'CargoPants_Green',g:'Clothing',i:'👖',s:'Legs'},
@@ -91,9 +91,9 @@ const lbItems=[
 {n:'Road Flare',c:'Roadflare',g:'Survival',i:'🔦',s:'Inventory'}
 ];
 let lbKit=[];
-function lbDraw(){const q=(document.getElementById('lb-search')?.value||'').toLowerCase(),cat=document.getElementById('lb-category')?.value||'All';const list=lbItems.filter(x=>(cat==='All'||x.g===cat)&&(!q||(x.n+' '+x.c).toLowerCase().includes(q)));document.getElementById('lb-catalog').innerHTML=list.map(x=>'<button type="button" class="lb-item" onclick="lbAdd(\''+x.c+'\')"><div class="lb-picture">'+(x.img?'<img src="'+x.img+'" alt="'+x.n+'" loading="lazy" onerror="this.remove()">':x.i)+'</div><strong>'+x.n+'</strong><small>'+x.c+'</small><small>'+x.g+'</small></button>').join('')||'<div class="lb-empty">No matching items.</div>';const host=document.getElementById('lb-selected');document.getElementById('lb-count').textContent='('+lbKit.reduce((a,x)=>a+x.qty,0)+' items)';if(!lbKit.length){host.innerHTML='<div class="lb-empty">Your kit is empty. Choose items from the catalogue.</div>';return}host.innerHTML=lbKit.map((x,i)=>'<div class="lb-selected"><div class="lb-picture">'+(x.item.img?'<img src="'+x.item.img+'" alt="" onerror="this.remove()">':x.item.i)+'</div><div class="lb-meta"><strong>'+x.item.n+'</strong><div style="font-size:10px;color:#9aabb6">'+x.item.c+' · '+x.item.g+'</div><div class="lb-slot">'+x.slot+'</div></div><input type="number" min="1" max="999" value="'+x.qty+'" aria-label="Quantity" onchange="lbQty('+i+',this.value)"><button type="button" class="lb-remove" onclick="lbRemove('+i+')">×</button></div>').join('')}
+function lbDraw(){const q=(document.getElementById('lb-search')?.value||'').toLowerCase(),cat=document.getElementById('lb-category')?.value||'All';const list=lbItems.filter(x=>(cat==='All'||x.g===cat)&&(!q||(x.n+' '+x.c).toLowerCase().includes(q)));document.getElementById('lb-catalog').innerHTML=list.map(x=>'<button type="button" class="lb-item" onclick="lbAdd(\''+x.c+'\')"><div class="lb-picture">'+(x.img?'<img src="'+x.img+'" alt="'+x.n+'" loading="lazy" onerror="this.remove()">':x.i)+'</div><strong>'+x.n+'</strong><small>'+x.c+'</small><small>'+x.g+'</small></button>').join('')||'<div class="lb-empty">No matching items.</div>';const host=document.getElementById('lb-selected');document.getElementById('lb-count').textContent='('+lbKit.reduce((a,x)=>a+x.qty,0)+' items)';if(!lbKit.length){host.innerHTML='<div class="lb-empty">Your kit is empty. Choose items from the catalogue.</div>';return}host.innerHTML=lbKit.map((x,i)=>'<div class="lb-selected"><div class="lb-picture">'+(x.item.img?'<img src="'+x.item.img+'" alt="" onerror="this.remove()">':x.item.i)+'</div><div class="lb-meta"><strong>'+x.item.n+'</strong><div style="font-size:10px;color:#9aabb6">'+x.item.c+' · '+x.item.g+'</div><select aria-label="Equipment slot" onchange="lbSlot('+i+',this.value)" style="margin-top:4px;background:#111c25;color:#d2a16b;border:1px solid #35424b;padding:4px;border-radius:4px;font-size:10px"><option '+(x.slot==='Inventory'?'selected':'')+'>Inventory</option>'+['Headgear','Mask','Eyewear','Body','Vest','Back','Legs','Feet','Hands','Shoulder','Hips'].map(s=>'<option '+(x.slot===s?'selected':'')+'>'+s+'</option>').join('')+'</select></div><input type="number" min="1" max="999" value="'+x.qty+'" aria-label="Quantity" onchange="lbQty('+i+',this.value)"><button type="button" class="lb-remove" onclick="lbRemove('+i+')">×</button></div>').join('')}
 function lbAdd(code){const item=lbItems.find(x=>x.c===code);if(!item)return;const found=lbKit.find(x=>x.item.c===code);if(found)found.qty++;else lbKit.push({item,qty:1,slot:item.s});lbDraw();document.getElementById('lb-status').textContent='Added '+item.n+' to your kit.'}
-function lbQty(i,v){lbKit[i].qty=Math.max(1,Math.min(999,Number(v)||1));lbDraw()}
+function lbSlot(i,v){lbKit[i].slot=v;lbDraw()}\nfunction lbQty(i,v){lbKit[i].qty=Math.max(1,Math.min(999,Number(v)||1));lbDraw()}
 function lbRemove(i){lbKit.splice(i,1);lbDraw()}
 function lbClear(){lbKit=[];lbDraw();document.getElementById('lb-status').textContent='Loadout cleared.'}
 function lbData(){return {name:document.getElementById('lb-name').value||'Custom Loadout',items:lbKit.map(x=>({name:x.item.n,type:x.item.c,quantity:x.qty,slot:x.slot}))}}
