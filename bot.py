@@ -3463,6 +3463,21 @@ def dashboard_dayz_server_profiles(guild_id):
             profile_id = dayz_profiles.select_profile(
                 DAYZ_PROFILES_FILE, guild_id, payload.get("profile_id", "")
             )
+        elif action == "discover_xml":
+            profile_id = str(payload.get("profile_id", "")).strip()
+            if not profile_id:
+                raise ValueError("Select a DayZ server profile before discovering its mission XML files.")
+            config = dayz_profiles.get_profile(
+                DAYZ_PROFILES_FILE, guild_id, profile_id=profile_id, legacy_config=legacy
+            )
+            if not config:
+                raise ValueError("DayZ server profile was not found.")
+            events_path, spawns_path = dayz_rentals.find_event_xml(config, dayz_sources)
+            config["dayz_event_xml_path"] = events_path
+            config["dayz_event_spawns_xml_path"] = spawns_path
+            dayz_profiles.update_profile(
+                DAYZ_PROFILES_FILE, guild_id, profile_id, config
+            )
         else:
             return jsonify({"ok": False, "error": "Unsupported server profile action."}), 400
         profiles = dayz_profiles.list_profiles(
