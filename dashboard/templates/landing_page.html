@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Welcome | Pirate Man Gaming</title>
+<style>
+:root{color-scheme:dark;--bg:#090d11;--panel:#141d25;--line:#725a37;--gold:#d5a65b;--red:#e34b3d;--muted:#aab5bd;--ink:#f4f6f7}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#403522 0,transparent 42%),linear-gradient(180deg,#090d11,#101820 70%,#090d11);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;display:flex;flex-direction:column}
+.wrap{width:min(1120px,92%);margin:auto}.top{display:flex;justify-content:center;padding:30px 0 12px}.brand{display:flex;align-items:center;gap:14px;color:var(--gold);font-weight:950;letter-spacing:.13em;text-decoration:none}.brand img{width:64px;height:64px;object-fit:contain}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:28px 0 72px}.intro{text-align:center;max-width:760px;margin:0 auto 38px}.eyebrow{color:var(--gold);font-size:12px;font-weight:900;letter-spacing:.2em;text-transform:uppercase}.intro h1{font-size:clamp(38px,6vw,68px);line-height:1.02;letter-spacing:-.045em;margin:15px 0}.intro h1 span{color:var(--red)}.intro p{color:var(--muted);margin:0 auto;max-width:620px}
+.destinations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.destination{display:flex;flex-direction:column;min-height:260px;padding:27px;border:1px solid var(--line);border-radius:11px;background:linear-gradient(145deg,#1b2730,#10171d);color:inherit;text-decoration:none;transition:transform .18s,border-color .18s,background .18s}.destination:hover{transform:translateY(-5px);border-color:var(--gold);background:linear-gradient(145deg,#26343e,#121b22)}.destination .eyebrow{font-size:10px}.destination h2{font-size:27px;margin:18px 0 8px}.destination p{color:var(--muted);font-size:14px;margin:0}.action{margin-top:auto;padding-top:24px;color:var(--gold);font-size:11px;font-weight:900;letter-spacing:.12em}footer{text-align:center;color:#83909a;font-size:12px;padding:22px;border-top:1px solid #283540}
+@media(max-width:760px){.destinations{grid-template-columns:1fr}.destination{min-height:190px}.top{padding-top:22px}main{padding-top:22px}}
+</style>
+</head>
+<body>
+<header class="top wrap"><a class="brand" href="/" aria-label="Pirate Man Gaming landing page"><img src="{{ url_for('static', filename='images/pirates-bot-logo.png') }}" alt="Pirate Man Gaming logo"><span>PIRATE MAN GAMING</span></a></header>
+<main class="wrap">
+<section class="intro"><div class="eyebrow">WELCOME ABOARD · PIRATE MAN GAMING</div><h1>CHOOSE YOUR<br><span>DESTINATION.</span></h1><p>Choose where you want to go. Manage your Discord server, explore the Pirate Man Gaming website, or access your community member portal.</p></section>
+<section class="destinations" aria-label="Choose a destination">
+<a class="destination" href="/dashboard-info"><div class="eyebrow">SERVER OWNERS &amp; STAFF</div><h2>Dashboard</h2><p>Manage your Discord server, configure bot features, permissions, moderation, tickets and community settings.</p><span class="action">ENTER DASHBOARD →</span></a>
+<a class="destination" href="/dayz"><div class="eyebrow">PIRATE MAN GAMING</div><h2>Website</h2><p>Explore DayZ tools and services, view the portfolio, discover bot commands and learn about custom builds.</p><span class="action">EXPLORE WEBSITE →</span></a>
+<a class="destination" href="/member-portal-info"><div class="eyebrow">COMMUNITY MEMBERS</div><h2>Member Portal</h2><p>Access community member features, available services, factions, bounties and supported DayZ tools.</p><span class="action">OPEN MEMBER PORTAL →</span></a>
+</section>
+</main>
+<footer>© {{ year }} Pirate Man Gaming · All hands on deck.</footer>
+</body>
+</html>
