@@ -121,7 +121,9 @@ def _add_spawn_entry(spawns_text, event_name, marker, x, z, angle):
 
 def _remove_spawn_entry(spawns_text, order_id):
     """Remove only the comment and immediately following position for one order."""
-    _xml(spawns_text)
+    root = _xml(spawns_text)
+    if root.tag != "events":
+        raise ValueError("cfgeventspawns.xml must have an <events> root")
     for comment in re.finditer(r"<!--[\s\S]*?-->", spawns_text):
         if str(order_id) not in comment.group(0):
             continue
