@@ -1646,22 +1646,36 @@ def _dz_shop_position(guild_id, user_id):
         if isinstance(position, dict) and str(position.get("name", "")).strip().casefold() in linked_names:
             add_position(position, next((guid for guid, value in positions.items() if value is position), None))
 
-    for name, record in (server.get("players", {}) or {}).items():
-        if str(name).strip().casefold() in linked_names and isinstance(record, dict):
-            add_position(by_guid(record.get("guid")), record.get("guid"))
+    history = server.get("player_history", {}) or {}
+    # ADM position snapshots are keyed by Steam/Xbox GUID, while /link-player
+    # stores the gamertag. Join those records by the durable history roster so
+    # a player does not need a kill/playtime record before their location works.
+    for key, record in history.items():
+        if not isinstance(record, dict):
+            continue
+        name = str(record.get("name", "")).strip().casefold()
+        if name not in linked_names and str(record.get("discord_id", "")) != user_id:
+            continue
+        guid = str(record.get("guid") or key).strip()
+        current = by_guid(guid)
+        if current:
+            add_position(current, guid)
+        saved = record.get("latest_position")
+        if isinstance(saved, dict):
+            add_position(saved, guid)
 
     if not candidates:
-        history = server.get("player_history", {}) or {}
-        linked_guids = {str(record.get("guid", key)).strip().casefold() for key, record in history.items() if isinstance(record, dict) and (str(record.get("discord_id", "")) == user_id or str(record.get("name", "")).strip().casefold() in linked_names)}
         logout_candidates = []
         for key, record in history.items():
-            if not isinstance(record, dict) or (str(key).casefold() not in linked_guids and str(record.get("guid", "")).casefold() not in linked_guids and str(record.get("name", "")).strip().casefold() not in linked_names):
+            if not isinstance(record, dict):
                 continue
-            position = record.get("last_logout_position") or record.get("latest_position")
+            if str(record.get("name", "")).strip().casefold() not in linked_names and str(record.get("discord_id", "")) != user_id:
+                continue
+            position = record.get("last_logout_position") or record.get("latest_position") or by_guid(record.get("guid") or key)
             if isinstance(position, dict):
                 try:
-                    stamp = float(record.get("last_logout_at", record.get("last_position_at", 0)) or 0)
-                    logout_candidates.append((stamp, {"x": float(position["x"]), "y": float(position.get("y", 0) or 0), "z": float(position["z"]), "updated_at": stamp, "name": str(record.get("name", "")), "last_logout_position": position}))
+                    stamp = float(record.get("last_logout_at", record.get("last_position_at", position.get("updated_at", 0))) or 0)
+                    logout_candidates.append((stamp, {"x": float(position["x"]), "y": float(position.get("y", 0) or 0), "z": float(position["z"]), "updated_at": stamp, "name": str(record.get("name", "")), "last_logout_position": record.get("last_logout_position")}))
                 except (KeyError, TypeError, ValueError):
                     pass
         return max(logout_candidates, key=lambda item: item[0])[1] if logout_candidates else None
