@@ -113,7 +113,8 @@ def add_purchase(events_text, spawns_text, template, purchase, registry):
     if event_spawns is None:
         event_spawns = ET.SubElement(spawns, "event", {"name": event_name})
     order_id = str(purchase["order_id"])
-    marker = f"Purchased by: {purchase['buyer_name']} | Order: {order_id}"
+    comment_name = str(purchase.get("buyer_name", "Unknown player")).replace("--", "- -").rstrip("-")[:64]
+    marker = f"Purchased by: {comment_name} | Order: {order_id}"
     for node in list(event_spawns):
         if node.tag is ET.Comment and order_id in (node.text or ""):
             raise ValueError("This rental order already has a spawn entry")
