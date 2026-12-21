@@ -421,7 +421,7 @@ def prepare_delivery(config, queue_path, guild_id, order, server_id=None):
 
     with _LOCK:
         queue_data = _read(queue_path)
-        orders = _guild(queue_data, guild_id).setdefault("orders", [])
+        orders = _guild(queue_data, guild_id, server_id).setdefault("orders", [])
         saved = next((entry for entry in orders if str(entry.get("id")) == order_id), None)
         if not saved or saved.get("status") != "queued":
             raise ValueError("Queued order could not be found.")
