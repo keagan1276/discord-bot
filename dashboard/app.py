@@ -377,6 +377,7 @@ def protect_dashboard():
         "role_manager",
         "logs",
         "dayz_rotator",
+        "dayz_rentals",
         "ai_roast",
         "server_builder",
     }
@@ -3827,6 +3828,72 @@ def dayz_economy():
         s["auto_bounty_max"]=max(s["auto_bounty_amount"],s["auto_bounty_max"])
         save_dayz_settings(s);return redirect(url_for("dayz_economy"))
     return render_template("dayz/economy.html",dayz=s,dayz_tab="economy")
+
+@app.route("/integrations/dayz/rentals", methods=["GET", "POST"])
+def dayz_rentals():
+    """Manage reusable, map-aware DayZ rental product templates."""
+    guild_id, settings = require_dayz_guild()
+    if not guild_id:
+        return redirect(url_for("servers"))
+
+    rentals = settings.get("rental_templates", [])
+    if not isinstance(rentals, list):
+        rentals = []
+
+    if request.method == "POST":
+        action = request.form.get("action", "save").strip()
+        if action == "delete":
+            rental_id = request.form.get("rental_id", "").strip()
+            rentals = [item for item in rentals if str(item.get("id")) != rental_id]
+            settings["rental_templates"] = rentals
+            save_dayz_settings(settings)
+            flash("Rental template removed from the catalogue. Existing customer rentals are not changed.", "success")
+            return redirect(url_for("dayz_rentals"))
+
+        name = request.form.get("name", "").strip()[:100]
+        classname = request.form.get("classname", "").strip()[:120]
+        try:
+            price = int(request.form.get("price_per_reset", "0"))
+            max_quantity = int(request.form.get("max_quantity", "1"))
+        except (TypeError, ValueError):
+            flash("Price and maximum quantity must be whole numbers.", "warning")
+            return redirect(url_for("dayz_rentals"))
+
+        maps = [value for value in request.form.getlist("maps")
+                if value in {"Chernarus", "Livonia", "Sakhal", "Nasdara"}]
+        if not name or not classname or price < 1 or max_quantity < 1 or max_quantity > 10 or not maps:
+            flash("Enter a name, vehicle classname, positive price, quantity from 1–10 and at least one map.", "warning")
+            return redirect(url_for("dayz_rentals"))
+
+        rental_id = request.form.get("rental_id", "").strip() or secrets.token_urlsafe(9)
+        template = {
+            "id": rental_id,
+            "name": name,
+            "classname": classname,
+            "price_per_reset": price,
+            "max_quantity": max_quantity,
+            "maps": maps,
+            "enabled": "enabled" in request.form,
+            "description": request.form.get("description", "").strip()[:500],
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        existing = next((item for item in rentals if str(item.get("id")) == rental_id), None)
+        if existing:
+            rentals[rentals.index(existing)] = template
+        else:
+            rentals.append(template)
+        settings["rental_templates"] = rentals
+        save_dayz_settings(settings)
+        flash("Rental template saved. It is now available in the admin catalogue; customer checkout and XML injection still require the Nitrado rental connector.", "success")
+        return redirect(url_for("dayz_rentals"))
+
+    return render_template(
+        "dayz/rentals.html",
+        dayz=settings,
+        rentals=rentals,
+        dayz_tab="rentals",
+    )
+
 
 @app.route("/integrations/dayz/shop", methods=["GET", "POST"])
 def dayz_shop():
