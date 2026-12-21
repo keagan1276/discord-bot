@@ -203,33 +203,52 @@ def _remove_spawn_entry(spawns_text, order_id, event_name=None, x=None, z=None):
 def add_purchase(events_text, spawns_text, template, purchase, registry):
     """Return updated XML strings and registry; does not perform remote I/O."""
     events = _xml(events_text)
-    spawns = _xml(spawns_text)
-    event_name = str((template.get("event_xml") or {}).get("event_name", ""))
+    _xml(spawns_text)
+    source_event_name = str((template.get("event_xml") or {}).get("event_name", ""))
     classname = str(template.get("classname", ""))
-    event = _event_for(events, event_name)
-    key = str(purchase.get("server_id", "")) + "|" + event_name + "|" + classname.casefold()
-    baseline = registry.setdefault("baselines", {}).get(key)
-    created_event = event is None
-    if event is None:
-        event = _event_template(template)
-        events.append(event)
-    child = _child_for(event, classname)
-    if baseline is None:
-        baseline = {
-            "event_created": created_event,
-            "nominal": int(event.findtext("nominal", "0")),
-            "min": int(event.findtext("min", "0")),
-            "max": int(event.findtext("max", "0")),
-            "child_min": int(child.get("min", "0")),
-            "child_max": int(child.get("max", "0")),
-        }
-        registry.setdefault("baselines", {})[key] = baseline
-    for tag in ("nominal", "min", "max"):
-        _number(event, tag, 1)
-    child.set("min", str(int(child.get("min", "0")) + 1))
-    child.set("max", str(int(child.get("max", "0")) + 1))
-
     order_id = str(purchase["order_id"])
+    # Give every rental its own Central Economy event. Sharing an existing
+    # vehicle event makes it impossible to expire one rented vehicle without
+    # affecting ordinary vehicles spawned by that same event.
+    event_name = "Rental_" + re.sub(r"[^A-Za-z0-9_]", "", order_id)[:32]
+    if _event_for(events, event_name) is not None:
+        raise ValueError(f"Rental event {event_name} already exists")
+    source_event = _event_for(events, source_event_name)
+    if source_event is not None:
+        event = copy.deepcopy(source_event)
+        event.set("name", event_name)
+    else:
+        event = _event_template(template)
+        event.set("name", event_name)
+    for tag in ("nominal", "min", "max"):
+        node = event.find(tag)
+        if node is None:
+            node = ET.SubElement(event, tag)
+        node.text = "1"
+    child = _child_for(event, classname)
+    child.set("min", "1")
+    child.set("max", "1")
+    flags = event.find("flags")
+    if flags is None:
+        flags = ET.SubElement(event, "flags")
+    # Keep the rental alive while active; expiry changes this to a one-second
+    # deletable event and leaves it present for a Central Economy cleanup cycle.
+    flags.set("deletable", "1")
+    lifetime = event.find("lifetime")
+    if lifetime is None:
+        lifetime = ET.SubElement(event, "lifetime")
+    lifetime.text = "31536000"
+    active_node = event.find("active")
+    if active_node is None:
+        active_node = ET.SubElement(event, "active")
+    active_node.text = "1"
+    events.append(event)
+    key = str(purchase.get("server_id", "")) + "|" + event_name + "|" + classname.casefold()
+    registry.setdefault("baselines", {})[key] = {
+        "event_created": True, "nominal": 0, "min": 0, "max": 0,
+        "child_min": 0, "child_max": 0,
+    }
+
     comment_name = str(purchase.get("buyer_name", "Unknown player")).replace("--", "- -").rstrip("-")[:64]
     marker = f"Purchased by: {comment_name} | Order: {order_id}"
     if order_id in spawns_text:
@@ -238,8 +257,10 @@ def add_purchase(events_text, spawns_text, template, purchase, registry):
         spawns_text, event_name, marker, purchase["x"], purchase["z"], purchase.get("angle", 0)
     )
     purchase["event_key"] = key
+    purchase["source_event_name"] = source_event_name
     purchase["event_name"] = event_name
     purchase["classname"] = classname
+    purchase["isolated_event"] = True
     purchase["active"] = True
     registry.setdefault("purchases", []).append(purchase)
     return _serialize(events), updated_spawns_text, registry
@@ -252,6 +273,41 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
     event_name = str(purchase["event_name"])
     key = str(purchase["event_key"])
     event = _event_for(events, event_name)
+
+    if purchase.get("isolated_event"):
+        if event is None:
+            raise ValueError(f"Rental event {event_name} is missing from events.xml")
+        marker_found = bool(re.search(
+            r"<!--[\\s\\S]*?\\bOrder\\s*:\\s*" + re.escape(order_id) + r"\\b[\\s\\S]*?-->",
+            spawns_text, re.IGNORECASE
+        ))
+        if not marker_found:
+            raise ValueError(f"Rental spawn marker for order {order_id} is missing")
+        child = _child_for(event, purchase["classname"])
+        for tag in ("nominal", "min", "max"):
+            node = event.find(tag)
+            if node is None:
+                node = ET.SubElement(event, tag)
+            node.text = "0"
+        child.set("min", "0")
+        child.set("max", "0")
+        flags = event.find("flags")
+        if flags is None:
+            flags = ET.SubElement(event, "flags")
+        flags.set("deletable", "1")
+        lifetime = event.find("lifetime")
+        if lifetime is None:
+            lifetime = ET.SubElement(event, "lifetime")
+        lifetime.text = "1"
+        active_node = event.find("active")
+        if active_node is None:
+            active_node = ET.SubElement(event, "active")
+        active_node.text = "0"
+        purchase["active"] = False
+        purchase["cleanup_pending"] = True
+        purchase["cleanup_pending_restart_id"] = ""
+        registry.get("baselines", {}).pop(key, None)
+        return _serialize(events), spawns_text, registry
 
     try:
         updated_spawns_text = _remove_spawn_entry(
@@ -560,10 +616,15 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
         markers = registry.setdefault("last_restart_by_server", {})
         if markers.get(marker_key) == restart_id:
             return {"expired": [], "skipped": True}
+        server_key = str(server_id or config.get("id") or "legacy-default")
         active = [p for p in registry.get("purchases", [])
                   if p.get("active") and str(p.get("guild_id")) == str(guild_id)
-                  and str(p.get("server_id")) == str(server_id or config.get("id") or "legacy-default")]
-        if not active:
+                  and str(p.get("server_id")) == server_key]
+        pending_cleanup = [p for p in registry.get("purchases", [])
+                           if p.get("cleanup_pending")
+                           and str(p.get("guild_id")) == str(guild_id)
+                           and str(p.get("server_id")) == server_key]
+        if not active and not pending_cleanup:
             markers[marker_key] = restart_id
             _save_state(state_path, registry)
             return {"expired": [], "skipped": False}
@@ -594,6 +655,28 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
         expiry_details = {}
         activated = []
         decremented = []
+        finalized = []
+        for purchase in pending_cleanup:
+            armed_restart = str(purchase.get("cleanup_pending_restart_id") or "")
+            if not armed_restart or armed_restart == str(restart_id):
+                continue
+            event = _event_for(_xml(events_text), str(purchase.get("event_name", "")))
+            if event is None:
+                raise ValueError(f"Pending rental cleanup event {purchase.get('event_name')} is missing")
+            spawns_text = _remove_spawn_entry(
+                spawns_text, purchase.get("order_id"), purchase.get("event_name"),
+                purchase.get("x"), purchase.get("z")
+            )
+            events_root = _xml(events_text)
+            event = _event_for(events_root, str(purchase.get("event_name", "")))
+            if event is not None:
+                events_root.remove(event)
+            events_text = _serialize(events_root)
+            purchase["cleanup_pending"] = False
+            purchase["cleanup_finalized"] = True
+            purchase["cleanup_finalized_restart_id"] = str(restart_id)
+            finalized.append(purchase)
+
         for purchase in active:
             # The first reset after purchase is the activation reset: the vehicle
             # spawns in and remains available for its full cycle. Later resets
@@ -611,6 +694,8 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
                     events_text, spawns_text, registry = expire_purchase(
                         events_text, spawns_text, purchase, registry
                     )
+                    if purchase.get("cleanup_pending"):
+                        purchase["cleanup_pending_restart_id"] = str(restart_id)
                     cleanup_after = _expiry_snapshot(events_text, spawns_text, purchase, registry)
                     expiry_details[str(purchase.get("order_id"))] = {
                         "before": cleanup_before,
@@ -654,11 +739,18 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
             if purchase.get("order_id") in expired:
                 record_log(state_path, guild_id, server_id, purchase.get("order_id"),
                     purchase.get("buyer_name"), purchase.get("event_name"), "expired", "success",
-                    "Rental expired; events.xml and cfgeventspawns.xml were read back and verified.",
+                    "Rental expired; its isolated event was disabled and armed for Central Economy vehicle cleanup.",
                     {"restart_id": str(restart_id),
                      "files_verified": [posixpath.basename(path) for path in paths],
                      "xml_paths": list(paths),
                      "cleanup": expiry_details.get(str(purchase.get("order_id")), {})})
+        for purchase in finalized:
+            record_log(state_path, guild_id, server_id, purchase.get("order_id"),
+                purchase.get("buyer_name"), purchase.get("event_name"), "expiry_finalized", "success",
+                "Rental cleanup event and tagged spawn were removed after a full Central Economy cleanup restart.",
+                {"restart_id": str(restart_id),
+                 "files_verified": [posixpath.basename(path) for path in paths],
+                 "xml_paths": list(paths)})
         markers[marker_key] = restart_id
         _save_state(state_path, registry)
         return {"expired": expired, "skipped": False}
