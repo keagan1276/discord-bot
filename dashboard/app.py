@@ -1306,6 +1306,18 @@ def dayz_help():
     return render_template("dayz_site.html", page="help", title="Help", year=datetime.now(timezone.utc).year)
 
 
+@app.route("/guide")
+def website_guide():
+    """Public handbook for the Discord bot, admin dashboard and member portal."""
+    commands_data = bot_api_get("/api/commands") or {}
+    if not isinstance(commands_data, dict):
+        commands_data = {}
+    commands_data.setdefault("prefix_commands", [])
+    commands_data.setdefault("slash_commands", [])
+    commands_data.setdefault("total", len(commands_data["prefix_commands"]) + len(commands_data["slash_commands"]))
+    return render_template("website_guide.html", commands_data=commands_data)
+
+
 @app.route("/api/dayz-help/chat", methods=["POST"])
 def dayz_help_chat():
     payload = request.get_json(silent=True)
