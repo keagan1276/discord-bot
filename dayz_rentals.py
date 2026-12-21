@@ -246,18 +246,36 @@ def add_purchase(events_text, spawns_text, template, purchase, registry):
 
 
 def expire_purchase(events_text, spawns_text, purchase, registry):
-    """Remove exactly one tagged spawn and decrement that event's rental counts."""
+    """Remove one rental, or reconcile it if an admin already removed both XML entries."""
     events = _xml(events_text)
     order_id = str(purchase["order_id"])
     event_name = str(purchase["event_name"])
-    updated_spawns_text = _remove_spawn_entry(
-        spawns_text, order_id, event_name, purchase.get("x"), purchase.get("z")
-    )
     key = str(purchase["event_key"])
+    event = _event_for(events, event_name)
+
+    try:
+        updated_spawns_text = _remove_spawn_entry(
+            spawns_text, order_id, event_name, purchase.get("x"), purchase.get("z")
+        )
+    except ValueError as exc:
+        # An administrator may have manually removed an expired rental's event
+        # and its tagged spawn. Only reconcile when BOTH are absent. If either
+        # XML side remains, keep failing rather than hiding a partial cleanup.
+        if event is None and "was not found in any event" in str(exc):
+            active_count = sum(
+                1 for row in registry.get("purchases", [])
+                if row.get("event_key") == key and row.get("active")
+                and str(row.get("order_id")) != order_id
+            )
+            purchase["active"] = False
+            if active_count == 0:
+                registry.get("baselines", {}).pop(key, None)
+            return events_text, spawns_text, registry
+        raise
+
     baseline = registry.get("baselines", {}).get(key)
     if not baseline:
         raise ValueError(f"Missing baseline for event {key}")
-    event = _event_for(events, event_name)
     if event is None:
         raise ValueError(f"Event {event_name} is missing from events.xml")
     child = _child_for(event, purchase["classname"])
