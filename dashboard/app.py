@@ -3520,7 +3520,7 @@ def rules():
 
 
 # =================== DAYZ DASHBOARD ===================
-DAYZ_DEFAULTS={"enabled":False,"guild_id":"","server_name":"My DayZ Server","platform":"xbox","map_name":"Livonia","map_size":12800,"nitrado_api_base":"https://api.nitrado.net","nitrado_service_id":"","nitrado_api_token":"","ftp_host":"","ftp_port":21,"ftp_username":"","ftp_password":"","admin_log_path":"","poll_interval":60,"killfeed_channel":"","deathfeed_channel":"","pvefeed_channel":"","player_activity_channel":"","bounty_channel":"","leaderboard_enabled":False,"leaderboard_channel":"","leaderboard_interval":5,"leaderboard_title":"DayZ Server Leaderboard","heatmap_feed_enabled":False,"heatmap_feed_channel":"","heatmap_interval":5,"killfeed_title":"☠️ DayZ Killfeed","deathfeed_title":"💀 DayZ Deathfeed","embed_color":"991111","show_weapon":True,"show_distance":True,"show_location":True,"pay_per_kill_enabled":False,"pay_per_kill":25,"minimum_bounty":100,"maximum_bounty":10000,"maximum_active_bounty":30000,"auto_bounty_enabled":False,"auto_bounty_killstreak":5,"auto_bounty_amount":250,"auto_bounty_increment":100,"auto_bounty_max":5000,"factions":[]}
+DAYZ_DEFAULTS={"enabled":False,"guild_id":"","server_name":"My DayZ Server","platform":"xbox","map_name":"Chernarus","map_size":15360,"nitrado_api_base":"https://api.nitrado.net","nitrado_service_id":"","nitrado_api_token":"","ftp_host":"","ftp_port":21,"ftp_username":"","ftp_password":"","admin_log_path":"","poll_interval":60,"killfeed_channel":"","deathfeed_channel":"","pvefeed_channel":"","player_activity_channel":"","bounty_channel":"","leaderboard_enabled":False,"leaderboard_channel":"","leaderboard_interval":5,"leaderboard_title":"DayZ Server Leaderboard","heatmap_feed_enabled":False,"heatmap_feed_channel":"","heatmap_interval":5,"killfeed_title":"☠️ DayZ Killfeed","deathfeed_title":"💀 DayZ Deathfeed","embed_color":"991111","show_weapon":True,"show_distance":True,"show_location":True,"pay_per_kill_enabled":False,"pay_per_kill":25,"minimum_bounty":100,"maximum_bounty":10000,"maximum_active_bounty":30000,"auto_bounty_enabled":False,"auto_bounty_killstreak":5,"auto_bounty_amount":250,"auto_bounty_increment":100,"auto_bounty_max":5000,"factions":[]}
 
 def load_dayz_settings():
     gid=str(session.get("selected_guild_id",""))
@@ -3584,7 +3584,7 @@ def dayz_connection():
             })
             flash("DayZ server selected." if result.get("ok") else result.get("error", "Could not select that DayZ server."), "success" if result.get("ok") else "warning")
             return redirect(url_for("dayz_connection"))
-        s.update({"enabled":"enabled" in request.form,"guild_id":gid,"server_name":request.form.get("server_name","My DayZ Server").strip(),"platform":request.form.get("platform","xbox").strip(),"map_name":request.form.get("map_name","Livonia").strip(),"nitrado_service_id":request.form.get("nitrado_service_id","").strip(),"nitrado_api_token":request.form.get("nitrado_api_token",""),"ftp_host":request.form.get("ftp_host","").strip(),"ftp_username":request.form.get("ftp_username","").strip(),"ftp_password":request.form.get("ftp_password",""),"admin_log_path":request.form.get("admin_log_path","").strip()})
+        s.update({"enabled":"enabled" in request.form,"guild_id":gid,"server_name":request.form.get("server_name","My DayZ Server").strip(),"platform":request.form.get("platform","xbox").strip(),"map_name":request.form.get("map_name","Chernarus").strip(),"nitrado_service_id":request.form.get("nitrado_service_id","").strip(),"nitrado_api_token":request.form.get("nitrado_api_token",""),"ftp_host":request.form.get("ftp_host","").strip(),"ftp_username":request.form.get("ftp_username","").strip(),"ftp_password":request.form.get("ftp_password",""),"admin_log_path":request.form.get("admin_log_path","").strip()})
         for key,default,lo,hi in (("ftp_port",21,1,65535),("poll_interval",60,30,900)):
             try:s[key]=max(lo,min(int(request.form.get(key,default) or default),hi))
             except ValueError:s[key]=default
@@ -3679,7 +3679,7 @@ def dayz_rotator():
         "groups": [],
     }
     rotator = {**defaults, **(settings.get("json_rotator") or {})}
-    selected_map = str(settings.get("map_name", "Livonia")).strip().casefold()
+    selected_map = str(settings.get("map_name", "Chernarus")).strip().casefold()
     mission_folders = {
         "chernarus": "chernarusplus", "chernarus+": "chernarusplus",
         "livonia": "enoch", "enoch": "enoch",
@@ -4119,7 +4119,7 @@ def member_shop(guild_id):
     if not isinstance(response, dict) or not response.get("ok"):
         abort(503, "The member shop is unavailable. Please try again shortly.")
     settings = response.get("settings", {})
-    map_name = str(response.get("map_name", "Livonia")).casefold()
+    map_name = str(response.get("map_name", "Chernarus")).casefold()
     if "livonia" in map_name or "enoch" in map_name:
         map_image_url = "https://raw.githubusercontent.com/Samg381/DayZ-Map-DL/main/maps/DayZ_1.19.0_livonia_map_32x32_sat.jpg"
     elif "sakhal" in map_name:
@@ -4129,7 +4129,7 @@ def member_shop(guild_id):
     else:
         map_image_url = "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/ChernarusPlus/map.png"
     return render_template("member_shop.html", guild_id=guild_id, shop=response,
-        map_image_url=map_image_url, map_size=int(response.get("map_size", 12800)),
+        map_image_url=map_image_url, map_size=int(response.get("map_size", 15360)),
         shop_title=settings.get("title", "Survivor Supply"), shop_description=settings.get("description", ""),
         discord_user=current_user())
 
