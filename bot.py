@@ -35,6 +35,7 @@ import posixpath
 import dayz_features
 import dayz_rotator
 import dayz_shop
+import dayz_profiles
 import dayz_sources
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
@@ -991,6 +992,7 @@ DAYZ_PLAYERS_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_players.json")
 DAYZ_BOUNTIES_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_bounties.json")
 DAYZ_SHOP_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_shop.json")
 DAYZ_SPAWN_QUEUE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_spawn_queue.json")
+DAYZ_PROFILES_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_profiles.json")
 XBOX_PLAYERS_FILE = os.path.join(DAYZ_DATA_DIR, "xbox_players.json")
 OPENXBL_API_KEY = os.getenv("OPENXBL_API_KEY", "").strip()
 OPENXBL_BASE_URL = os.getenv(
@@ -3209,12 +3211,56 @@ def dashboard_dayz_linked_accounts(guild_id):
         return jsonify({"ok": False, "error": str(error)[:300]}), 500
 
 
+@app.route("/api/dashboard/dayz/<guild_id>/servers", methods=["GET", "POST"])
+def dashboard_dayz_server_profiles(guild_id):
+    """Manage DayZ profiles owned by one Discord guild."""
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid Discord guild ID"}), 400
+    legacy = _dz_servers().get(str(guild_id), {})
+    if request.method == "GET":
+        profiles = dayz_profiles.list_profiles(
+            DAYZ_PROFILES_FILE, guild_id, legacy_config=legacy, include_secrets=False
+        )
+        return jsonify({"ok": True, "profiles": profiles})
+    payload = request.get_json(silent=True) or {}
+    action = str(payload.get("action", "")).strip().lower()
+    try:
+        if action == "create":
+            profile_id = dayz_profiles.create_profile(
+                DAYZ_PROFILES_FILE, guild_id, payload.get("profile", {})
+            )
+        elif action == "update":
+            profile_id = str(payload.get("profile_id", "")).strip()
+            dayz_profiles.update_profile(
+                DAYZ_PROFILES_FILE, guild_id, profile_id, payload.get("profile", {})
+            )
+        elif action == "select":
+            profile_id = dayz_profiles.select_profile(
+                DAYZ_PROFILES_FILE, guild_id, payload.get("profile_id", "")
+            )
+        else:
+            return jsonify({"ok": False, "error": "Unsupported server profile action."}), 400
+        profiles = dayz_profiles.list_profiles(
+            DAYZ_PROFILES_FILE, guild_id, legacy_config=legacy, include_secrets=False
+        )
+        return jsonify({"ok": True, "profile_id": profile_id, "profiles": profiles})
+    except (KeyError, TypeError, ValueError) as error:
+        return jsonify({"ok": False, "error": str(error)[:300]}), 400
+
+
 @app.route("/api/dashboard/settings/dayz/<guild_id>", methods=["GET"])
 def dashboard_get_dayz_settings(guild_id):
     if not dashboard_authorized():
         return jsonify({"ok": False, "error": "Unauthorized"}), 401
     data = _read_config(DAYZ_FILE, {"servers": {}})
-    settings = dict(data.get("servers", {}).get(str(guild_id), {}) or {})
+    legacy = dict(data.get("servers", {}).get(str(guild_id), {}) or {})
+    profile_id = str(request.args.get("dayz_server_id", "")).strip() or None
+    settings = dayz_profiles.get_profile(
+        DAYZ_PROFILES_FILE, guild_id, profile_id=profile_id, legacy_config=legacy
+    ) or legacy
+    settings = dict(settings)
     settings["api_token_configured"] = bool(settings.get("nitrado_api_token"))
     settings["ftp_password_configured"] = bool(settings.get("ftp_password"))
     settings.pop("nitrado_api_token", None)
@@ -3251,8 +3297,16 @@ def dashboard_save_feature(feature):
         settings.pop("api_token_configured", None)
         settings.pop("ftp_password_configured", None)
         settings["guild_id"] = guild_id
-        servers[guild_id] = settings
-        _write_config(target_file, root)
+        profile_id = str(settings.pop("dayz_server_id", "") or "").strip()
+        if profile_id:
+            try:
+                dayz_profiles.update_profile(DAYZ_PROFILES_FILE, guild_id, profile_id, settings)
+            except (KeyError, TypeError, ValueError) as error:
+                return jsonify({"ok": False, "error": str(error)}), 400
+        else:
+            # Backward compatibility for older dashboard clients and single-server installations.
+            servers[guild_id] = settings
+            _write_config(target_file, root)
     elif feature in SERVER_SCOPED_FEATURES:
         guild_id = str(payload.get("guild_id", "")).strip()
         settings = payload.get("settings")
