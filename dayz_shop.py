@@ -56,8 +56,17 @@ def _write(path, data):
     temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(temp, target)
 
-def _guild(data, guild_id):
-    return data.setdefault("guilds", {}).setdefault(str(guild_id), {"settings": {}, "items": {}})
+def _guild(data, guild_id, server_id=None):
+    guild = data.setdefault("guilds", {}).setdefault(str(guild_id), {"settings": {}, "items": {}})
+    if server_id is None:
+        return guild
+    server_id = str(server_id)
+    profiles = guild.setdefault("profiles", {})
+    if server_id == "legacy-default" and server_id not in profiles:
+        legacy = {key: guild[key] for key in ("settings", "items", "orders") if key in guild}
+        if legacy:
+            profiles[server_id] = legacy
+    return profiles.setdefault(server_id, {"settings": {}, "items": {}, "orders": []})
 
 
 def _normalise_item(raw):
@@ -74,9 +83,9 @@ def _normalise_item(raw):
     return item
 
 
-def get_shop(path, guild_id):
+def get_shop(path, guild_id, server_id=None):
     data = _read(path)
-    guild = _guild(data, guild_id)
+    guild = _guild(data, guild_id, server_id)
     raw_items = guild.get("items", {})
     if isinstance(raw_items, list):
         items = {_normalise_item(item)["key"]: _normalise_item(item) for item in raw_items}
@@ -91,7 +100,7 @@ def get_shop(path, guild_id):
     return {"settings": dict(guild["settings"]), "items": [dict(item) for item in items.values()]}
 
 
-def save_shop(path, guild_id, settings, items):
+def save_shop(path, guild_id, settings, items, server_id=None):
     clean = {}
     for raw in items:
         item = _normalise_item(raw)
@@ -142,15 +151,15 @@ def save_shop(path, guild_id, settings, items):
         clean[key] = item
     with _LOCK:
         data = _read(path)
-        guild = _guild(data, guild_id)
+        guild = _guild(data, guild_id, server_id)
         guild["settings"] = dict(settings or {})
         guild["items"] = clean
         _write(path, data)
-    return get_shop(path, guild_id)
+    return get_shop(path, guild_id, server_id)
 
 
-def list_items(path, guild_id, category=None, user_is_admin=False):
-    items = get_shop(path, guild_id)["items"]
+def list_items(path, guild_id, category=None, user_is_admin=False, server_id=None):
+    items = get_shop(path, guild_id, server_id)["items"]
     result = [
         item for item in items
         if item.get("enabled", True) and int(item.get("stock", -1)) != 0 and (item.get("who_can_buy", "everyone") != "admin" or user_is_admin)
@@ -160,13 +169,13 @@ def list_items(path, guild_id, category=None, user_is_admin=False):
     return sorted(result, key=lambda item: (item["category"].casefold(), item["name"].casefold()))
 
 
-def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z, user_is_admin=False):
+def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z, user_is_admin=False, server_id=None):
     x, y, z = float(x), float(y), float(z)
     if not (0 <= x <= 20000 and 0 <= z <= 20000 and -100 <= y <= 2000):
         raise ValueError("Coordinates are outside the accepted DayZ map/height range.")
     with _LOCK:
         shop_data = _read(shop_path)
-        guild_shop = _guild(shop_data, guild_id)
+        guild_shop = _guild(shop_data, guild_id, server_id)
         if not guild_shop.get("settings", {}).get("enabled", False):
             raise ValueError("The DayZ shop is currently closed.")
         items = guild_shop.get("items", {})
@@ -184,7 +193,7 @@ def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z, user_i
         if stock > 0:
             current["stock"] = stock - 1
         queue_data = _read(queue_path)
-        guild_queue = _guild(queue_data, guild_id)
+        guild_queue = _guild(queue_data, guild_id, server_id)
         order = {
             "id": secrets.token_hex(5), "user_id": str(user_id),
             "item_key": str(current.get("key", "")),
@@ -210,17 +219,17 @@ def create_order(shop_path, queue_path, guild_id, user_id, item, x, y, z, user_i
     return dict(order)
 
 
-def list_orders(path, guild_id, status=None):
-    orders = _guild(_read(path), guild_id).get("orders", [])
+def list_orders(path, guild_id, status=None, server_id=None):
+    orders = _guild(_read(path), guild_id, server_id).get("orders", [])
     return [dict(order) for order in orders if status is None or order.get("status") == status]
 
 
-def update_order(path, guild_id, order_id, status):
+def update_order(path, guild_id, order_id, status, server_id=None):
     if status not in {"delivered", "cancelled"}:
         raise ValueError("Unsupported order status.")
     with _LOCK:
         data = _read(path)
-        for order in _guild(data, guild_id).setdefault("orders", []):
+        for order in _guild(data, guild_id, server_id).setdefault("orders", []):
             if str(order.get("id")) == str(order_id):
                 if order.get("status") != "queued":
                     raise ValueError("This order has already been handled.")
@@ -230,13 +239,13 @@ def update_order(path, guild_id, order_id, status):
     raise ValueError("Order not found.")
 
 
-def restock_item(path, guild_id, item_key):
+def restock_item(path, guild_id, item_key, server_id=None):
     with _LOCK:
         data = _read(path)
-        items = _guild(data, guild_id).get("items", {})
+        items = _guild(data, guild_id, server_id).get("items", {})
         if isinstance(items, list):
             items = {_normalise_item(v)["key"]: _normalise_item(v) for v in items}
-            _guild(data, guild_id)["items"] = items
+            _guild(data, guild_id, server_id)["items"] = items
         item = items.get(str(item_key))
         if item and int(item.get("stock", -1)) >= 0:
             item["stock"] = int(item.get("stock", 0)) + 1
@@ -320,7 +329,7 @@ def _resolve_remote_delivery_paths(config, settings):
     )
 
 
-def prepare_delivery(config, queue_path, guild_id, order):
+def prepare_delivery(config, queue_path, guild_id, order, server_id=None):
     """Append an order to the permanent shop spawner JSON and register it once."""
     settings = config.get("json_rotator", {}) if isinstance(config, dict) else {}
     if not isinstance(settings, dict):
@@ -423,10 +432,10 @@ def prepare_delivery(config, queue_path, guild_id, order):
     return {"spawner_path": mission_path, "remote_spawner_path": remote_path}
 
 
-def finalize_deliveries(config, queue_path, guild_id):
+def finalize_deliveries(config, queue_path, guild_id, server_id=None):
     """Clear the permanent shop spawner after restart; keep its gameplay reference."""
     queued = [
-        order for order in list_orders(queue_path, guild_id, status="queued")
+        order for order in list_orders(queue_path, guild_id, status="queued", server_id=server_id)
         if order.get("spawner_path") == "custom/dpp_shop_spawner.json"
     ]
     if not queued:
@@ -443,7 +452,7 @@ def finalize_deliveries(config, queue_path, guild_id):
         config, remote_path, json.dumps({"Objects": []}, indent=2) + "\n"
     )
     delivered = [
-        update_order(queue_path, guild_id, order["id"], "delivered")
+        update_order(queue_path, guild_id, order["id"], "delivered", server_id=server_id)
         for order in queued
     ]
     return {"delivered": delivered, "removed_paths": []}
