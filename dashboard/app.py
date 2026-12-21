@@ -1195,9 +1195,7 @@ def help_support_chat():
 
 @app.route("/")
 def home():
-    """Public landing page that routes members and administrators to their portal."""
-    if os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
-        return redirect(url_for("member_shops"))
+    """Public Pirates Bot landing page with member and admin portal entry points."""
     return render_template("portal_selector.html")
 
 
