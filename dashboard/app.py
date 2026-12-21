@@ -431,8 +431,6 @@ def protect_dashboard():
 @app.route("/login")
 def login():
     if current_user():
-        if os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
-            return redirect(url_for("member_shop_directory"))
         return redirect(url_for("servers"))
 
     if not DISCORD_CLIENT_ID or not DISCORD_CLIENT_SECRET:
@@ -552,7 +550,7 @@ def callback():
         "avatar": user.get("avatar"),
     }
 
-    if state_payload.get("portal") == "member" or os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true":
+    if state_payload.get("portal") == "member":
         bot_guilds = bot_api_get("/api/guilds") or []
         bot_guild_ids = {
             str(guild.get("id"))
