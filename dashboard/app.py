@@ -338,12 +338,9 @@ def protect_dashboard():
     if endpoint in public_endpoints:
         return None
 
-    member_portal_only = os.getenv("MEMBER_PORTAL_ONLY", "false").lower() == "true"
-    if member_portal_only and endpoint not in {
-        "home", "member_shops", "member_shop", "member_shop_bounties", "member_bounties_page", "member_faction_page",
-        "member_shop_checkout",
-    }:
-        abort(404)
+    # This deployment serves both the public member portal and the admin dashboard.
+    # Individual dashboard routes remain protected by the authentication and
+    # per-guild permission checks below; do not hide them behind MEMBER_PORTAL_ONLY.
 
     if not current_user():
         return redirect(
