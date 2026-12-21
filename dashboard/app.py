@@ -317,6 +317,9 @@ def protect_dashboard():
 
     public_endpoints = {
         "home",
+        "dayz_services",
+        "dayz_showcase",
+        "dayz_build_request",
         "member_portal",
         "admin_dashboard",
         "login",
@@ -1195,8 +1198,125 @@ def help_support_chat():
 
 @app.route("/")
 def home():
-    """Public Pirates Bot landing page with member and admin portal entry points."""
-    return render_template("portal_selector.html")
+    """Public Pirate Man Gaming DayZ website."""
+    return render_template("dayz_site.html", page="home", title="Home", year=datetime.now(timezone.utc).year)
+
+
+DAYZ_WEBSITE_TOOLS = [
+    ("Day/Night Calculator", "Configure day and night cycles with a real-time preview.", "SERVER CONFIG"),
+    ("XML Validator", "Validate and debug XML with enhanced error detection and line-by-line reports.", "VALIDATION"),
+    ("JSON Validator", "Validate, format and minify JSON, with file statistics.", "VALIDATION"),
+    ("JSON Splitter", "Split DayZ spawn-object JSON files with live preview and bulk ZIP export.", "JSON TOOLS"),
+    ("Events Organizer", "Sort and format events.xml, then download the cleaned file.", "EVENTS"),
+    ("Weather Manager", "Customise server weather and generate the matching configuration XML.", "SERVER CONFIG"),
+    ("Loadout Generator", "Create custom equipment sets, spawn configurations and player loadouts.", "LOADOUTS"),
+    ("Gameplay Generator", "Configure server mechanics, gameplay settings and player experience.", "SERVER CONFIG"),
+    ("Messages Generator", "Create custom server messages and player notifications.", "SERVER CONFIG"),
+    ("Spawn Point Generator", "Place spawn points on an interactive map and import or export XML.", "MAP TOOLS"),
+    ("Loot Exclusion Zone Generator", "Visualise loot positions and export modified mapgrouppos XML.", "LOOT"),
+    ("Globals Configurator", "Inspect and configure globals.xml variables.", "SERVER CONFIG"),
+    ("INIT.C To ObjectSpawner", "Convert INIT.C SpawnObject functions into Object Spawner JSON.", "CONVERTERS"),
+    ("Loot & Proxy Calculator", "Convert SpawnObject code into loot-spawn configuration with proxy objects.", "LOOT"),
+    ("Build A Vehicle", "Configure vehicle parts, doors, wheels and inventory cargo.", "VEHICLES"),
+    ("SpawnObject Converter", "Convert SpawnObject calls to JSON with map support and random distribution.", "CONVERTERS"),
+    ("MapGroupPos Converter", "Convert building positions into cfgeventspawns.xml entries.", "CONVERTERS"),
+    ("Event Group Calculator", "Convert SpawnObject entries into configurable event-group XML.", "EVENTS"),
+    ("CfgEffect Converter", "Convert visual-effect configuration data.", "CONVERTERS"),
+    ("MapGroupPos to SpawnObject", "Convert MapGroupPos XML into SpawnObject format.", "CONVERTERS"),
+    ("PRA Converter", "Convert precise coordinates into PRA box-transporter configurations.", "CONVERTERS · UPDATED"),
+    ("Ignore List Generator", "Build cfgIgnoreList.xml with guided item selection.", "SERVER CONFIG"),
+    ("Object to MapGroupPos Converter", "Convert INIT.C or JSON objects into MapGroupPos XML.", "CONVERTERS"),
+    ("SpawnObject Mover", "Transform SpawnObject positions using MapGroupPos or manual coordinates.", "MAP TOOLS"),
+    ("SpawnObject Organizer", "Organise and alphabetise SpawnObject entries from init.c.", "ORGANISATION"),
+    ("JSON to Init.c Converter", "Convert JSON objects into SpawnObject entries for server init.c.", "CONVERTERS"),
+    ("Types Booster", "Increase nominal values in types.xml with multipliers and minimum adjustment.", "TYPES.XML"),
+    ("Types Reducer", "Reduce nominal values while preserving minimums.", "TYPES.XML"),
+    ("Advanced Types Editor", "Edit types.xml with validation, filtering and session recovery.", "TYPES.XML"),
+    ("Lifetime Reducer", "Reduce lifetime values with minimum-lifetime protection.", "TYPES.XML"),
+    ("Tier Booster", "Boost nominal values by Tier 1 through Tier 4.", "TYPES.XML"),
+    ("Types Organizer", "Organise types.xml, fix vanilla errors and preview changes.", "TYPES.XML"),
+    ("Classname Finder", "Find DayZ items by name, type or category and copy XML snippets.", "REFERENCE"),
+    ("Underground Areas", "Create and validate cfgundergroundtriggers.json configurations.", "BETA"),
+    ("Environment Exclusion Generator", "Visualise territory zones and draw environment exclusion areas.", "MAP TOOLS"),
+    ("Territory Zone Creator", "Create and edit territory XML for animal and infected spawn zones.", "MAP TOOLS"),
+    ("Spawnable Types Adjuster", "Adjust damage values in spawnabletypes.xml individually or in bulk.", "TYPES.XML"),
+    ("Nitrado Settings Generator", "Configure, import and export Nitrado JSON settings.", "SERVER CONFIG"),
+    ("Gas Zone Generator", "Draw gas zones and generate cfgeffects JSON.", "BETA"),
+    ("MapGroupPos Organizer", "Sort MapGroupPos entries, validate XML and use drag-and-drop ordering.", "ORGANISATION"),
+    ("Mission Validator ZIP", "Validate DayZ mission ZIP files for Chernarus, Livonia and Sakhal.", "VALIDATION"),
+    ("Weapon Blueprint Generator", "Build weapons with attachments and generate spawnabletypes XML.", "LOADOUTS"),
+    ("Build Relocator", "Move DayZ Editor JSON builds with centring and rotation controls.", "MAP TOOLS · NEW"),
+    ("Sky Writing Generator", "Create sky writing patterns using DayZ objects and custom scale/rotation.", "CREATIVE"),
+    ("SpawnObject Heatmap", "Visualise object placement with interactive maps and clustering.", "MAP TOOLS"),
+    ("Vehicle Event Remover", "Remove vehicle spawn points in selected map areas and export cleaned XML.", "EVENTS · NEW"),
+    ("Spawnable Duplicate Checker", "Scan cfgspawnabletypes.xml for duplicate entries and conflicts.", "VALIDATION · NEW"),
+    ("Airstrike Generator", "Configure airstrikes using an interactive map.", "EVENTS · NEW"),
+    ("Bag Fill Generator", "Coming soon: generate custom bag contents.", "COMING SOON"),
+    ("SpawnObject Duplicate Checker", "Coming soon: detect duplicate SpawnObject entries.", "COMING SOON"),
+    ("Event Conflict Check", "Coming soon: identify conflicting event configurations.", "COMING SOON"),
+    ("NPC Generator", "Coming soon: create custom NPC configurations.", "COMING SOON"),
+]
+
+
+@app.route("/services")
+def dayz_services():
+    return render_template("dayz_site.html", page="services", title="Services", tools=DAYZ_WEBSITE_TOOLS, year=datetime.now(timezone.utc).year)
+
+
+@app.route("/showcase")
+def dayz_showcase():
+    return render_template("dayz_site.html", page="showcase", title="Showcase", year=datetime.now(timezone.utc).year)
+
+
+@app.route("/request", methods=["GET", "POST"])
+def dayz_build_request():
+    sent = False
+    error = None
+    options = [
+        "Custom base", "Trader bunker", "Point of interest (POI)",
+        "Zombie horde", "Gas strike / gas zone", "Custom loadout",
+        "Bag filler", "Custom server file / configuration", "Vehicle or event setup", "Other"
+    ]
+    if request.method == "POST":
+        customer = request.form.get("customer", "").strip()
+        email = request.form.get("email", "").strip()
+        project = request.form.get("project", "").strip()
+        map_name = request.form.get("map", "Not decided").strip()
+        details = request.form.get("details", "").strip()
+        if not customer or not email or not project or not details:
+            error = "Please complete all required fields."
+        elif len(customer) > 100 or len(email) > 200 or len(details) > 6000 or project not in options:
+            error = "Some request details are invalid or too long. Please review and try again."
+        else:
+            import smtplib
+            from email.message import EmailMessage
+            smtp_host = os.getenv("SMTP_HOST", "").strip()
+            smtp_user = os.getenv("SMTP_USER", "").strip()
+            smtp_password = os.getenv("SMTP_PASSWORD", "")
+            recipient = os.getenv("BUILD_REQUEST_EMAIL", "piratemangamingdayz@gmail.com").strip()
+            try:
+                if not smtp_host or not smtp_user or not smtp_password:
+                    raise RuntimeError("SMTP configuration missing")
+                message = EmailMessage()
+                message["Subject"] = f"DayZ build request: {project}"
+                message["From"] = smtp_user
+                message["To"] = recipient
+                message["Reply-To"] = email
+                message.set_content(
+                    f"New Pirate Man Gaming DayZ build request\n\n"
+                    f"Customer: {customer}\nContact email: {email}\n"
+                    f"Project: {project}\nMap: {map_name}\n\nDetails:\n{details}"
+                )
+                smtp_port = int(os.getenv("SMTP_PORT", "587"))
+                with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
+                    server.starttls()
+                    server.login(smtp_user, smtp_password)
+                    server.send_message(message)
+                sent = True
+            except Exception as exc:
+                app.logger.warning("Build request email could not be delivered: %s", type(exc).__name__)
+                error = "We couldn't send your request just yet. Email delivery needs to be configured; please try again later."
+    return render_template("dayz_site.html", page="request", title="Build Request", options=options, sent=sent, error=error, year=datetime.now(timezone.utc).year)
 
 
 @app.route("/commands")
