@@ -3880,14 +3880,38 @@ def dayz_rentals():
 
     if request.method == "POST":
         action = request.form.get("action", "save").strip()
-        if action == "save_categories":
-            categories = list(dict.fromkeys(
-                value.strip()[:80] for value in request.form.get("rental_categories", "").split(",")
-                if value.strip()
-            ))[:30]
-            settings["rental_categories"] = categories
-            save_dayz_settings(settings)
-            flash("Rental categories saved.", "success")
+        if action == "add_category":
+            new_category = request.form.get("new_category", "").strip()[:80]
+            if not new_category: flash("Enter a category name.", "warning")
+            elif any(str(value).casefold() == new_category.casefold() for value in categories): flash("That rental category already exists.", "warning")
+            elif len(categories) >= 30: flash("You can save up to 30 rental categories.", "warning")
+            else:
+                categories.append(new_category)
+                settings["rental_categories"] = categories
+                save_dayz_settings(settings)
+                flash("Rental category saved.", "success")
+            return redirect(url_for("dayz_rentals"))
+        if action in {"rename_category", "delete_category"}:
+            old_category = request.form.get("category_name", "").strip()
+            new_category = request.form.get("renamed_category", "").strip()[:80]
+            if old_category not in categories: flash("That category could not be found.", "warning")
+            elif action == "rename_category":
+                if not new_category: flash("Enter the new category name.", "warning")
+                elif any(str(value).casefold() == new_category.casefold() and value != old_category for value in categories): flash("A category with that name already exists.", "warning")
+                else:
+                    categories = [new_category if value == old_category else value for value in categories]
+                    for rental in rentals:
+                        if rental.get("category") == old_category: rental["category"] = new_category
+                    settings["rental_categories"] = categories
+                    settings["rental_templates"] = rentals
+                    save_dayz_settings(settings)
+                    flash("Rental category renamed.", "success")
+            elif any(rental.get("category") == old_category for rental in rentals): flash("Move rentals out of this category before removing it.", "warning")
+            else:
+                categories = [value for value in categories if value != old_category]
+                settings["rental_categories"] = categories
+                save_dayz_settings(settings)
+                flash("Rental category removed.", "success")
             return redirect(url_for("dayz_rentals"))
         if action == "delete":
             rental_id = request.form.get("rental_id", "").strip()
@@ -3993,7 +4017,27 @@ def dayz_shop():
                 shop_settings["categories"] = saved_categories
                 result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items, "dayz_server_id": profile_id})
                 flash("Category saved." if result.get("ok") else result.get("error", "Could not save category."), "success" if result.get("ok") else "warning")
-        elif action == "save_settings":
+        elif action in {"rename_category", "delete_category"}:
+            old_category = request.form.get("category_name", "").strip()
+            new_category = request.form.get("renamed_category", "").strip()[:80]
+            saved_categories = list(shop_settings.get("categories", []))
+            if old_category not in saved_categories:
+                flash("That shop category could not be found.", "warning")
+            elif action == "rename_category":
+                if not new_category: flash("Enter the new category name.", "warning")
+                elif any(str(value).casefold() == new_category.casefold() and value != old_category for value in saved_categories): flash("A category with that name already exists.", "warning")
+                else:
+                    shop_settings["categories"] = [new_category if value == old_category else value for value in saved_categories]
+                    for item in items:
+                        if item.get("category") == old_category: item["category"] = new_category
+                    result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items, "dayz_server_id": profile_id})
+                    flash("Shop category renamed." if result.get("ok") else result.get("error", "Could not rename category."), "success" if result.get("ok") else "warning")
+            elif any(item.get("category") == old_category for item in items):
+                flash("Move listings out of this category before removing it.", "warning")
+            else:
+                shop_settings["categories"] = [value for value in saved_categories if value != old_category]
+                result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items, "dayz_server_id": profile_id})
+                flash("Shop category removed." if result.get("ok") else result.get("error", "Could not remove category."), "success" if result.get("ok") else "warning")
             shop_settings["enabled"] = "shop_enabled" in request.form
             shop_settings["title"] = request.form.get("shop_title", "DayZ Online Shop").strip()[:100]
             shop_settings["description"] = request.form.get("shop_description", "").strip()[:500]
