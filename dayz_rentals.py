@@ -53,8 +53,8 @@ def _event_template(template):
     for tag in ("nominal", "min", "max", "lifetime", "restock", "saferadius",
                 "distanceradius", "cleanupradius"):
         value = str(values.get(tag, "")).strip()
-        if value:
-            ET.SubElement(event, tag).text = value
+        if value or tag in {"nominal", "min", "max"}:
+            ET.SubElement(event, tag).text = value or "0"
     flags = ET.SubElement(event, "flags", {
         "deletable": "1" if template.get("deletable") else "0",
         "init_random": "1" if template.get("init_random") else "0",
@@ -68,8 +68,8 @@ def _event_template(template):
     ET.SubElement(children, "child", {
         "lootmax": str(values.get("child_lootmax", "0") or "0"),
         "lootmin": str(values.get("child_lootmin", "0") or "0"),
-        "max": str(values.get("child_max", "1") or "1"),
-        "min": str(values.get("child_min", "1") or "1"),
+        "max": str(values.get("child_max", "0") or "0"),
+        "min": str(values.get("child_min", "0") or "0"),
         "type": str(template.get("classname") or values.get("child_type") or ""),
     })
     return event
@@ -87,7 +87,7 @@ def add_purchase(events_text, spawns_text, template, purchase, registry):
     event_name = str((template.get("event_xml") or {}).get("event_name", ""))
     classname = str(template.get("classname", ""))
     event = _event_for(events, event_name)
-    key = event_name + "|" + classname.casefold()
+    key = str(purchase.get("server_id", "")) + "|" + event_name + "|" + classname.casefold()
     baseline = registry.setdefault("baselines", {}).get(key)
     created_event = event is None
     if event is None:
@@ -253,14 +253,18 @@ def load_state(path):
         return {"purchases": [], "baselines": {}}
 
 
-def expire_after_reset(config, registry, state_path, dayz_sources, restart_id):
+def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, guild_id="", server_id=""):
     """Decrement each rental once per restart marker and clean expired spawns."""
     with _LOCK:
-        if registry.get("last_restart_id") == restart_id:
+        marker_key = str(guild_id) + "|" + str(server_id or config.get("id") or "legacy-default")
+        markers = registry.setdefault("last_restart_by_server", {})
+        if markers.get(marker_key) == restart_id:
             return {"expired": [], "skipped": True}
-        active = [p for p in registry.get("purchases", []) if p.get("active")]
+        active = [p for p in registry.get("purchases", [])
+                  if p.get("active") and str(p.get("guild_id")) == str(guild_id)
+                  and str(p.get("server_id")) == str(server_id or config.get("id") or "legacy-default")]
         if not active:
-            registry["last_restart_id"] = restart_id
+            markers[marker_key] = restart_id
             _save_state(state_path, registry)
             return {"expired": [], "skipped": False}
         paths = find_event_xml(config, dayz_sources)
@@ -276,6 +280,6 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id):
                 )
                 expired.append(purchase["order_id"])
         _write_verified(config, paths, before, {paths[0]: events_text, paths[1]: spawns_text}, dayz_sources)
-        registry["last_restart_id"] = restart_id
+        markers[marker_key] = restart_id
         _save_state(state_path, registry)
         return {"expired": expired, "skipped": False}
