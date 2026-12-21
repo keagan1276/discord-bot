@@ -64,7 +64,7 @@
       <input name="pack_category" id="shop-pack-category" list="shop-category-options" maxlength="80" placeholder="Choose an existing category or type a new one…" required>
       <datalist id="shop-category-options">{% for category in categories %}<option value="{{ category }}">{% endfor %}</datalist>
     </label>
-    <label>Choose role <span class="integration-help">(optional — leave blank for anyone)</span>
+    <label>Who can buy this pack? <span class="integration-help">(optional — choose a Discord role, or leave as Anyone)</span>
       <select name="role_id"><option value="">Anyone can buy</option>{% for role in roles %}<option value="{{ role.id }}">{{ role.name }}</option>{% endfor %}</select>
     </label>
     <label>Pack name<input id="shop-pack-name" maxlength="100" placeholder="e.g. Assault Starter Pack" required></label>
