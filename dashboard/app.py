@@ -1277,6 +1277,10 @@ def dayz_tool(tool_slug):
                  if item[0].lower().replace(" ", "-").replace("&", "and") == tool_slug), None)
     if tool is None:
         abort(404)
+    implemented_slugs = {"day-night-calculator", "xml-validator", "json-validator", "json-splitter"}
+    if tool_slug in implemented_slugs:
+        return render_template("dayz_site.html", page="tools", title=tool[0],
+                               tool=tool, tool_slug=tool_slug, year=datetime.now(timezone.utc).year)
     return render_template("dayz_site.html", page="tool-detail", title=tool[0],
                            tool=tool, year=datetime.now(timezone.utc).year)
 
