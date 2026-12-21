@@ -2852,11 +2852,6 @@ def member_dayz_shop(guild_id):
     if not user_id.isdigit():
         return jsonify({"ok": False, "error": "Invalid member"}), 400
     shop = dayz_shop.get_shop(DAYZ_SHOP_FILE, guild_id)
-    if not shop.get("settings", {}).get("enabled", False):
-        return jsonify({"ok": False, "error": "The shop is currently closed."}), 403
-    items = dayz_shop.list_items(DAYZ_SHOP_FILE, guild_id, user_is_admin=False)
-    orders = [o for o in dayz_shop.list_orders(DAYZ_SPAWN_QUEUE_FILE, guild_id) if str(o.get("user_id")) == user_id]
-    wallet = _dz_wallet_balance(guild_id, user_id)
     config = _dz_config(guild_id)
     rentals = config.get("rental_templates", [])
     if not isinstance(rentals, list):
@@ -2866,6 +2861,12 @@ def member_dayz_shop(guild_id):
         for rental in rentals
         if isinstance(rental, dict) and rental.get("enabled", False)
     ]
+    shop_enabled = bool(shop.get("settings", {}).get("enabled", False))
+    if not shop_enabled and not rentals:
+        return jsonify({"ok": False, "error": "The shop and rental catalogue are currently closed."}), 403
+    items = dayz_shop.list_items(DAYZ_SHOP_FILE, guild_id, user_is_admin=False) if shop_enabled else []
+    orders = [o for o in dayz_shop.list_orders(DAYZ_SPAWN_QUEUE_FILE, guild_id) if str(o.get("user_id")) == user_id]
+    wallet = _dz_wallet_balance(guild_id, user_id)
     return jsonify({"ok": True, "settings": shop.get("settings", {}), "items": items,
         "rentals": rentals, "rental_categories": config.get("rental_categories", []),
         "orders": orders, "wallet": wallet, "map_name": config.get("map_name", "Chernarus"),
