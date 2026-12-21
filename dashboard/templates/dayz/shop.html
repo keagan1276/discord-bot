@@ -63,10 +63,11 @@
     <div style="align-self:end"><button type="submit">Save category</button></div>
   </form>
   {% if shop_settings.categories %}
-    <div class="integration-help" style="margin-top:12px">Saved categories: {% for category in shop_settings.categories %}<strong>{{ category }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}</div>
-  {% else %}
-    <p class="integration-help" style="margin-top:12px">No custom categories saved yet.</p>
-  {% endif %}
+    {% for category in shop_settings.categories %}
+      <div class="dayz-list-row"><form method="post" class="content-grid two"><input type="hidden" name="action" value="rename_category"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="category_name" value="{{ category }}"><label>Category name<input name="renamed_category" value="{{ category }}" maxlength="80" required></label><div style="align-self:end"><button type="submit">Save name</button></div></form>
+      <form method="post" onsubmit="return confirm(&quot;Remove this shop category?&quot;)"><input type="hidden" name="action" value="delete_category"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="category_name" value="{{ category }}"><button class="danger-button" type="submit">Remove</button></form></div>
+    {% endfor %}
+  {% else %}<p class="integration-help" style="margin-top:12px">No custom categories saved yet.</p>{% endif %}
 </section>
 <section id="shop-builder" class="integration-panel">
   <div class="dayz-shop-section-heading"><div><h2>Create a pack</h2><p>Build a player-ready pack using the official vanilla DayZ item catalogue.</p></div><span>PACK BUILDER</span></div>
