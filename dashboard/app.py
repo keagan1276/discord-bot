@@ -3982,12 +3982,26 @@ def dayz_shop():
                 if not classname or classname == "PACK":
                     flash("Select an item from the DayZ catalogue.", "warning")
                     return redirect(url_for("dayz_shop"))
+            role_id = request.form.get("role_id", "").strip()
+            image_data = ""
+            image_file = request.files.get("pack_image")
+            if image_file and image_file.filename:
+                import base64
+                if not str(image_file.mimetype or "").lower().startswith("image/"):
+                    flash("Please choose an image file.", "warning")
+                    return redirect(url_for("dayz_shop"))
+                image_bytes = image_file.read(1_500_001)
+                if len(image_bytes) > 1_500_000:
+                    flash("Pack images must be 1.5 MB or smaller.", "warning")
+                    return redirect(url_for("dayz_shop"))
+                image_data = "data:" + image_file.mimetype + ";base64," + base64.b64encode(image_bytes).decode("ascii")
             item = {
                 "key": key, "type": item_type, "classname": classname, "name": display_name,
                 "components": components,
                 "category": category, "description": request.form.get("description", "").strip()[:500],
                 "price": price, "stock": stock, "enabled": "enabled" in request.form,
-                "who_can_buy": "admin" if request.form.get("who_can_buy") == "admin" else "everyone",
+                "who_can_buy": "everyone" if not role_id else "everyone",
+                "role_id": role_id, "image": image_data,
             }
             prior = next((i for i in items if str(i.get("key")) == key), None)
             if prior:
@@ -4020,11 +4034,13 @@ def dayz_shop():
     shop_settings.setdefault("description", "Buy DayZ items using your shared bot economy.")
     orders = response.get("orders", [])
     catalog = catalogue_response.get("categories", {})
-    categories = sorted(category for category in (set(catalog.keys()) | set(shop_settings.get("categories", []))) if str(category).casefold() != "rentals")
+    categories = sorted(category for category in (set(catalog.keys()) | set(shop_settings.get("categories", [])) | {str(i.get("category", "")) for i in shop.get("items", [])}) if str(category).strip() and str(category).casefold() != "rentals")
+    roles_response = bot_api_get(f"/api/guild/{guild_id}/roles") or []
+    roles = [role for role in roles_response if isinstance(role, dict) and not role.get("managed") and str(role.get("id", "")).isdigit()]
     return render_template(
         "dayz/shop.html", dayz=settings, shop=shop,
         shop_settings=shop_settings, categories=categories,
-        catalog=catalog, orders=orders, dayz_tab="shop"
+        catalog=catalog, orders=orders, roles=roles, dayz_tab="shop"
     )
 
 
