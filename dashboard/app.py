@@ -1288,6 +1288,21 @@ def dayz_tool(tool_slug):
                            tool=tool, tool_slug=requested_slug, year=datetime.now(timezone.utc).year)
 
 
+@app.route("/dashboard-info")
+def dashboard_info_page():
+    return render_template("dayz_site.html", page="dashboard-info", title="Dashboard", year=datetime.now(timezone.utc).year)
+
+
+@app.route("/member-portal-info")
+def member_portal_info_page():
+    return render_template("dayz_site.html", page="member-info", title="Member Portal", year=datetime.now(timezone.utc).year)
+
+
+@app.route("/ticket-system")
+def ticket_system_page():
+    return render_template("dayz_site.html", page="tickets-info", title="Ticket System", year=datetime.now(timezone.utc).year)
+
+
 @app.route("/services")
 def dayz_services():
     return render_template("dayz_site.html", page="services", title="Services",
