@@ -2845,6 +2845,7 @@ async def dayz_log_loop():
                         dayz_rentals.expire_after_reset, config, rental_state,
                         DAYZ_RENTALS_STATE_FILE, dayz_sources,
                         str(server_state.get("pending_rental_reset_id") or ""),
+                        str(gid), str(config.get("id") or "legacy-default"),
                     )
                     server_state.pop("pending_rental_finalize_at", None)
                     server_state.pop("pending_rental_reset_id", None)
