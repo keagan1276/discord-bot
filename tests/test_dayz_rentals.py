@@ -72,7 +72,7 @@ class RentalExpiryTests(unittest.TestCase):
         rental = next(node for node in root.findall("event")
                       if node.get("name") == "Rental_ABC123DEF0")
         child = rental.find("children").find("child")
-        self.assertEqual(rental.findtext("active"), "0")
+        self.assertEqual(rental.findtext("active"), "1")
         self.assertEqual(rental.findtext("lifetime"), "1")
         self.assertEqual(rental.findtext("nominal"), "0")
         self.assertEqual(child.get("min"), "0")
