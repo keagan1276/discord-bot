@@ -91,6 +91,10 @@
     </div>
     <div id="shop-pack-fields" hidden>
       <label>Pack name<input id="shop-pack-name" maxlength="100" placeholder="e.g. Plate Carrier Set"></label>
+      <label>Pack category<select id="shop-pack-category" name="pack_category" required>
+        <option value="">Choose a category…</option>
+        {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+      </select></label>
       <div class="integration-help">Add every item that belongs in this pack, then set its quantity.</div>
       <div id="shop-pack-rows" class="content-grid"></div>
       <button type="button" id="shop-add-component" class="secondary-button">+ Add pack component</button>
@@ -172,6 +176,7 @@ const keyInput = document.getElementById("shop-item-key");
 const classInput = document.getElementById("shop-item-class");
 const nameInput = document.getElementById("shop-item-name");
 const packName = document.getElementById("shop-pack-name");
+const packCategory = document.getElementById("shop-pack-category");
 const packRows = document.getElementById("shop-pack-rows");
 const componentsInput = document.getElementById("shop-pack-components");
 
@@ -255,8 +260,8 @@ document.getElementById("dayz-shop-add-form").addEventListener("submit", event =
       const selected = selects[1].selectedOptions[0];
       return {classname: selects[1].value, name: selected ? selected.dataset.name : "", quantity: row.querySelector("input").value};
     }).filter(component => component.classname);
-    if (!title || !components.length || components.some(c => !c.name || !Number.isInteger(Number(c.quantity)) || Number(c.quantity) < 1 || Number(c.quantity) > 99)) {
-      event.preventDefault(); alert("Enter a pack name and add at least one valid catalogue item with a quantity from 1 to 99."); return;
+    if (!title || !packCategory.value || !components.length || components.some(c => !c.name || !Number.isInteger(Number(c.quantity)) || Number(c.quantity) < 1 || Number(c.quantity) > 99)) {
+      event.preventDefault(); alert("Enter a pack name, choose its category, and add at least one valid catalogue item with a quantity from 1 to 99."); return;
     }
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom-pack";
     keyInput.value = "pack:" + slug;
