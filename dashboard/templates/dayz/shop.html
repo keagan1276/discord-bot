@@ -44,7 +44,7 @@
   <summary><strong>Shop settings</strong><span>Availability, title and categories · Open to edit</span></summary>
   <div class="dayz-shop-settings-body">
 <form method="post" class="content-grid">
-    <input type="hidden" name="action" value="save_settings">
+    <input type="hidden" name="action" value="save_settings"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}">
     <label><input type="checkbox" name="shop_enabled" {% if shop_settings.enabled %}checked{% endif %}> Shop open for purchases</label>
     <label>Shop title<input name="shop_title" maxlength="100" value="{{ shop_settings.title }}"></label>
     <label>Description<input name="shop_description" maxlength="500" value="{{ shop_settings.description }}"></label>
@@ -57,7 +57,7 @@
 <section id="shop-builder" class="integration-panel">
   <div class="dayz-shop-section-heading"><div><h2>Create a pack</h2><p>Build a player-ready pack using the official vanilla DayZ item catalogue.</p></div><span>PACK BUILDER</span></div>
   <form method="post" id="dayz-shop-add-form" class="content-grid two" enctype="multipart/form-data">
-    <input type="hidden" name="action" value="add_item"><input type="hidden" name="key" id="shop-item-key">
+    <input type="hidden" name="action" value="add_item"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="key" id="shop-item-key">
     <input type="hidden" name="class_name" value="PACK"><input type="hidden" name="display_name" id="shop-item-name">
     <input type="hidden" name="components" id="shop-pack-components"><input type="hidden" name="item_type" value="pack">
     <label>Choose / create category
@@ -69,10 +69,22 @@
     </label>
     <label>Pack name<input id="shop-pack-name" maxlength="100" placeholder="e.g. Assault Starter Pack" required></label>
     <label>Add picture from files <span class="integration-help">(optional · JPG, PNG or WebP · max 1.5 MB)</span><input type="file" name="pack_image" accept="image/png,image/jpeg,image/webp"></label>
-    <label>Price (coins)<input type="number" name="price" min="1" step="1" required placeholder="e.g. 500"></label>
-    <label>Stock <span class="integration-help">(-1 = unlimited)</span><input type="number" name="stock" min="-1" step="1" value="-1" required></label>
-    <div style="grid-column:1/-1"><strong>Choose items to go into the pack</strong><p class="integration-help">Search the vanilla DayZ catalogue by item name or exact classname. Add multiple items and set each quantity.</p><div id="shop-pack-rows" class="content-grid"></div><button type="button" id="shop-add-component" class="secondary-button">+ Add item to pack</button></div>
     <label>Description <span class="integration-help">(optional)</span><input name="description" maxlength="500" placeholder="What players get in this pack"></label>
+    <label>Price (coins)<input type="number" name="price" min="1" step="1" required placeholder="e.g. 500"></label>
+    <input type="hidden" name="stock" value="-1">
+    <div style="grid-column:1/-1"><strong>Choose items to go into the pack</strong><p class="integration-help">Search the vanilla DayZ catalogue by item name or exact classname. Add multiple items and set each quantity.</p><div id="shop-pack-rows" class="content-grid"></div><button type="button" id="shop-add-component" class="secondary-button">+ Add item to pack</button></div>
+    <section class="shop-server-target" style="grid-column:1/-1;padding:16px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(0,0,0,.12)">
+      <strong>Server destination</strong><p class="integration-help">Choose the Discord community first, then the DayZ server profile this pack belongs to.</p>
+      <div class="content-grid two">
+        <label>Choose what server this is for
+          <select id="shop-community-select">{% for community in communities %}<option value="{{ community.id }}" {% if community.id|string == selected_guild_id|string %}selected{% endif %}>{{ community.name }}</option>{% endfor %}</select>
+        </label>
+        <label>Select what DayZ server
+          <select id="shop-dayz-server-select" name="dayz_server_id" required>{% for profile in dayz_servers %}<option value="{{ profile.id }}" {% if profile.id|string == profile_id|string %}selected{% endif %}>{{ profile.server_name }}{% if profile.active %} · Active{% endif %}</option>{% endfor %}</select>
+        </label>
+      </div>
+      <p class="integration-help">Manage or add server profiles in <a href="{{ url_for('dayz_connection') }}">DayZ Connection</a>.</p>
+    </section>
     <label><input type="checkbox" name="enabled" checked> Available for purchase</label>
     <div style="grid-column:1/-1"><button type="submit">Create pack</button></div>
   </form>
@@ -90,7 +102,7 @@
           <ul class="integration-help">{% for component in item.components %}<li>{{ component.quantity }} × {{ component.name }} <code>{{ component.classname }}</code></li>{% endfor %}</ul>
         {% else %}<div class="integration-help"><code>{{ item.classname }}</code></div>{% endif %}
       </div>
-      <form method="post"><input type="hidden" name="action" value="delete_item"><input type="hidden" name="key" value="{{ item.key }}"><button class="danger-button" type="submit">Remove</button></form>
+      <form method="post"><input type="hidden" name="action" value="delete_item"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="key" value="{{ item.key }}"><button class="danger-button" type="submit">Remove</button></form>
     </div>
   {% else %}<div class="dayz-shop-empty">No listings yet. Use the builder above to add your first item.</div>{% endfor %}
 </section>
@@ -108,8 +120,8 @@
       </div>
       {% if order.status == "queued" %}
         <div class="content-grid">
-          <form method="post"><input type="hidden" name="action" value="deliver_order"><input type="hidden" name="order_id" value="{{ order.id }}"><button type="submit">Mark delivered</button></form>
-          <form method="post"><input type="hidden" name="action" value="refund_order"><input type="hidden" name="order_id" value="{{ order.id }}"><button class="danger-button" type="submit">Refund</button></form>
+          <form method="post"><input type="hidden" name="action" value="deliver_order"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="order_id" value="{{ order.id }}"><button type="submit">Mark delivered</button></form>
+          <form method="post"><input type="hidden" name="action" value="refund_order"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="order_id" value="{{ order.id }}"><button class="danger-button" type="submit">Refund</button></form>
         </div>
       {% endif %}
     </div>
@@ -155,6 +167,10 @@ function addPackRow() {
  search.addEventListener("input",populate);cat.addEventListener("change",populate);populate();row.append(searchLabel,itemLabel,catLabel,qtyLabel,remove);packRows.appendChild(row);
 }
 document.getElementById("shop-add-component").addEventListener("click",addPackRow);
+const communitySelect=document.getElementById("shop-community-select");
+if(communitySelect)communitySelect.addEventListener("change",()=>{window.location.href="/select-server/"+encodeURIComponent(communitySelect.value)+"?next=/integrations/dayz/shop";});
+const profileSelect=document.getElementById("shop-dayz-server-select");
+if(profileSelect)profileSelect.addEventListener("change",()=>{window.location.href="/integrations/dayz/shop?dayz_server_id="+encodeURIComponent(profileSelect.value);});
 document.getElementById("dayz-shop-add-form").addEventListener("submit",event=>{
  const title=packName.value.trim(),category=packCategory.value.trim();
  const components=[...packRows.querySelectorAll(".shop-pack-row")].map(row=>{const selects=row.querySelectorAll("select");const item=selects[1];const selected=item.selectedOptions[0];return {classname:item.value,name:selected?selected.dataset.name:"",quantity:row.querySelector('input[type="number"]').value};}).filter(c=>c.classname);
