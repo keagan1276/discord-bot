@@ -48,6 +48,8 @@ def _migrate_legacy(guild, legacy_config):
         return
     config = dict(legacy_config)
     config.setdefault("server_name", "DayZ Server")
+    config.setdefault("map_name", "Chernarus")
+    config.setdefault("map_size", 15360)
     config.setdefault("enabled", False)
     config["id"] = LEGACY_PROFILE_ID
     config.setdefault("created_from", "legacy")
@@ -112,6 +114,9 @@ def create_profile(path, guild_id, config):
         profile = dict(config)
         profile.update({"id": profile_id, "server_name": name, "guild_id": str(guild_id)})
         profile.setdefault("enabled", False)
+        profile.setdefault("map_name", "Chernarus")
+        profile.setdefault("map_size", 15360)
+        profile.setdefault("json_rotator", {})
         guild.setdefault("profiles", {})[profile_id] = profile
         # Make the newly added profile the active context so the admin can
         # immediately configure its independent DayZ features.
@@ -133,6 +138,9 @@ def update_profile(path, guild_id, profile_id, config):
         for field in SECRET_FIELDS:
             if not str(updated.get(field, "")).strip() and profile.get(field):
                 updated[field] = profile[field]
+        updated.setdefault("map_name", profile.get("map_name", "Chernarus"))
+        updated.setdefault("map_size", profile.get("map_size", 15360))
+        updated.setdefault("json_rotator", profile.get("json_rotator", {}))
         updated["id"] = str(profile_id)
         updated["guild_id"] = str(guild_id)
         updated["server_name"] = str(updated.get("server_name", profile.get("server_name", "DayZ Server"))).strip()[:100]
