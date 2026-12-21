@@ -317,6 +317,7 @@ def protect_dashboard():
 
     public_endpoints = {
         "home",
+        "dayz_home",
         "dayz_services",
         "dayz_showcase",
         "dayz_build_request",
