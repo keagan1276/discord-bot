@@ -302,7 +302,9 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
         active_node = event.find("active")
         if active_node is None:
             active_node = ET.SubElement(event, "active")
-        active_node.text = "0"
+        # Keep the isolated event enabled so Central Economy continues to
+        # process and expire its existing entity; zero counts prevent respawns.
+        active_node.text = "1"
         purchase["active"] = False
         purchase["cleanup_pending"] = True
         purchase["cleanup_pending_restart_id"] = ""
