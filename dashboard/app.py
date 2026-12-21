@@ -413,6 +413,9 @@ def protect_dashboard():
 
     member_guild_endpoints = {
         "member_shop",
+        "member_rentals_page",
+        "member_rental_checkout",
+        "member_shop_location",
         "member_bounties_page",
         "member_shop_bounties",
         "member_shop_checkout",
