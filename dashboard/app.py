@@ -1274,18 +1274,20 @@ def dayz_tools():
     return redirect(url_for("dayz_services"))
 
 
-@app.route("/tool/<tool_slug>")
+def dayz_tool_slug(name):
+    import re
+    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", name.lower())).strip("-")
+
+
+@app.route("/tool/<path:tool_slug>")
 def dayz_tool(tool_slug):
+    requested_slug = dayz_tool_slug(tool_slug)
     tool = next((item for item in DAYZ_WEBSITE_TOOLS
-                 if item[0].lower().replace(" ", "-").replace("&", "and") == tool_slug), None)
+                 if dayz_tool_slug(item[0]) == requested_slug), None)
     if tool is None:
         abort(404)
-    implemented_slugs = {"day-night-calculator", "xml-validator", "json-validator", "json-splitter"}
-    if tool_slug in implemented_slugs:
-        return render_template("dayz_site.html", page="tools", title=tool[0],
-                               tool=tool, tool_slug=tool_slug, year=datetime.now(timezone.utc).year)
-    return render_template("dayz_site.html", page="tool-detail", title=tool[0],
-                           tool=tool, year=datetime.now(timezone.utc).year)
+    return render_template("dayz_site.html", page="tools", title=tool[0],
+                           tool=tool, tool_slug=requested_slug, year=datetime.now(timezone.utc).year)
 
 
 @app.route("/services")
