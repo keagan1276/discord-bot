@@ -20,8 +20,12 @@
 
   <section class="rental-panel">
     <h2>Rental categories</h2>
-    <p>Create the categories you want, then assign each rental template to one.</p>
-    <form method="post" class="rental-grid"><input type="hidden" name="action" value="save_categories"><label>Categories (comma separated)<input name="rental_categories" maxlength="1200" value="{{ categories|join(', ') }}" placeholder="Vehicles, Base Building, Gear Kits"></label><button type="submit">Save categories</button></form>
+    <p>Create, rename or remove categories. Move any rentals out of a category before removing it.</p>
+    <form method="post" class="rental-grid"><input type="hidden" name="action" value="add_category"><label>New category name<input name="new_category" maxlength="80" placeholder="e.g. Vehicles" required></label><button type="submit">Save category</button></form>
+    {% for category in categories %}
+      <div class="rental-template"><form method="post" class="rental-actions"><input type="hidden" name="action" value="rename_category"><input type="hidden" name="category_name" value="{{ category }}"><input name="renamed_category" value="{{ category }}" maxlength="80" required aria-label="Category name"><button type="submit">Save name</button></form>
+      <form method="post" onsubmit="return confirm(&quot;Remove this rental category?&quot;)"><input type="hidden" name="action" value="delete_category"><input type="hidden" name="category_name" value="{{ category }}"><button type="submit" class="danger-button">Remove category</button></form></div>
+    {% else %}<p class="integration-help">No categories saved.</p>{% endfor %}
   </section>
 
   <section class="rental-panel">
