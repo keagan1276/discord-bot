@@ -2549,6 +2549,8 @@ async def dayz_log_loop():
                         new_lines = lines
                         if filename == latest_filename and server_state.get("last_reset_file") != filename:
                             server_state["last_reset_file"] = filename
+                            server_state["pending_rental_reset_id"] = secrets.token_hex(8)
+                            server_state["pending_rental_finalize_at"] = time.time() + 180
                             rotator_settings = config.get("json_rotator", {})
                             if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
                                 rotator_state = server_state.setdefault("json_rotator", {})
@@ -2832,6 +2834,27 @@ async def dayz_log_loop():
                     server_state["shop_delivery_error"] = str(shop_error)[:500]
                     changed = True
                     print(f"DayZ JSON shop delivery finalization error for guild {gid}: {shop_error}")
+
+            rental_finalize_at = float(server_state.get("pending_rental_finalize_at", 0) or 0)
+            if rental_finalize_at and now >= rental_finalize_at:
+                try:
+                    rental_state = dayz_rentals.load_state(DAYZ_RENTALS_STATE_FILE)
+                    rental_result = await asyncio.to_thread(
+                        dayz_rentals.expire_after_reset, config, rental_state,
+                        DAYZ_RENTALS_STATE_FILE, dayz_sources,
+                        str(server_state.get("pending_rental_reset_id") or ""),
+                    )
+                    server_state.pop("pending_rental_finalize_at", None)
+                    server_state.pop("pending_rental_reset_id", None)
+                    server_state.pop("rental_delivery_error", None)
+                    changed = True
+                    if rental_result.get("expired"):
+                        print(f"DayZ event rentals expired after reset for guild {gid}: {rental_result['expired']}")
+                except Exception as rental_error:
+                    server_state["pending_rental_finalize_at"] = now + 60
+                    server_state["rental_delivery_error"] = str(rental_error)[:500]
+                    changed = True
+                    print(f"DayZ event rental reset processing failed for guild {gid}: {rental_error}")
 
             known_positions = stats["servers"].setdefault(
                 str(gid), {"players": {}, "positions": {}}
