@@ -2431,7 +2431,7 @@ async def dayz_log_loop():
                     else:
                         record["online"] = False
                         latest_saved = (server_stats.get("positions", {}) or {}).get(player_guid, {})
-                        logout_position = roster_event.get("position") or latest_saved
+                        logout_position = roster_event.get("position") or positions.get(player_guid) or latest_saved
                         if isinstance(logout_position, dict) and all(k in logout_position for k in ("x", "z")):
                             record["last_logout_position"] = {
                                 "x": float(logout_position["x"]),
