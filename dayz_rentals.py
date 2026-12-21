@@ -82,8 +82,8 @@ def _serialize(root):
 def _add_spawn_entry(spawns_text, event_name, marker, x, z, angle):
     """Insert one tagged position without reserializing or reordering existing XML."""
     root = _xml(spawns_text)
-    if root.tag != "events":
-        raise ValueError("cfgeventspawns.xml must have an <events> root")
+    if root.tag != "eventposdef":
+        raise ValueError("cfgeventspawns.xml must have an <eventposdef> root")
     escaped_name = str(event_name).replace("&", "&amp;").replace('"', "&quot;")
     for opening in re.finditer(r"<event\b[^>]*>", spawns_text, re.IGNORECASE):
         tag_text = opening.group(0)
@@ -109,9 +109,9 @@ def _add_spawn_entry(spawns_text, event_name, marker, x, z, angle):
         insertion = (f"{child_indent}<!-- {marker} -->\n"
                      f'{child_indent}<pos x="{x}" z="{z}" a="{angle}" />\n')
         return spawns_text[:close_start] + insertion + spawns_text[close_start:]
-    root_close = re.search(r"</events\s*>", spawns_text, re.IGNORECASE)
+    root_close = re.search(r"</eventposdef\s*>", spawns_text, re.IGNORECASE)
     if not root_close:
-        raise ValueError("cfgeventspawns.xml has no closing </events> tag")
+        raise ValueError("cfgeventspawns.xml has no closing </eventposdef> tag")
     insertion = (f'  <event name="{escaped_name}">\n'
                  f"    <!-- {marker} -->\n"
                  f'    <pos x="{x}" z="{z}" a="{angle}" />\n'
