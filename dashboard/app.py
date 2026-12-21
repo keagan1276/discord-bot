@@ -1322,7 +1322,7 @@ def dayz_help_chat():
                 content = str(item.get("content", "")).strip()
                 if content:
                     safe_history.append({"role": item["role"], "content": content[:1500]})
-    result = bot_api_post("/api/dashboard/support-chat", {"message": message, "history": safe_history})
+    result = bot_api_post("/api/website/support-chat", {"message": message, "history": safe_history})
     if not isinstance(result, dict) or not result.get("ok"):
         return jsonify({"ok": False, "error": (result or {}).get("error", "The AI guide is temporarily unavailable."), "discord_url": "https://discord.gg/9eWMEwxruC"}), 502
     return jsonify({"ok": True, "reply": str(result.get("reply", "")).strip()})
