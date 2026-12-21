@@ -318,6 +318,9 @@ def protect_dashboard():
     public_endpoints = {
         "home",
         "dayz_home",
+        "dashboard_info_page",
+        "member_portal_info_page",
+        "ticket_system_page",
         "dayz_tools",
         "dayz_services",
         "dayz_tool",
@@ -1201,8 +1204,8 @@ def help_support_chat():
 
 @app.route("/")
 def home():
-    """Original Pirates Bot landing page with member and admin portal entry points."""
-    return render_template("portal_selector.html")
+    """Main public Pirate Man Gaming website landing page."""
+    return render_template("dayz_site.html", page="home", title="Home", year=datetime.now(timezone.utc).year)
 
 
 @app.route("/dayz")
