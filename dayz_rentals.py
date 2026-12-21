@@ -529,8 +529,9 @@ def _expiry_snapshot(events_text, spawns_text, purchase, registry):
     event = _event_for(events, event_name)
     event_data = None
     if event is not None:
-        child = next((node for node in (event.find("children") or []).findall("child")
-                      if node.get("type", "").casefold() == classname.casefold()), None) if event.find("children") is not None else None
+        children = event.find("children")
+        child = next((node for node in children.findall("child")
+                      if node.get("type", "").casefold() == classname.casefold()), None) if children is not None else None
         event_data = {
             "nominal": event.findtext("nominal"),
             "min": event.findtext("min"),
