@@ -2380,6 +2380,22 @@ async def dayz_log_loop():
                             f"last_status_change={current_status.get('last_status_change')!r}; "
                             f"previous={previous_status.get('status')!r}."
                         )
+                    # Rental expiry must not depend on ADM filename rotation: Nitrado
+                    # can restart while retaining/reusing the same ADM file. Detect
+                    # the authoritative online -> resetting transition here too.
+                    if dayz_rotator.nitrado_reset_starting(previous_status, current_status):
+                        marker = current_status.get("last_status_change") or f"pre-reset:{int(now)}"
+                        if server_state.get("last_rental_nitrado_restart_marker") != marker:
+                            server_state["last_rental_nitrado_restart_marker"] = marker
+                            if not server_state.get("pending_rental_reset_id"):
+                                server_state["pending_rental_reset_id"] = "nitrado-status:" + str(marker)
+                                server_state["pending_rental_finalize_at"] = now + 180
+                            print(
+                                f"DayZ rental reset detected from Nitrado status for guild {gid}; "
+                                "expiry will run after the server settles."
+                            )
+                            changed = True
+
                     rotator_settings = config.get("json_rotator", {})
                     rotator_state = server_state.setdefault("json_rotator", {})
                     if (
@@ -2566,8 +2582,11 @@ async def dayz_log_loop():
                         new_lines = lines
                         if filename == latest_filename and server_state.get("last_reset_file") != filename:
                             server_state["last_reset_file"] = filename
-                            server_state["pending_rental_reset_id"] = secrets.token_hex(8)
-                            server_state["pending_rental_finalize_at"] = time.time() + 180
+                            # Do not count the same restart twice if Nitrado's
+                            # status transition already queued rental finalization.
+                            if not server_state.get("pending_rental_reset_id"):
+                                server_state["pending_rental_reset_id"] = secrets.token_hex(8)
+                                server_state["pending_rental_finalize_at"] = time.time() + 180
                             rotator_settings = config.get("json_rotator", {})
                             if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
                                 rotator_state = server_state.setdefault("json_rotator", {})
@@ -2610,8 +2629,11 @@ async def dayz_log_loop():
                         )
                     ):
                         server_state["last_reset_file"] = filename
-                        server_state["pending_rental_reset_id"] = secrets.token_hex(8)
-                        server_state["pending_rental_finalize_at"] = time.time() + 180
+                        # The Nitrado status transition and ADM truncation can
+                        # describe the same restart; only queue one reset counter tick.
+                        if not server_state.get("pending_rental_reset_id"):
+                            server_state["pending_rental_reset_id"] = secrets.token_hex(8)
+                            server_state["pending_rental_finalize_at"] = time.time() + 180
                         server_state["last_reset_signature"] = (
                             filename, len(lines), hashlib.sha256("\n".join(lines[-3:]).encode()).hexdigest()
                         )
