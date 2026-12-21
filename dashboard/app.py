@@ -318,6 +318,7 @@ def protect_dashboard():
     public_endpoints = {
         "home",
         "dayz_home",
+        "what_i_offer_page",
         "dashboard_info_page",
         "member_portal_info_page",
         "ticket_system_page",
@@ -1289,6 +1290,11 @@ def dayz_tool(tool_slug):
         abort(404)
     return render_template("dayz_site.html", page="tools", title=tool[0],
                            tool=tool, tool_slug=requested_slug, year=datetime.now(timezone.utc).year)
+
+
+@app.route("/what-i-offer")
+def what_i_offer_page():
+    return render_template("dayz_site.html", page="offer", title="What I Offer", year=datetime.now(timezone.utc).year)
 
 
 @app.route("/dashboard-info")
