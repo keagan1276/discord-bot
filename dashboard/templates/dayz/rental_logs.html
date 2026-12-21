@@ -1,0 +1,55 @@
+{% extends "dayz/base.html" %}
+{% block dayz_title %}Rental Logs{% endblock %}
+{% block dayz_content %}
+<style>
+.rental-log-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.rental-log-stat{padding:16px;border:1px solid var(--border-color,rgba(255,255,255,.12));border-radius:12px;background:var(--card-bg,rgba(255,255,255,.03))}
+.rental-log-stat strong{display:block;font-size:1.5rem;margin-top:5px}
+.rental-log-table{width:100%;border-collapse:collapse;min-width:760px}
+.rental-log-table th,.rental-log-table td{padding:12px 10px;text-align:left;border-bottom:1px solid var(--border-color,rgba(255,255,255,.1));vertical-align:top}
+.rental-log-status{display:inline-block;border-radius:999px;padding:3px 9px;font-size:.78rem;font-weight:700;text-transform:uppercase}
+.rental-log-status.success{background:rgba(34,197,94,.14);color:#4ade80}
+.rental-log-status.failed{background:rgba(239,68,68,.14);color:#f87171}
+.rental-log-status.info{background:rgba(148,163,184,.15);color:var(--text-muted,#94a3b8)}
+@media(max-width:760px){.rental-log-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="dayz-card" style="margin-bottom:18px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+    <div><h2 style="margin:0 0 6px">Rental activity & XML verification</h2>
+    <p style="margin:0;opacity:.8">Persistent history for purchases, reset countdowns, expiry, XML read-back checks and failed cleanup retries.</p></div>
+    <a class="btn btn-secondary" href="{{ url_for('dayz_rental_logs', dayz_server_id=profile_id) }}">Refresh logs</a>
+  </div>
+</div>
+{% if file_error %}<div class="alert warning" role="alert">{{ file_error }}</div>{% endif %}
+<div class="rental-log-stats">
+  <div class="rental-log-stat"><span>Active rentals</span><strong>{{ rentals|selectattr('active')|list|length }}</strong></div>
+  <div class="rental-log-stat"><span>Inactive rentals</span><strong>{{ rentals|rejectattr('active')|list|length }}</strong></div>
+  <div class="rental-log-stat"><span>Failed actions</span><strong>{{ logs|selectattr('status','equalto','failed')|list|length }}</strong></div>
+  <div class="rental-log-stat"><span>Recorded events</span><strong>{{ logs|length }}</strong></div>
+</div>
+<div class="dayz-card" style="margin-bottom:18px">
+  <h3 style="margin-top:0">Rental records</h3>
+  {% if rentals %}<div style="overflow-x:auto"><table class="rental-log-table">
+    <thead><tr><th>Order</th><th>Buyer</th><th>Event / vehicle</th><th>Resets left</th><th>Status</th></tr></thead>
+    <tbody>{% for rental in rentals|reverse %}<tr>
+      <td><strong>{{ rental.order_id or '—' }}</strong></td><td>{{ rental.buyer_name or 'Unknown' }}</td>
+      <td>{{ rental.event_name or '—' }}<br><small>{{ rental.classname or '' }}</small></td>
+      <td>{{ rental.resets_remaining if rental.active else '—' }}</td>
+      <td><span class="rental-log-status {{ 'success' if rental.active else 'info' }}">{{ 'Active' if rental.active else 'Inactive' }}</span></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>{% else %}<p>No rental records have been recorded for this server profile.</p>{% endif %}
+</div>
+<div class="dayz-card">
+  <h3 style="margin-top:0">Activity history</h3>
+  {% if logs %}<div style="overflow-x:auto"><table class="rental-log-table">
+    <thead><tr><th>Time (UTC)</th><th>Order / buyer</th><th>Action</th><th>Status</th><th>Details</th></tr></thead>
+    <tbody>{% for item in logs %}<tr>
+      <td style="white-space:nowrap">{{ item.timestamp }}</td>
+      <td><strong>{{ item.order_id or 'Server-level' }}</strong><br>{{ item.buyer_name or '' }}</td>
+      <td>{{ item.action|replace('_',' ')|title }}{% if item.event_name %}<br><small>{{ item.event_name }}</small>{% endif %}</td>
+      <td><span class="rental-log-status {{ item.status if item.status in ['success','failed'] else 'info' }}">{{ item.status }}</span></td>
+      <td style="min-width:260px">{{ item.message }}{% if item.details and item.details.restart_id %}<br><small>Reset: {{ item.details.restart_id }}</small>{% endif %}{% if item.details and item.details.files_verified %}<br><small>Verified: {{ item.details.files_verified|join(', ') }}</small>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>{% else %}<p>No rental activity has been logged yet. New purchases and reset processing will appear here.</p>{% endif %}
+</div>
+{% endblock %}
