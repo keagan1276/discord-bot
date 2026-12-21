@@ -1205,13 +1205,13 @@ def help_support_chat():
 
 @app.route("/")
 def home():
-    """Main public Pirate Man Gaming website landing page."""
+    """Main public Pirate Man Codes website landing page."""
     return render_template("landing_page.html", year=datetime.now(timezone.utc).year)
 
 
 @app.route("/dayz")
 def dayz_home():
-    """Public Pirate Man Gaming DayZ services website."""
+    """Public Pirate Man Codes DayZ services website."""
     return render_template("dayz_site.html", page="home", title="Home", year=datetime.now(timezone.utc).year)
 
 
@@ -1401,7 +1401,7 @@ def dayz_build_request():
                 message["To"] = recipient
                 message["Reply-To"] = email
                 message.set_content(
-                    f"New Pirate Man Gaming DayZ build request\n\n"
+                    f"New Pirate Man Codes DayZ build request\n\n"
                     f"Customer: {customer}\nContact email: {email}\n"
                     f"Project: {project}\nMap: {map_name}\n\nDetails:\n{details}"
                 )
