@@ -1,0 +1,39 @@
+{% extends "dayz/base.html" %}
+{% block dayz_title %}ADM Archive{% endblock %}
+{% block dayz_content %}
+<div class="dayz-card" style="margin-bottom:18px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+    <div>
+      <h2 style="margin:0 0 6px">Completed ADM sessions</h2>
+      <p style="margin:0;opacity:.8">Finished DayZ admin logs are stored here as downloadable original .ADM files. The active session is archived after the next ADM file appears.</p>
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('dayz_adm_archive', dayz_server_id=profile_id) }}">Refresh archive</a>
+  </div>
+</div>
+{% if file_error %}
+<div class="alert warning" role="alert">{{ file_error }}</div>
+{% endif %}
+<div class="dayz-card">
+  {% if files %}
+  <div style="overflow-x:auto">
+    <table class="table" style="width:100%">
+      <thead><tr><th>Session date (UTC)</th><th>ADM file</th><th>Started (UTC)</th><th>Finished (UTC)</th><th>Size</th><th></th></tr></thead>
+      <tbody>
+      {% for item in files %}
+        <tr>
+          <td>{{ item.date or 'Date unavailable' }}</td>
+          <td><strong>{{ item.filename }}</strong></td>
+          <td>{{ item.started_at or 'Timestamp unavailable' }}</td>
+          <td>{{ item.finished_at or 'Timestamp unavailable' }}</td>
+          <td>{{ "%.1f"|format((item.size_bytes|int) / 1024) }} KB</td>
+          <td><a class="btn btn-primary" href="{{ url_for('dayz_adm_archive_download', filename=item.filename, dayz_server_id=profile_id) }}">Download ADM</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>No completed ADM files have been archived for this DayZ server yet. Once the server rotates to a new ADM session, the previous file will appear here.</p>
+  {% endif %}
+</div>
+{% endblock %}
