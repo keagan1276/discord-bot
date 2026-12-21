@@ -191,6 +191,11 @@ def find_event_xml(config, dayz_sources):
         value = str(config.get(key, "")).strip().replace("\\", "/")
         if value:
             roots.append(value.rstrip("/"))
+    # Nitrado browser path supplied for this DayZ Xbox mission.
+    roots.extend([
+        "dayzxb_missions/dayzOffline.enoch/db",
+        "/dayzxb_missions/dayzOffline.enoch/db",
+    ])
     try:
         bookmarks = dayz_sources._api_file_bookmarks(config)
     except Exception as exc:
