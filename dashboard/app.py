@@ -3591,6 +3591,17 @@ def dayz_connection():
         map_sizes={"chernarus":15360,"chernarus+":15360,"livonia":12800,"enoch":12800,"sakhal":15360,"nasdara":16384,"badlands":16384,"badlands (nasdara)":16384}
         selected_map=str(s.get("map_name","Livonia")).strip().lower()
         s["map_size"]=map_sizes.get(selected_map,12800)
+        mission_folders = {
+            "chernarus": "chernarusplus", "chernarus+": "chernarusplus",
+            "livonia": "enoch", "enoch": "enoch",
+            "sakhal": "sakhal", "nasdara": "nasdara",
+            "badlands": "nasdara", "badlands (nasdara)": "nasdara",
+        }
+        mission_folder = mission_folders.get(selected_map, "enoch")
+        rotator_settings = dict(s.get("json_rotator") or {})
+        rotator_settings["custom_directory"] = f"dayzxb_missions/dayzOffline.{mission_folder}/custom"
+        rotator_settings.setdefault("config_file", "dayzxb/config/cfggameplay.json")
+        s["json_rotator"] = rotator_settings
         if profile_action == "create":
             new_profile = dict(s)
             new_profile.pop("id", None)
@@ -3668,10 +3679,16 @@ def dayz_rotator():
         "groups": [],
     }
     rotator = {**defaults, **(settings.get("json_rotator") or {})}
-    # Older dashboard builds defaulted to dayzxb/config/custom, but this
-    # Xbox server's actual custom JSON folder is under its mission directory.
-    if rotator.get("custom_directory") in {"custom", "dayzxb/config/custom"}:
-        rotator["custom_directory"] = "dayzxb_missions/dayzOffline.enoch/custom"
+    selected_map = str(settings.get("map_name", "Livonia")).strip().casefold()
+    mission_folders = {
+        "chernarus": "chernarusplus", "chernarus+": "chernarusplus",
+        "livonia": "enoch", "enoch": "enoch",
+        "sakhal": "sakhal", "nasdara": "nasdara",
+        "badlands": "nasdara", "badlands (nasdara)": "nasdara",
+    }
+    mission_folder = mission_folders.get(selected_map, "enoch")
+    # Derive this from the selected profile so it cannot retain another map's path.
+    rotator["custom_directory"] = f"dayzxb_missions/dayzOffline.{mission_folder}/custom"
     channels = bot_api_get(f"/api/guild/{gid}/channels") or []
     channels = [channel for channel in channels if channel.get("type") in {"text", "news"}]
     file_result = _bot_api_request("GET", f"/api/dashboard/dayz/{gid}/rotator/files", timeout=35) or {}
@@ -3757,11 +3774,7 @@ def dayz_rotator():
 
             rotator.update({
                 "enabled": "rotator_enabled" in request.form,
-                "custom_directory": (
-                    "dayzxb_missions/dayzOffline.enoch/custom"
-                    if request.form.get("custom_directory", "").strip() in {"", "custom", "dayzxb/config/custom"}
-                    else request.form.get("custom_directory", "").strip()
-                ),
+                "custom_directory": rotator["custom_directory"],
                 "config_file": request.form.get("config_file", "dayzxb/config/cfggameplay.json").strip(),
                 "random_without_repeats": "random_without_repeats" in request.form,
                 "backup_enabled": ("backup_enabled" in request.form or "restore_on_disable" in request.form),
