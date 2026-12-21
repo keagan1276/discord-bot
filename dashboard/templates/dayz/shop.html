@@ -91,7 +91,7 @@
     </div>
     <div id="shop-pack-fields" hidden>
       <label>Pack name<input id="shop-pack-name" maxlength="100" placeholder="e.g. Plate Carrier Set"></label>
-      <label>Pack category<select id="shop-pack-category" name="pack_category" required>
+      <label>Pack category<select id="shop-pack-category" name="pack_category">
         <option value="">Choose a category…</option>
         {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
       </select></label>
