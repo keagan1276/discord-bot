@@ -520,6 +520,38 @@ def list_logs(path, guild_id, server_id=None, limit=250):
     return rows[:max(1, min(int(limit or 250), 1000))]
 
 
+def _expiry_snapshot(events_text, spawns_text, purchase, registry):
+    """Return compact before/after facts for the rental cleanup audit log."""
+    event_name = str(purchase.get("event_name", ""))
+    classname = str(purchase.get("classname", ""))
+    order_id = str(purchase.get("order_id", ""))
+    events = _xml(events_text)
+    event = _event_for(events, event_name)
+    event_data = None
+    if event is not None:
+        child = next((node for node in (event.find("children") or []).findall("child")
+                      if node.get("type", "").casefold() == classname.casefold()), None) if event.find("children") is not None else None
+        event_data = {
+            "nominal": event.findtext("nominal"),
+            "min": event.findtext("min"),
+            "max": event.findtext("max"),
+            "child_min": child.get("min") if child is not None else None,
+            "child_max": child.get("max") if child is not None else None,
+        }
+    marker_present = bool(re.search(
+        r"<!--[\\s\\S]*?\\bOrder\\s*:\\s*" + re.escape(order_id) + r"\\b[\\s\\S]*?-->",
+        spawns_text, re.IGNORECASE
+    ))
+    key = str(purchase.get("event_key", ""))
+    baseline = copy.deepcopy((registry.get("baselines") or {}).get(key))
+    return {
+        "event_present": event is not None,
+        "event_counts": event_data,
+        "rental_spawn_marker_present": marker_present,
+        "baseline": baseline,
+    }
+
+
 def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, guild_id="", server_id=""):
     """Decrement each rental once per restart marker and clean expired spawns."""
     with _LOCK:
@@ -558,6 +590,7 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
                   paths[1]: dayz_sources._api_download_file(config, paths[1])}
         events_text, spawns_text = before[paths[0]], before[paths[1]]
         expired = []
+        expiry_details = {}
         activated = []
         decremented = []
         for purchase in active:
@@ -572,10 +605,27 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
             purchase["resets_remaining"] = max(0, int(purchase.get("resets_remaining", 0)) - 1)
             decremented.append(purchase)
             if purchase["resets_remaining"] == 0:
+                cleanup_before = _expiry_snapshot(events_text, spawns_text, purchase, registry)
                 try:
                     events_text, spawns_text, registry = expire_purchase(
                         events_text, spawns_text, purchase, registry
                     )
+                    cleanup_after = _expiry_snapshot(events_text, spawns_text, purchase, registry)
+                    expiry_details[str(purchase.get("order_id"))] = {
+                        "before": cleanup_before,
+                        "after": cleanup_after,
+                        "event_removed": cleanup_before["event_present"] and not cleanup_after["event_present"],
+                        "spawn_marker_removed": cleanup_before["rental_spawn_marker_present"] and not cleanup_after["rental_spawn_marker_present"],
+                        "cleanup_mode": (
+                            "event_and_spawn_already_absent_reconciled"
+                            if not cleanup_before["event_present"] and not cleanup_before["rental_spawn_marker_present"]
+                            else "event_removed"
+                            if cleanup_before["event_present"] and not cleanup_after["event_present"]
+                            else "baseline_restored"
+                            if cleanup_before["event_present"] and cleanup_after["event_present"]
+                            else "spawn_removed_event_retained"
+                        ),
+                    }
                 except Exception as cleanup_error:
                     record_log(
                         state_path, guild_id, server_id, purchase.get("order_id"),
@@ -605,7 +655,9 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
                     purchase.get("buyer_name"), purchase.get("event_name"), "expired", "success",
                     "Rental expired; events.xml and cfgeventspawns.xml were read back and verified.",
                     {"restart_id": str(restart_id),
-                     "files_verified": [posixpath.basename(path) for path in paths]})
+                     "files_verified": [posixpath.basename(path) for path in paths],
+                     "xml_paths": list(paths),
+                     "cleanup": expiry_details.get(str(purchase.get("order_id")), {})})
         markers[marker_key] = restart_id
         _save_state(state_path, registry)
         return {"expired": expired, "skipped": False}
