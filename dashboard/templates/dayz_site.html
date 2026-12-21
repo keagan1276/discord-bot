@@ -184,7 +184,7 @@ function dzbAddCustom(){const n=document.getElementById('dzb-custom-name').value
 try{const saved=JSON.parse(localStorage.getItem('dzb-custom-items')||'[]');saved.forEach(x=>{if(x.c&&!dzbItem(x.c))lbItems.push(x)})}catch(e){}
 dzbRender();dzbRenderCatalog();dzbRenderSaved();dzbUpdateOutput();
 </script>
-{% endif %}{% elif tool_slug in ["types-booster","types-reducer","lifetime-reducer","tier-booster","types-organizer"] %}
+{% elif tool_slug in ["types-booster","types-reducer","lifetime-reducer","tier-booster","types-organizer"] %}
 <article class="card" style="grid-column:1/-1" id="types-workbench">
 <h3>{{tool[0]}} · Types.xml workbench</h3><p>{{tool[1]}} Import a types.xml file, inspect entries, apply controlled changes and validate the resulting XML before export.</p>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin:16px 0">
