@@ -4038,6 +4038,8 @@ def dayz_shop():
                 shop_settings["categories"] = [value for value in saved_categories if value != old_category]
                 result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items, "dayz_server_id": profile_id})
                 flash("Shop category removed." if result.get("ok") else result.get("error", "Could not remove category."), "success" if result.get("ok") else "warning")
+            return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
+        elif action == "save_settings":
             shop_settings["enabled"] = "shop_enabled" in request.form
             shop_settings["title"] = request.form.get("shop_title", "DayZ Online Shop").strip()[:100]
             shop_settings["description"] = request.form.get("shop_description", "").strip()[:500]
