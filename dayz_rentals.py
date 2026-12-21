@@ -260,31 +260,35 @@ def find_event_xml(config, dayz_sources):
         if expected_spawn in candidates["cfgeventspawns.xml"]:
             pairs.append((event_path, expected_spawn, posixpath.basename(mission_dir).casefold()))
 
-    if len(pairs) == 1:
-        return pairs[0][0], pairs[0][1]
-    if len(pairs) > 1:
-        map_value = " ".join(str(config.get(key, "")) for key in
-                             ("map_name", "dayz_map", "mission_name", "nitrado_mission_path")).casefold()
-        aliases = {
-            "chernarusplus": ("chernarusplus", "chernarus", "cherno"),
-            "enoch": ("enoch", "livonia"),
-            "sakhal": ("sakhal",),
-            "namalsk": ("namalsk",),
-            "deerisle": ("deerisle", "deer isle"),
-        }
-        matching = []
-        for event_path, spawn_path, mission_name in pairs:
-            tokens = aliases.get(mission_name, (mission_name,))
-            if any(token in map_value for token in tokens):
-                matching.append((event_path, spawn_path))
-        if len(matching) == 1:
-            return matching[0]
-        pair_text = "; ".join(f"{event_path} + {spawn_path}" for event_path, spawn_path, _ in pairs[:8])
-        raise RuntimeError(
-            "Found multiple DayZ mission folders on this Nitrado service: " + pair_text
-            + ". Set this server's Map/Mission name in its DayZ integration settings "
-              "so the rental system can select the correct mission without touching another map."
-        )
+    selected_map = str(config.get("map_name") or config.get("dayz_map") or "").strip().casefold()
+    aliases = {
+        "chernarusplus": ("chernarusplus", "chernarus", "chernarus plus", "cherno"),
+        "enoch": ("enoch", "livonia"),
+        "sakhal": ("sakhal",),
+        "namalsk": ("namalsk",),
+        "deerisle": ("deerisle", "deer isle"),
+        "panthera": ("panthera",),
+        "esseker": ("esseker",),
+    }
+    map_tokens = aliases.get(selected_map, (selected_map,) if selected_map else ())
+    matching = []
+    for event_path, spawn_path, mission_name in pairs:
+        mission_tokens = aliases.get(mission_name, (mission_name,))
+        if not selected_map or any(token in selected_map for token in mission_tokens) or any(
+            token in mission_name for token in map_tokens
+        ):
+            matching.append((event_path, spawn_path))
+    if len(matching) == 1:
+        return matching[0]
+    pair_text = "; ".join(f"{event_path} + {spawn_path}" for event_path, spawn_path, _ in pairs[:8])
+    if not pairs:
+        raise RuntimeError("No complete DayZ mission XML pair was found. events.xml and cfgeventspawns.xml must belong to the same mission folder.")
+    raise RuntimeError(
+        "Could not match the selected DayZ map to exactly one mission XML pair. "
+        + ("Selected map: " + selected_map + ". " if selected_map else "")
+        + "Found: " + pair_text
+        + ". Check the Map selection on the DayZ connection page; no other map's files were changed."
+    )
 
     found = (
         "events.xml: " + (", ".join(events[:8]) or "not found")
