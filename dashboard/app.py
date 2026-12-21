@@ -1268,12 +1268,23 @@ DAYZ_WEBSITE_TOOLS = [
 
 @app.route("/tools")
 def dayz_tools():
-    return render_template("dayz_site.html", page="tools", title="Tools", year=datetime.now(timezone.utc).year)
+    return redirect(url_for("dayz_services"))
+
+
+@app.route("/tool/<tool_slug>")
+def dayz_tool(tool_slug):
+    tool = next((item for item in DAYZ_WEBSITE_TOOLS
+                 if item[0].lower().replace(" ", "-").replace("&", "and") == tool_slug), None)
+    if tool is None:
+        abort(404)
+    return render_template("dayz_site.html", page="tool-detail", title=tool[0],
+                           tool=tool, year=datetime.now(timezone.utc).year)
 
 
 @app.route("/services")
 def dayz_services():
-    return render_template("dayz_site.html", page="services", title="Services", tools=DAYZ_WEBSITE_TOOLS, year=datetime.now(timezone.utc).year)
+    return render_template("dayz_site.html", page="services", title="Services",
+                           tools=DAYZ_WEBSITE_TOOLS, year=datetime.now(timezone.utc).year)
 
 
 @app.route("/showcase")
