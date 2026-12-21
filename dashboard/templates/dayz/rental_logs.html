@@ -44,7 +44,7 @@
   {% if logs %}<div style="overflow-x:auto"><table class="rental-log-table">
     <thead><tr><th>Time (UTC)</th><th>Order / buyer</th><th>Action</th><th>Status</th><th>Details</th></tr></thead>
     <tbody>{% for item in logs %}<tr>
-      <td style="white-space:nowrap">{{ item.timestamp }}</td>
+      <td style="white-space:nowrap">{{ item.timestamp_display }}</td>
       <td><strong>{{ item.order_id or 'Server-level' }}</strong><br>{{ item.buyer_name or '' }}</td>
       <td>{{ item.action|replace('_',' ')|title }}{% if item.event_name %}<br><small>{{ item.event_name }}</small>{% endif %}</td>
       <td><span class="rental-log-status {{ item.status if item.status in ['success','failed'] else 'info' }}">{{ item.status }}</span></td>
