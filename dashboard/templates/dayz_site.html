@@ -148,6 +148,22 @@ const lbItems=[
 {n:'Binoculars',c:'Binoculars',g:'Survival',i:'🔭',s:'Inventory'},
 {n:'Road Flare',c:'Roadflare',g:'Survival',i:'🔦',s:'Inventory'}
 ];
+async function dzbLoadFullCatalog(){
+ try{
+  const response=await fetch('/static/data/dayz_loadout_catalog.json',{cache:'no-cache'});
+  if(!response.ok)throw new Error('Catalogue request failed ('+response.status+')');
+  const full=await response.json();
+  if(!Array.isArray(full)||!full.length)throw new Error('Catalogue is empty');
+  const previous=lbItems.slice();
+  const merged=full.map(item=>{
+   const prior=previous.find(x=>x.c===item.c);
+   return prior&&prior.img?{...item,img:prior.img}:item;
+  });
+  previous.filter(x=>x.custom&&!merged.some(y=>y.c===x.c)).forEach(x=>merged.push(x));
+  lbItems.splice(0,lbItems.length,...merged);
+  dzbRender();dzbRenderCatalog();dzbStatus('Loaded '+full.length.toLocaleString()+' DayZ items across all categories, with item image previews.');
+ }catch(error){dzbStatus('Full item catalogue could not load: '+error.message+'. The starter items remain available.');}
+}
 const dzbSlotNames=['Hands','Shoulder Left','Shoulder Right','Vest','Headgear','Armband','Gloves','Body','Legs','Feet','Eyewear','Mask','Back','Hips'];
 const dzbSlotMap={'Shoulder Left':'Shoulder','Shoulder Right':'Shoulder'};
 const dzbChars=['SurvivorM_Mirek','SurvivorM_Boris','SurvivorM_Cyril','SurvivorM_Denis','SurvivorM_Elias','SurvivorM_Francis','SurvivorM_Guo','SurvivorM_Hassan','SurvivorM_Indar','SurvivorM_Jose','SurvivorM_Kaito','SurvivorM_Lewis','SurvivorM_Manua','SurvivorM_Niki','SurvivorM_Oliver','SurvivorM_Peter','SurvivorM_Quinn','SurvivorM_Rolf','SurvivorM_Seth','SurvivorM_Taiki','SurvivorF_Eva','SurvivorF_Frida','SurvivorF_Gabi','SurvivorF_Helga','SurvivorF_Irena','SurvivorF_Judy','SurvivorF_Keiko','SurvivorF_Linda','SurvivorF_Maria','SurvivorF_Naomi','SurvivorF_Baty'];
@@ -156,7 +172,7 @@ function dzbEsc(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<'
 function dzbItem(code){return lbItems.find(x=>x.c===code)}
 function dzbRenderSlots(){document.getElementById('dzb-slots').innerHTML=dzbSlotNames.map(s=>{const item=dzbGear[s];return '<button type="button" class="dzb-slot '+(dzbActive===s?'active':'')+'" onclick="dzbSetSlot(\''+s+'\')"><small>'+s.toUpperCase()+'</small>'+(item?(item.img?'<img src="'+dzbEsc(item.img)+'" alt="">':'<span style="float:right;font-size:25px">'+item.i+'</span>'):'<span class="dzb-muted">＋ Select item</span>')+'<strong>'+(item?dzbEsc(item.n):'Empty')+'</strong></button>'}).join('')}
 function dzbSetSlot(s){dzbActive=s;dzbSelected=dzbGear[s]?s:null;dzbRender();dzbRenderEditor()}
-function dzbRenderCatalog(){const q=document.getElementById('dzb-search').value.toLowerCase(),cat=document.getElementById('dzb-cat').value;const items=lbItems.filter(x=>(cat==='All'||x.g===cat)&&(!q||(x.n+' '+x.c).toLowerCase().includes(q)));document.getElementById('dzb-catalog-title').textContent='Choose an item for '+dzbActive;document.getElementById('dzb-catalog-count').textContent=items.length+' items';document.getElementById('dzb-catalog').innerHTML=items.map(x=>'<button type="button" class="dzb-item" onclick="dzbChoose(\''+dzbEsc(x.c)+'\')">'+(x.img?'<img src="'+dzbEsc(x.img)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">':'<div class="pic">'+x.i+'</div>')+'<b>'+dzbEsc(x.n)+'</b><small>'+dzbEsc(x.c)+'</small></button>').join('')||'<p class="dzb-muted">No matching items.</p>'}
+function dzbRenderCatalog(){const q=document.getElementById('dzb-search').value.toLowerCase(),cat=document.getElementById('dzb-cat').value;const items=lbItems.filter(x=>(cat==='All'||x.g===cat)&&(!q||(x.n+' '+x.c).toLowerCase().includes(q)));document.getElementById('dzb-catalog-title').textContent='Choose an item for '+dzbActive;document.getElementById('dzb-catalog-count').textContent=items.length+' items';document.getElementById('dzb-catalog').innerHTML=items.map(x=>'<button type="button" class="dzb-item" onclick="dzbChoose(\''+dzbEsc(x.c)+'\')">'+(x.img?'<img src="'+dzbEsc(x.img)+'" alt="'+dzbEsc(x.n)+'" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'"><div class="pic" style="display:none">'+x.i+'</div>':'<div class="pic">'+x.i+'</div>')+'<b>'+dzbEsc(x.n)+'</b><small>'+dzbEsc(x.c)+'</small></button>').join('')||'<p class="dzb-muted">No matching items.</p>'}
 function dzbChoose(code){const item=dzbItem(code);if(!item)return;if(dzbActive==='Cargo'){dzbCargo.push({item,qty:1,health:1,children:[]})}else{dzbGear[dzbActive]={item,health:1,quantity:1,children:[]};dzbSelected=dzbActive}dzbRender();dzbRenderEditor();dzbStatus('Added '+item.n)}
 function dzbRender(){dzbRenderSlots();const rows=dzbSlotNames.filter(s=>dzbGear[s]).map(s=>'<div class="dzb-row"><span><b>'+s+'</b><br><span class="dzb-muted">'+dzbEsc(dzbGear[s].item.n)+'</span></span><span><button class="dzb-btn alt" type="button" onclick="dzbSelectItem(\''+s+'\')">EDIT</button> <button class="dzb-btn alt" type="button" onclick="dzbRemoveSlot(\''+s+'\')">×</button></span></div>').join('');document.getElementById('dzb-equipped').innerHTML=rows||'<p class="dzb-muted">No equipment selected yet.</p>';document.getElementById('dzb-cargo').innerHTML=dzbCargo.map((x,i)=>'<div class="dzb-cargo"><div class="dzb-row"><b>'+dzbEsc(x.item.n)+'</b><button class="dzb-btn alt" onclick="dzbCargo.splice('+i+',1);dzbRender();dzbUpdateOutput()">REMOVE</button></div><label class="dzb-muted">Quantity <input type="number" min="1" max="100" value="'+x.qty+'" onchange="dzbCargo['+i+'].qty=Math.max(1,+this.value||1);dzbUpdateOutput()" style="width:70px"></label></div>').join('')||'<p class="dzb-muted">No cargo sets added yet.</p>';dzbUpdateOutput()}
 function dzbSelectItem(s){dzbActive=s;dzbSelected=s;dzbRender();dzbRenderEditor()}
@@ -183,6 +199,7 @@ document.getElementById('dzb-custom-import').addEventListener('change',async e=>
 function dzbAddCustom(){const n=document.getElementById('dzb-custom-name').value.trim(),c=document.getElementById('dzb-custom-class').value.trim(),img=document.getElementById('dzb-custom-image').value.trim();if(!n||!c){dzbStatus('Enter item name and exact classname.');return}if(dzbItem(c)){dzbStatus('That classname already exists.');return}if(img&&!/^https:\/\//i.test(img)){dzbStatus('Image URL must use https://');return}lbItems.push({n,c,g:'Other / Modded',i:'🧩',s:'Inventory',custom:true,...(img?{img}:{})});try{localStorage.setItem('dzb-custom-items',JSON.stringify(lbItems.filter(x=>x.custom)))}catch(e){}document.getElementById('dzb-custom-name').value='';document.getElementById('dzb-custom-class').value='';document.getElementById('dzb-custom-image').value='';dzbRenderCatalog();dzbStatus('Custom item added.')}
 try{const saved=JSON.parse(localStorage.getItem('dzb-custom-items')||'[]');saved.forEach(x=>{if(x.c&&!dzbItem(x.c))lbItems.push(x)})}catch(e){}
 dzbRender();dzbRenderCatalog();dzbRenderSaved();dzbUpdateOutput();
+dzbLoadFullCatalog();
 </script>
 {% elif tool_slug in ["types-booster","types-reducer","lifetime-reducer","tier-booster","types-organizer"] %}
 <article class="card" style="grid-column:1/-1" id="types-workbench">
