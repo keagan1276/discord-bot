@@ -318,6 +318,7 @@ def protect_dashboard():
     public_endpoints = {
         "home",
         "dayz_home",
+        "dayz_tools",
         "dayz_services",
         "dayz_showcase",
         "dayz_build_request",
@@ -1263,6 +1264,11 @@ DAYZ_WEBSITE_TOOLS = [
     ("Event Conflict Check", "Coming soon: identify conflicting event configurations.", "COMING SOON"),
     ("NPC Generator", "Coming soon: create custom NPC configurations.", "COMING SOON"),
 ]
+
+
+@app.route("/tools")
+def dayz_tools():
+    return render_template("dayz_site.html", page="tools", title="Tools", year=datetime.now(timezone.utc).year)
 
 
 @app.route("/services")
