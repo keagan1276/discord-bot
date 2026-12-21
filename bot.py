@@ -2593,6 +2593,8 @@ async def dayz_log_loop():
                         )
                     ):
                         server_state["last_reset_file"] = filename
+                        server_state["pending_rental_reset_id"] = secrets.token_hex(8)
+                        server_state["pending_rental_finalize_at"] = time.time() + 180
                         server_state["last_reset_signature"] = (
                             filename, len(lines), hashlib.sha256("\n".join(lines[-3:]).encode()).hexdigest()
                         )
