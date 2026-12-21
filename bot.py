@@ -2896,6 +2896,16 @@ async def dayz_log_loop():
                     server_state["pending_rental_finalize_at"] = now + 60
                     server_state["rental_delivery_error"] = str(rental_error)[:500]
                     changed = True
+                    try:
+                        dayz_rentals.record_log(
+                            DAYZ_RENTALS_STATE_FILE, gid, config.get("id") or "legacy-default",
+                            action="reset_cleanup", status="failed",
+                            message=f"Rental reset cleanup failed; automatic retry scheduled in 60 seconds: {rental_error}",
+                            details={"restart_id": str(server_state.get("pending_rental_reset_id") or ""),
+                                     "retry_at": now + 60},
+                        )
+                    except Exception as audit_error:
+                        print(f"Rental audit log write failed for guild {gid}: {audit_error}")
                     print(f"DayZ event rental reset processing failed for guild {gid}: {rental_error}")
 
             known_positions = stats["servers"].setdefault(
@@ -2945,6 +2955,36 @@ async def dayz_log_loop():
 @dayz_log_loop.before_loop
 async def before_dayz_log_loop(): await bot.wait_until_ready()
 
+
+
+@app.route("/api/dashboard/dayz/<guild_id>/rental-logs", methods=["GET"])
+def dashboard_dayz_rental_logs(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    profile_id = str(request.args.get("dayz_server_id", "")).strip() or None
+    config = _dz_config(guild_id, profile_id)
+    profile_id = str(config.get("id") or profile_id or "legacy-default")
+    try:
+        logs = dayz_rentals.list_logs(
+            DAYZ_RENTALS_STATE_FILE, guild_id, profile_id,
+            limit=request.args.get("limit", 250),
+        )
+        state = dayz_rentals.load_state(DAYZ_RENTALS_STATE_FILE)
+        rentals = [
+            {key: row.get(key) for key in (
+                "order_id", "buyer_name", "event_name", "classname",
+                "resets_remaining", "active", "started", "created_at"
+            )}
+            for row in state.get("purchases", [])
+            if isinstance(row, dict) and str(row.get("guild_id")) == str(guild_id)
+            and str(row.get("server_id")) == profile_id
+        ]
+        return jsonify({"ok": True, "logs": logs, "rentals": rentals,
+                        "dayz_server_id": profile_id})
+    except Exception as error:
+        return jsonify({"ok": False, "error": str(error)}), 500
 
 
 @app.route("/api/dashboard/dayz/<guild_id>/adm-archive", methods=["GET"])
