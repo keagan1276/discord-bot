@@ -2858,7 +2858,16 @@ def member_dayz_shop(guild_id):
     orders = [o for o in dayz_shop.list_orders(DAYZ_SPAWN_QUEUE_FILE, guild_id) if str(o.get("user_id")) == user_id]
     wallet = _dz_wallet_balance(guild_id, user_id)
     config = _dz_config(guild_id)
+    rentals = config.get("rental_templates", [])
+    if not isinstance(rentals, list):
+        rentals = []
+    rentals = [
+        {**rental, "id": str(rental.get("id", ""))}
+        for rental in rentals
+        if isinstance(rental, dict) and rental.get("enabled", False)
+    ]
     return jsonify({"ok": True, "settings": shop.get("settings", {}), "items": items,
+        "rentals": rentals, "rental_categories": config.get("rental_categories", []),
         "orders": orders, "wallet": wallet, "map_name": config.get("map_name", "Chernarus"),
         "map_size": int(config.get("map_size", 15360) or 15360),
         "last_known_position": _dz_shop_position(guild_id, user_id)})
