@@ -1367,9 +1367,13 @@ def dayz_build_request():
     sent = False
     error = None
     options = [
-        "Custom base", "Trader bunker", "Point of interest (POI)",
-        "Zombie horde", "Gas strike / gas zone", "Custom loadout",
-        "Bag filler", "Custom server file / configuration", "Vehicle or event setup", "Other"
+        "XML files",
+        "JSON files",
+        "Full server build",
+        "Custom bases",
+        "POI's",
+        "Bunkers",
+        "Traders"
     ]
     if request.method == "POST":
         customer = request.form.get("customer", "").strip()
