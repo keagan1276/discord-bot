@@ -3863,6 +3863,15 @@ def dayz_rentals():
             flash("Enter a name, vehicle classname, positive price, quantity from 1–10 and at least one map.", "warning")
             return redirect(url_for("dayz_rentals"))
 
+        xml_fields = ("event_name", "nominal", "min", "max", "lifetime", "restock",
+                      "saferadius", "distanceradius", "cleanupradius", "position",
+                      "limit", "active", "child_lootmax", "child_lootmin",
+                      "child_max", "child_min", "child_type")
+        xml_values = {key: request.form.get("xml_" + key, "").strip()[:160] for key in xml_fields}
+        if not xml_values["event_name"] or not xml_values["child_type"]:
+            flash("Enter the event name and child vehicle classname for the Events Injector template.", "warning")
+            return redirect(url_for("dayz_rentals"))
+
         rental_id = request.form.get("rental_id", "").strip() or secrets.token_urlsafe(9)
         template = {
             "id": rental_id,
@@ -3873,6 +3882,10 @@ def dayz_rentals():
             "maps": maps,
             "enabled": "enabled" in request.form,
             "description": request.form.get("description", "").strip()[:500],
+            "event_xml": xml_values,
+            "deletable": "xml_deletable" in request.form,
+            "init_random": "xml_init_random" in request.form,
+            "remove_damaged": "xml_remove_damaged" in request.form,
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
         existing = next((item for item in rentals if str(item.get("id")) == rental_id), None)
