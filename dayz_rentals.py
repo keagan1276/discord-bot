@@ -120,45 +120,42 @@ def _add_spawn_entry(spawns_text, event_name, marker, x, z, angle):
 
 
 def _remove_spawn_entry(spawns_text, order_id, event_name=None, x=None, z=None):
-    """Remove a rental spawn by order marker, then reconcile across all rental entries."""
+    """Remove one tagged rental spawn, falling back to its saved coordinates."""
     root = _xml(spawns_text)
     if root.tag != "eventposdef":
         raise ValueError("cfgeventspawns.xml must have an <eventposdef> root")
 
-    # Preferred path: exact order marker, wherever the rental event is located.
-    for comment in re.finditer(r"<!--[\\s\\S]*?-->", spawns_text):
-        if re.search(r"\\bOrder\\s*:\\s*" + re.escape(str(order_id)) + r"\\b",
+    # Match the exact order marker anywhere in the file, then its next position.
+    for comment in re.finditer(r"<!--[\s\S]*?-->", spawns_text):
+        if re.search(r"\bOrder\s*:\s*" + re.escape(str(order_id)) + r"\b",
                      comment.group(0), re.IGNORECASE):
-            pos = re.search(r"\\s*<pos\\b[^>]*/>", spawns_text[comment.end():], re.IGNORECASE)
+            pos = re.search(r"\s*<pos\b[^>]*/>", spawns_text[comment.end():], re.IGNORECASE)
             if not pos:
                 raise ValueError(f"Rental order {order_id} has a marker but no following position")
-            start = spawns_text.rfind("\\n", 0, comment.start()) + 1
+            start = spawns_text.rfind("\n", 0, comment.start()) + 1
             end = comment.end() + pos.end()
-            if end < len(spawns_text) and spawns_text[end:end+1] == "\\n":
+            if end < len(spawns_text) and spawns_text[end] == "\n":
                 end += 1
             updated = spawns_text[:start] + spawns_text[end:]
             _xml(updated)
             return updated
 
-    # Older XML may contain a changed/missing order number. Search every event
-    # and every position for this rental's saved coordinates, rather than only
-    # looking inside the originally configured event name. Require a rental
-    # ownership comment immediately before the position to avoid deleting
-    # ordinary DayZ event spawns.
+    # Legacy fallback: locate the saved coordinates under any event, but only
+    # remove a position immediately preceded by a Pirate Man rental marker.
     if x is not None and z is not None:
         matches = []
-        for opening in re.finditer(r"<event\\b[^>]*>", spawns_text, re.IGNORECASE):
+        for opening in re.finditer(r"<event\b[^>]*>", spawns_text, re.IGNORECASE):
             try:
                 attrs = ET.fromstring(opening.group(0)[:-1] + " />").attrib
             except ET.ParseError:
                 continue
-            closing = re.search(r"</event\\s*>", spawns_text[opening.end():], re.IGNORECASE)
+            closing = re.search(r"</event\s*>", spawns_text[opening.end():], re.IGNORECASE)
             if not closing:
                 continue
             block_start = opening.end()
             block_end = block_start + closing.start()
             block = spawns_text[block_start:block_end]
-            for pos in re.finditer(r"<pos\\b[^>]*/>", block, re.IGNORECASE):
+            for pos in re.finditer(r"<pos\b[^>]*/>", block, re.IGNORECASE):
                 try:
                     node = ET.fromstring(pos.group(0))
                     same_x = abs(float(node.get("x")) - float(x)) < 0.02
@@ -170,25 +167,22 @@ def _remove_spawn_entry(spawns_text, order_id, event_name=None, x=None, z=None):
                 absolute_start = block_start + pos.start()
                 preceding = spawns_text[:absolute_start]
                 marker = re.search(
-                    r"<!--[ \\t]*Purchased by:[\\s\\S]*?-->[ \\t\\r\\n]*$",
+                    r"<!--[ \t]*Purchased by:[\s\S]*?-->[ \t\r\n]*$",
                     preceding, re.IGNORECASE
                 )
-                if not marker:
-                    continue
-                matches.append({
-                    "start": marker.start(),
-                    "end": block_start + pos.end(),
-                    "event_name": attrs.get("name", ""),
-                })
+                if marker:
+                    matches.append({
+                        "start": marker.start(),
+                        "end": block_start + pos.end(),
+                        "event_name": attrs.get("name", ""),
+                    })
 
-        # Prefer the original event if a coordinate appears in more than one
-        # event; otherwise only delete when the match is globally unique.
         preferred = [m for m in matches if event_name and m["event_name"] == str(event_name)]
         selected = preferred if len(preferred) == 1 else matches
         if len(selected) == 1:
             start, end = selected[0]["start"], selected[0]["end"]
-            start = spawns_text.rfind("\\n", 0, start) + 1
-            if end < len(spawns_text) and spawns_text[end:end+1] == "\\n":
+            start = spawns_text.rfind("\n", 0, start) + 1
+            if end < len(spawns_text) and spawns_text[end] == "\n":
                 end += 1
             updated = spawns_text[:start] + spawns_text[end:]
             _xml(updated)
