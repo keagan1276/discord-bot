@@ -1294,7 +1294,12 @@ def _dz_shop():
 def _dz_queue():
     r=_dz_read(DAYZ_SPAWN_QUEUE_FILE,{"guilds":{}}); r.setdefault("guilds",{}); return r
 
-def _dz_config(guild_id): return _dz_servers().get(str(guild_id),{}) or {}
+def _dz_config(guild_id, dayz_server_id=None):
+    legacy = _dz_servers().get(str(guild_id), {}) or {}
+    profile = dayz_profiles.get_profile(
+        DAYZ_PROFILES_FILE, guild_id, profile_id=dayz_server_id, legacy_config=legacy
+    )
+    return profile or legacy
 
 
 def _dz_restart_server(config):
@@ -2827,19 +2832,26 @@ def dashboard_dayz_shop(guild_id):
     if not str(guild_id).isdigit():
         return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
     if request.method == "GET":
-        shop = dayz_shop.get_shop(DAYZ_SHOP_FILE, guild_id)
-        orders = dayz_shop.list_orders(DAYZ_SPAWN_QUEUE_FILE, guild_id)
-        return jsonify({"ok": True, "shop": shop, "orders": orders})
+        profile_id = str(request.args.get("dayz_server_id", "")).strip() or None
+        config = _dz_config(guild_id, profile_id)
+        profile_id = str(config.get("id") or profile_id or "legacy-default")
+        shop = dayz_shop.get_shop(DAYZ_SHOP_FILE, guild_id, profile_id)
+        orders = dayz_shop.list_orders(DAYZ_SPAWN_QUEUE_FILE, guild_id, server_id=profile_id)
+        return jsonify({"ok": True, "shop": shop, "orders": orders, "dayz_server_id": profile_id})
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         return jsonify({"ok": False, "error": "Expected a JSON object"}), 400
     try:
+        profile_id = str(payload.get("dayz_server_id", "")).strip() or None
+        config = _dz_config(guild_id, profile_id)
+        profile_id = str(config.get("id") or profile_id or "legacy-default")
         shop = dayz_shop.save_shop(
             DAYZ_SHOP_FILE, guild_id,
             payload.get("settings", {}),
             payload.get("items", []),
+            server_id=profile_id,
         )
-        return jsonify({"ok": True, "shop": shop})
+        return jsonify({"ok": True, "shop": shop, "dayz_server_id": profile_id})
     except (TypeError, ValueError) as error:
         return jsonify({"ok": False, "error": str(error)}), 400
 
@@ -2853,8 +2865,10 @@ def member_dayz_shop(guild_id):
     user_id = str(request.args.get("user_id", "")).strip()
     if not user_id.isdigit():
         return jsonify({"ok": False, "error": "Invalid member"}), 400
-    shop = dayz_shop.get_shop(DAYZ_SHOP_FILE, guild_id)
-    config = _dz_config(guild_id)
+    profile_id = str(request.args.get("dayz_server_id", "")).strip() or None
+    config = _dz_config(guild_id, profile_id)
+    profile_id = str(config.get("id") or profile_id or "legacy-default")
+    shop = dayz_shop.get_shop(DAYZ_SHOP_FILE, guild_id, profile_id)
     rentals = config.get("rental_templates", [])
     if not isinstance(rentals, list):
         rentals = []
@@ -2866,10 +2880,11 @@ def member_dayz_shop(guild_id):
     shop_enabled = bool(shop.get("settings", {}).get("enabled", False))
     if not shop_enabled and not rentals:
         return jsonify({"ok": False, "error": "The shop and rental catalogue are currently closed."}), 403
-    items = dayz_shop.list_items(DAYZ_SHOP_FILE, guild_id, user_is_admin=False) if shop_enabled else []
-    orders = [o for o in dayz_shop.list_orders(DAYZ_SPAWN_QUEUE_FILE, guild_id) if str(o.get("user_id")) == user_id]
+    items = dayz_shop.list_items(DAYZ_SHOP_FILE, guild_id, user_is_admin=False, server_id=profile_id) if shop_enabled else []
+    orders = [o for o in dayz_shop.list_orders(DAYZ_SPAWN_QUEUE_FILE, guild_id, server_id=profile_id) if str(o.get("user_id")) == user_id]
     wallet = _dz_wallet_balance(guild_id, user_id)
     return jsonify({"ok": True, "settings": shop.get("settings", {}), "items": items,
+        "dayz_server_id": profile_id, "server_name": config.get("server_name", "DayZ Server"),
         "rentals": rentals, "rental_categories": config.get("rental_categories", []),
         "orders": orders, "wallet": wallet, "map_name": config.get("map_name", "Chernarus"),
         "map_size": int(config.get("map_size", 15360) or 15360),
@@ -2883,12 +2898,15 @@ def member_dayz_shop_checkout(guild_id):
     payload = request.get_json(silent=True) or {}
     user_id = str(payload.get("user_id", "")).strip()
     item_key = str(payload.get("item_key", "")).strip()
+    profile_id = str(payload.get("dayz_server_id", "")).strip() or None
     if not str(guild_id).isdigit() or not user_id.isdigit() or not item_key:
         return jsonify({"ok": False, "error": "Invalid purchase details."}), 400
-    shop = dayz_shop.get_shop(DAYZ_SHOP_FILE, guild_id)
+    config = _dz_config(guild_id, profile_id)
+    profile_id = str(config.get("id") or profile_id or "legacy-default")
+    shop = dayz_shop.get_shop(DAYZ_SHOP_FILE, guild_id, profile_id)
     if not shop.get("settings", {}).get("enabled", False):
         return jsonify({"ok": False, "error": "The shop is currently closed."}), 403
-    item = next((i for i in dayz_shop.list_items(DAYZ_SHOP_FILE, guild_id, user_is_admin=False)
+    item = next((i for i in dayz_shop.list_items(DAYZ_SHOP_FILE, guild_id, user_is_admin=False, server_id=profile_id)
         if str(i.get("key")) == item_key), None)
     if not item:
         return jsonify({"ok": False, "error": "That item is unavailable."}), 404
@@ -2902,13 +2920,13 @@ def member_dayz_shop_checkout(guild_id):
         order = None
         try:
             order = dayz_shop.create_order(DAYZ_SHOP_FILE, DAYZ_SPAWN_QUEUE_FILE,
-                guild_id, user_id, item, x, y, z, user_is_admin=False)
-            dayz_shop.prepare_delivery(_dz_config(guild_id), DAYZ_SPAWN_QUEUE_FILE, guild_id, order)
+                guild_id, user_id, item, x, y, z, user_is_admin=False, server_id=profile_id)
+            dayz_shop.prepare_delivery(config, DAYZ_SPAWN_QUEUE_FILE, guild_id, order, server_id=profile_id)
         except Exception:
             if order:
                 try:
-                    dayz_shop.update_order(DAYZ_SPAWN_QUEUE_FILE, guild_id, order["id"], "cancelled")
-                    dayz_shop.restock_item(DAYZ_SHOP_FILE, guild_id, item_key)
+                    dayz_shop.update_order(DAYZ_SPAWN_QUEUE_FILE, guild_id, order["id"], "cancelled", server_id=profile_id)
+                    dayz_shop.restock_item(DAYZ_SHOP_FILE, guild_id, item_key, server_id=profile_id)
                 except Exception as cleanup_error:
                     print(f"Member shop rollback error: {cleanup_error}")
             _dz_add_money(guild_id, user_id, price)
@@ -3151,6 +3169,7 @@ def dashboard_dayz_shop_order(guild_id, order_id):
     if not dashboard_authorized():
         return jsonify({"ok": False, "error": "Unauthorized"}), 401
     payload = request.get_json(silent=True) or {}
+    profile_id = str(payload.get("dayz_server_id", "")).strip() or None
     action = str(payload.get("action", "")).lower()
     if action not in {"deliver", "refund"}:
         return jsonify({"ok": False, "error": "Action must be deliver or refund"}), 400
@@ -3158,9 +3177,10 @@ def dashboard_dayz_shop_order(guild_id, order_id):
         order = dayz_shop.update_order(
             DAYZ_SPAWN_QUEUE_FILE, guild_id, order_id,
             "delivered" if action == "deliver" else "cancelled",
+            server_id=profile_id,
         )
         if action == "refund":
-            dayz_shop.restock_item(DAYZ_SHOP_FILE, guild_id, order.get("item_key", ""))
+            dayz_shop.restock_item(DAYZ_SHOP_FILE, guild_id, order.get("item_key", ""), server_id=profile_id)
             _dz_add_money(guild_id, order["user_id"], int(order["price"]))
         return jsonify({"ok": True, "order": order})
     except ValueError as error:
@@ -3261,6 +3281,8 @@ def dashboard_get_dayz_settings(guild_id):
         DAYZ_PROFILES_FILE, guild_id, profile_id=profile_id, legacy_config=legacy
     ) or legacy
     settings = dict(settings)
+    if settings.get("id"):
+        settings["dayz_server_id"] = str(settings["id"])
     settings["api_token_configured"] = bool(settings.get("nitrado_api_token"))
     settings["ftp_password_configured"] = bool(settings.get("ftp_password"))
     settings.pop("nitrado_api_token", None)
