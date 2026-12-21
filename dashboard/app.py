@@ -722,6 +722,9 @@ def select_server(guild_id):
         return redirect(url_for("servers"))
 
     session["selected_guild_id"] = str(guild_id)
+    next_path = str(request.args.get("next", "")).strip()
+    if next_path in {"/integrations/dayz/shop", "/integrations/dayz/connection"}:
+        return redirect(next_path)
     # After selecting a Discord server, open the main admin dashboard.
     # The /welcome route is a separate welcome-message feature, not the dashboard home.
     return redirect(url_for("dashboard_overview"))
@@ -3524,6 +3527,7 @@ def load_dayz_settings():
     if not gid:return "",DAYZ_DEFAULTS.copy()
     s=DAYZ_DEFAULTS.copy();s["guild_id"]=gid;remote=bot_api_get(f"/api/dashboard/settings/dayz/{gid}") or {}
     if isinstance(remote,dict) and isinstance(remote.get("settings"),dict):s.update(remote["settings"])
+    s.setdefault("dayz_server_id", "legacy-default")
     return gid,s
 
 def save_dayz_settings(s):
@@ -3570,7 +3574,16 @@ def dayz_overview():
 def dayz_connection():
     gid,s=require_dayz_guild()
     if not gid:return redirect(url_for("servers"))
+    profiles_response = bot_api_get(f"/api/dashboard/dayz/{gid}/servers") or {}
+    profiles = profiles_response.get("profiles", []) if isinstance(profiles_response, dict) else []
     if request.method=="POST":
+        profile_action = request.form.get("profile_action", "update").strip()
+        if profile_action == "select":
+            result = bot_api_post(f"/api/dashboard/dayz/{gid}/servers", {
+                "action": "select", "profile_id": request.form.get("profile_id", "")
+            })
+            flash("DayZ server selected." if result.get("ok") else result.get("error", "Could not select that DayZ server."), "success" if result.get("ok") else "warning")
+            return redirect(url_for("dayz_connection"))
         s.update({"enabled":"enabled" in request.form,"guild_id":gid,"server_name":request.form.get("server_name","My DayZ Server").strip(),"platform":request.form.get("platform","xbox").strip(),"map_name":request.form.get("map_name","Livonia").strip(),"nitrado_service_id":request.form.get("nitrado_service_id","").strip(),"nitrado_api_token":request.form.get("nitrado_api_token",""),"ftp_host":request.form.get("ftp_host","").strip(),"ftp_username":request.form.get("ftp_username","").strip(),"ftp_password":request.form.get("ftp_password",""),"admin_log_path":request.form.get("admin_log_path","").strip()})
         for key,default,lo,hi in (("ftp_port",21,1,65535),("poll_interval",60,30,900)):
             try:s[key]=max(lo,min(int(request.form.get(key,default) or default),hi))
@@ -3578,8 +3591,16 @@ def dayz_connection():
         map_sizes={"chernarus":15360,"chernarus+":15360,"livonia":12800,"enoch":12800,"sakhal":15360,"nasdara":16384,"badlands":16384,"badlands (nasdara)":16384}
         selected_map=str(s.get("map_name","Livonia")).strip().lower()
         s["map_size"]=map_sizes.get(selected_map,12800)
-        save_dayz_settings(s);return redirect(url_for("dayz_connection"))
-    return render_template("dayz/connection.html",dayz=s,dayz_tab="connection")
+        if profile_action == "create":
+            new_profile = dict(s)
+            new_profile.pop("id", None)
+            new_profile.pop("dayz_server_id", None)
+            result = bot_api_post(f"/api/dashboard/dayz/{gid}/servers", {"action": "create", "profile": new_profile})
+            flash("DayZ server profile added." if result.get("ok") else result.get("error", "Could not add the DayZ server profile."), "success" if result.get("ok") else "warning")
+            return redirect(url_for("dayz_connection"))
+        save_dayz_settings(s)
+        return redirect(url_for("dayz_connection"))
+    return render_template("dayz/connection.html",dayz=s,profiles=profiles,dayz_tab="connection")
 
 @app.route("/integrations/dayz/rotator/upload", methods=["POST"])
 def dayz_rotator_upload():
@@ -3926,12 +3947,21 @@ def dayz_shop():
     if not guild_id:
         return redirect(url_for("servers"))
 
+    profiles_response = bot_api_get(f"/api/dashboard/dayz/{guild_id}/servers") or {}
+    dayz_servers = profiles_response.get("profiles", []) if isinstance(profiles_response, dict) else []
+    active_profile_id = str(settings.get("dayz_server_id") or "legacy-default")
+    requested_profile_id = str(request.args.get("dayz_server_id") or request.form.get("dayz_server_id") or active_profile_id)
+    valid_profile_ids = {str(profile.get("id")) for profile in dayz_servers}
+    profile_id = requested_profile_id if requested_profile_id in valid_profile_ids else active_profile_id
+    profile_settings_response = bot_api_get(f"/api/dashboard/settings/dayz/{guild_id}?dayz_server_id={profile_id}") or {}
+    selected_dayz = profile_settings_response.get("settings", settings) if isinstance(profile_settings_response, dict) else settings
+
     if request.method == "POST":
         action = request.form.get("action", "").strip()
-        current = bot_api_get(f"/api/dashboard/dayz/{guild_id}/shop") or {}
+        current = bot_api_get(f"/api/dashboard/dayz/{guild_id}/shop?dayz_server_id={profile_id}") or {}
         if not current.get("ok"):
             flash(current.get("error", "Could not reach the bot shop API. Nothing was changed."), "warning")
-            return redirect(url_for("dayz_shop"))
+            return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
         current_shop = current.get("shop", {})
         shop_settings = dict(current_shop.get("settings", {}))
         items = list(current_shop.get("items", []))
@@ -3944,7 +3974,7 @@ def dayz_shop():
                 value.strip()[:80] for value in request.form.get("shop_categories", "").split(",")
                 if value.strip()
             ))[:30]
-            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items})
+            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items, "dayz_server_id": profile_id})
             flash("Shop settings saved." if result.get("ok") else result.get("error", "Could not save shop settings."), "success" if result.get("ok") else "warning")
         elif action in {"add_item", "update_item"}:
             key = request.form.get("key", "").strip()
@@ -4022,7 +4052,7 @@ def dayz_shop():
             flash(("Order marked delivered." if operation == "deliver" else "Order refunded.") if result.get("ok") else result.get("error", "Could not update order."), "success" if result.get("ok") else "warning")
         return redirect(url_for("dayz_shop"))
 
-    response = bot_api_get(f"/api/dashboard/dayz/{guild_id}/shop") or {}
+    response = bot_api_get(f"/api/dashboard/dayz/{guild_id}/shop?dayz_server_id={profile_id}") or {}
     catalogue_response = bot_api_get("/api/dashboard/dayz/shop/catalog") or {}
     if not response.get("ok") or not catalogue_response.get("ok"):
         flash("Could not load the shop from the bot. Check the dashboard-to-bot connection.", "warning")
@@ -4040,7 +4070,7 @@ def dayz_shop():
     return render_template(
         "dayz/shop.html", dayz=settings, shop=shop,
         shop_settings=shop_settings, categories=categories,
-        catalog=catalog, orders=orders, roles=roles, dayz_tab="shop"
+        catalog=catalog, orders=orders, roles=roles, dayz_servers=dayz_servers, selected_dayz=selected_dayz, profile_id=profile_id, communities=manageable_guilds(), dayz_tab="shop"
     )
 
 
