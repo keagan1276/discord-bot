@@ -3602,6 +3602,10 @@ def dayz_connection():
             "badlands": "nasdara", "badlands (nasdara)": "nasdara",
         }
         mission_folder = mission_folders.get(selected_map, "enoch")
+        # Map selection invalidates the previous mission XML pairing. The bot
+        # will rediscover and persist the matching paths for this profile.
+        s.pop("dayz_event_xml_path", None)
+        s.pop("dayz_event_spawns_xml_path", None)
         rotator_settings = dict(s.get("json_rotator") or {})
         rotator_settings["custom_directory"] = f"dayzxb_missions/dayzOffline.{mission_folder}/custom"
         rotator_settings.setdefault("config_file", "dayzxb/config/cfggameplay.json")
