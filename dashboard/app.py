@@ -3837,9 +3837,21 @@ def dayz_rentals():
     rentals = settings.get("rental_templates", [])
     if not isinstance(rentals, list):
         rentals = []
+    categories = settings.get("rental_categories", ["Vehicles", "Base Building", "Gear Kits"])
+    if not isinstance(categories, list) or not categories:
+        categories = ["Vehicles", "Base Building", "Gear Kits"]
 
     if request.method == "POST":
         action = request.form.get("action", "save").strip()
+        if action == "save_categories":
+            categories = list(dict.fromkeys(
+                value.strip()[:80] for value in request.form.get("rental_categories", "").split(",")
+                if value.strip()
+            ))[:30]
+            settings["rental_categories"] = categories
+            save_dayz_settings(settings)
+            flash("Rental categories saved.", "success")
+            return redirect(url_for("dayz_rentals"))
         if action == "delete":
             rental_id = request.form.get("rental_id", "").strip()
             rentals = [item for item in rentals if str(item.get("id")) != rental_id]
@@ -3849,7 +3861,6 @@ def dayz_rentals():
             return redirect(url_for("dayz_rentals"))
 
         name = request.form.get("name", "").strip()[:100]
-        classname = request.form.get("classname", "").strip()[:120]
         try:
             price = int(request.form.get("price_per_reset", "0"))
             max_quantity = int(request.form.get("max_quantity", "1"))
@@ -3857,17 +3868,18 @@ def dayz_rentals():
             flash("Price and maximum quantity must be whole numbers.", "warning")
             return redirect(url_for("dayz_rentals"))
 
-        if not name or not classname or price < 1 or max_quantity < 1 or max_quantity > 10:
-            flash("Enter a name, vehicle classname, positive price and quantity from 1–10.", "warning")
-            return redirect(url_for("dayz_rentals"))
-
         xml_fields = ("event_name", "nominal", "min", "max", "lifetime", "restock",
                       "saferadius", "distanceradius", "cleanupradius", "position",
                       "limit", "active", "child_lootmax", "child_lootmin",
                       "child_max", "child_min", "child_type")
         xml_values = {key: request.form.get("xml_" + key, "").strip()[:160] for key in xml_fields}
-        if not xml_values["event_name"] or not xml_values["child_type"]:
-            flash("Enter the event name and child vehicle classname for the Events Injector template.", "warning")
+        classname = xml_values["child_type"]
+        category = request.form.get("category", "").strip()[:80]
+        if not name or not classname or not category or category not in categories or price < 1 or max_quantity < 1 or max_quantity > 10:
+            flash("Enter a name, choose a category, enter the child vehicle classname, a positive price and quantity from 1–10.", "warning")
+            return redirect(url_for("dayz_rentals"))
+        if not xml_values["event_name"]:
+            flash("Enter the event name for the Events Injector template.", "warning")
             return redirect(url_for("dayz_rentals"))
 
         rental_id = request.form.get("rental_id", "").strip() or secrets.token_urlsafe(9)
@@ -3875,6 +3887,7 @@ def dayz_rentals():
             "id": rental_id,
             "name": name,
             "classname": classname,
+            "category": category,
             "price_per_reset": price,
             "max_quantity": max_quantity,
             "enabled": "enabled" in request.form,
@@ -3899,6 +3912,7 @@ def dayz_rentals():
         "dayz/rentals.html",
         dayz=settings,
         rentals=rentals,
+        categories=categories,
         dayz_tab="rentals",
     )
 
