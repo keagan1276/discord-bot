@@ -25,53 +25,96 @@
 <article class="card" id="json-validator"><h3>JSON Validator & Formatter</h3><p>Validate JSON, format it for readability or minify it for compact output.</p><div class="field" style="margin-top:16px"><label for="json-input">Paste JSON</label><textarea id="json-input" placeholder='{"example":true}' style="min-height:190px"></textarea></div><div class="tools"><button class="btn" type="button" onclick="formatJSON()">FORMAT</button><button class="btn" type="button" onclick="minifyJSON()">MINIFY</button><button class="btn" type="button" onclick="validateJSON()">VALIDATE</button></div><pre id="json-result" class="notice" aria-live="polite">Ready to validate.</pre></article>{% endif %}{% if tool_slug == "json-splitter" %}
 <article class="card" id="json-splitter"><h3>JSON Splitter</h3><p>Split a top-level JSON array into separate JSON files, packaged as a ZIP download.</p><div class="field" style="margin-top:16px"><label for="split-input">Paste JSON array</label><textarea id="split-input" placeholder='[{"name":"Item A"},{"name":"Item B"}]' style="min-height:190px"></textarea></div><div class="field"><label for="split-prefix">File name prefix</label><input id="split-prefix" value="dayz-part"></div><button class="btn" type="button" onclick="splitJSON()">SPLIT & DOWNLOAD</button><pre id="split-result" class="notice" aria-live="polite">Waiting for JSON array.</pre></article>{% endif %}
 {% if tool_slug == "loadout-generator" %}
-<article class="card" style="grid-column:1/-1" id="loadout-builder">
+<article class="card" id="loadout-builder" style="grid-column:1/-1">
 <style>
-#loadout-builder .lb-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,.8fr);gap:18px;margin-top:18px}
-#loadout-builder .lb-panel{background:#0d151c;border:1px solid var(--line);border-radius:8px;padding:15px;min-width:0}
-#loadout-builder .lb-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
-#loadout-builder .lb-toolbar input,#loadout-builder .lb-toolbar select{background:#111c25;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:10px;min-width:0;flex:1}
-#loadout-builder .lb-catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px;max-height:650px;overflow:auto;padding:2px}
-#loadout-builder .lb-item{background:#17232d;border:1px solid #2b3b48;border-radius:7px;padding:9px;text-align:left;color:var(--ink);cursor:pointer;min-width:0}
-#loadout-builder .lb-item:hover{border-color:var(--red);transform:translateY(-1px)}
-#loadout-builder .lb-picture{height:94px;background:radial-gradient(ellipse at center,#34434c,#121a21 72%);border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:43px;margin-bottom:8px;overflow:hidden}
-#loadout-builder .lb-picture img{width:100%;height:100%;object-fit:contain}
-#loadout-builder .lb-item strong{display:block;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
-#loadout-builder .lb-item small{display:block;color:#a7b5bf;font-size:10px;margin-top:4px;overflow-wrap:anywhere}
-#loadout-builder .lb-selected{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:9px 0}
-#loadout-builder .lb-selected .lb-picture{width:58px;height:58px;flex:0 0 58px;margin:0;font-size:26px}
-#loadout-builder .lb-selected .lb-meta{min-width:0;flex:1}
-#loadout-builder .lb-selected input{width:54px;background:#111c25;color:white;border:1px solid var(--line);padding:7px;border-radius:4px}
-#loadout-builder .lb-remove{background:#35424b;color:white;border:0;border-radius:4px;padding:7px 9px;cursor:pointer}
-#loadout-builder .lb-slot{color:#d2a16b;font-size:10px;text-transform:uppercase;letter-spacing:.08em}
-#loadout-builder .lb-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-#loadout-builder .lb-actions button{border:0;border-radius:5px;padding:11px 13px;background:var(--red);color:white;font-weight:800;cursor:pointer}
-#loadout-builder .lb-actions button.secondary{background:#35424b}
-#loadout-builder .lb-empty{color:#94a4af;text-align:center;padding:35px 10px;border:1px dashed #35424b;border-radius:6px}
-@media(max-width:760px){ #loadout-builder .lb-layout{grid-template-columns:1fr}#loadout-builder .lb-catalog{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#loadout-builder .dzb-shell{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,.85fr);gap:16px;margin-top:16px}
+#loadout-builder .dzb-panel{background:#0c141b;border:1px solid var(--line);border-radius:9px;padding:14px;min-width:0}
+#loadout-builder .dzb-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+#loadout-builder .dzb-top input,#loadout-builder .dzb-top select,#loadout-builder input,#loadout-builder select{background:#111c25;color:var(--ink);border:1px solid #35424b;border-radius:5px;padding:9px;min-width:0}
+#loadout-builder .dzb-top input{flex:1}
+#loadout-builder .dzb-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#loadout-builder .dzb-slot{border:1px solid #35424b;background:#121d26;border-radius:7px;min-height:104px;padding:9px;text-align:left;color:var(--ink);cursor:pointer}
+#loadout-builder .dzb-slot.active{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+#loadout-builder .dzb-slot small{display:block;color:#93a4af;font-size:10px;margin-bottom:6px}
+#loadout-builder .dzb-slot strong{font-size:12px;display:block}
+#loadout-builder .dzb-slot img{width:48px;height:44px;object-fit:contain;float:right}
+#loadout-builder .dzb-catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;max-height:440px;overflow:auto}
+#loadout-builder .dzb-item{border:1px solid #2c3b46;background:#17232d;border-radius:7px;color:var(--ink);padding:7px;text-align:left;cursor:pointer}
+#loadout-builder .dzb-item:hover{border-color:var(--red)}
+#loadout-builder .dzb-item img{width:100%;height:74px;object-fit:contain;background:#0d151c;border-radius:4px}
+#loadout-builder .dzb-item .pic{height:74px;display:grid;place-items:center;background:#0d151c;border-radius:4px;font-size:30px}
+#loadout-builder .dzb-item b{display:block;font-size:11px;margin-top:6px;overflow-wrap:anywhere}
+#loadout-builder .dzb-item small{font-size:9px;color:#9cabb5;overflow-wrap:anywhere}
+#loadout-builder .dzb-row{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #263640;padding:8px 0}
+#loadout-builder .dzb-btn{border:0;border-radius:5px;padding:9px 12px;background:var(--red);color:white;font-weight:800;cursor:pointer}
+#loadout-builder .dzb-btn.alt{background:#34434d}
+#loadout-builder .dzb-muted{color:#93a4af;font-size:11px}
+#loadout-builder .dzb-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#loadout-builder .dzb-tabs button{border:1px solid #35424b;background:#17232d;color:var(--ink);padding:7px 10px;border-radius:5px;cursor:pointer}
+#loadout-builder .dzb-tabs button.active{border-color:var(--red);background:#38242a}
+#loadout-builder .dzb-cargo{border:1px dashed #45545e;border-radius:7px;padding:10px;margin:8px 0}
+#loadout-builder .dzb-output{width:100%;min-height:240px;background:#081017;color:#d5e1e8;border:1px solid #35424b;border-radius:6px;padding:10px;font:11px/1.5 monospace}
+#loadout-builder .dzb-section{margin-top:16px}
+@media(max-width:850px){#loadout-builder .dzb-shell{grid-template-columns:1fr}#loadout-builder .dzb-slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<h3>Loadout Generator · Build your survivor kit</h3>
-<p>Browse gear, click an item to add it, adjust quantities and export your loadout. Search by item name or classname. Custom and modded items can be added with their exact classname and image.</p>
-<div class="lb-panel" style="margin:14px 0">
-<h3 style="margin:0 0 8px">Add a custom / modded item</h3>
-<div class="lb-toolbar">
-<input id="lb-custom-name" placeholder="Item display name">
-<input id="lb-custom-class" placeholder="Exact classname (e.g. MyMod_Rifle)">
-<select id="lb-custom-category"><option>Weapons</option><option>Ammo</option><option>Attachments</option><option>Medical</option><option>Food & Drink</option><option>Clothing</option><option>Backpacks</option><option>Tools</option><option>Survival</option><option>Vehicles</option><option>Other / Modded</option></select>
-<input id="lb-custom-image" placeholder="Image URL (https://…)" type="url">
-<button type="button" onclick="lbAddCustom()" style="border:0;border-radius:5px;padding:10px 14px;background:var(--red);color:#fff;font-weight:800">ADD ITEM</button>
+<h3>DayZ Player Loadout Generator</h3>
+<p>Build a player spawn preset by equipping the survivor's slots, adding cargo sets and configuring item contents. The layout follows the equipment-first workflow in your DZBTools reference.</p>
+<div class="dzb-top">
+<label class="dzb-muted">Loadout name <input id="dzb-name" value="Player" style="width:170px"></label>
+<label class="dzb-muted">Spawn weight <input id="dzb-weight" type="number" min="1" value="1" style="width:76px"></label>
+<label class="dzb-muted"><input id="dzb-characters-enabled" type="checkbox"> Restrict character types</label>
+<button class="dzb-btn alt" type="button" onclick="dzbReset()">RESET</button>
+<button class="dzb-btn alt" type="button" onclick="dzbRandom()">RANDOMIZE</button>
+<label class="dzb-btn alt" style="display:inline-flex;align-items:center;gap:6px">IMPORT JSON <input id="dzb-import" type="file" accept=".json,application/json" style="display:none"></label>
 </div>
-<div class="lb-toolbar">
-<input id="lb-import-json" type="file" accept=".json,application/json" aria-label="Import custom item JSON">
-<span style="font-size:11px;color:#a7b5bf;align-self:center">Import a JSON array with name, classname, category and image fields.</span>
+<div class="dzb-shell">
+<section class="dzb-panel">
+<h3 style="margin:0">Configure Your Loadout</h3>
+<p class="dzb-muted">Choose a slot, then search and select an item. Select an equipped item to add attachments or cargo inside it.</p>
+<div class="dzb-top"><input id="dzb-search" placeholder="Search any item across all categories…"><select id="dzb-cat"><option value="All">All categories</option><option>Weapons</option><option>Ammo</option><option>Attachments</option><option>Medical</option><option>Food & Drink</option><option>Clothing</option><option>Backpacks</option><option>Tools</option><option>Survival</option><option>Vehicles</option><option>Other / Modded</option></select></div>
+<div class="dzb-slots" id="dzb-slots"></div>
+<div class="dzb-section">
+<div class="dzb-row"><strong id="dzb-catalog-title">Choose an item for Hands</strong><span class="dzb-muted" id="dzb-catalog-count"></span></div>
+<div class="dzb-catalog" id="dzb-catalog"></div>
 </div>
-<p style="font-size:11px;color:#9eacb6;margin:4px 0">Custom items are saved in this browser. Add the image URL from your mod's item gallery or image host. You can also use the <a href="https://wiki.dzbot.de/items" target="_blank" rel="noopener">2,229-classname vanilla item database with pictures</a> or <a href="https://killfeed.co/dayz/all-dayz-items" target="_blank" rel="noopener">DayZ item and world-object image library</a> to look up exact identifiers and visual references.</p>
+<div class="dzb-section dzb-panel" style="padding:10px">
+<strong>Add custom / modded item</strong>
+<div class="dzb-top"><input id="dzb-custom-name" placeholder="Display name"><input id="dzb-custom-class" placeholder="Exact classname"><input id="dzb-custom-image" placeholder="Image URL (optional)"><button class="dzb-btn" type="button" onclick="dzbAddCustom()">ADD</button></div>
+<div class="dzb-top"><label class="dzb-muted">Import item list <input id="dzb-custom-import" type="file" accept=".json,application/json"></label><span class="dzb-muted">JSON array: name, classname, category, image</span></div>
 </div>
-<div class="field" style="max-width:320px"><label for="lb-name">Loadout name</label><input id="lb-name" value="Custom Survivor Loadout"></div>
-<div class="lb-layout">
-<section class="lb-panel"><h3 style="margin:0">Item catalogue</h3><div class="lb-toolbar"><input id="lb-search" placeholder="Search item or classname…"><select id="lb-category"><option value="All">All categories</option><option>Weapons</option><option>Ammo</option><option>Attachments</option><option>Medical</option><option>Food & Drink</option><option>Clothing</option><option>Backpacks</option><option>Tools</option><option>Survival</option><option>Vehicles</option><option>Other / Modded</option></select></div><div id="lb-catalog" class="lb-catalog"></div><p style="font-size:11px;color:#98a8b3;margin:10px 0 0">Item classnames are included in the export. For a full visual reference, see the <a href="https://killfeed.com/gallery" target="_blank" rel="noopener">DayZ item picture gallery</a>.</p></section>
-<section class="lb-panel"><h3 style="margin:0">Your loadout <span id="lb-count" style="color:#a9b8c2;font-size:12px">(0 items)</span></h3><div id="lb-selected"><div class="lb-empty">Your kit is empty. Choose items from the catalogue.</div></div><div class="lb-actions"><button type="button" onclick="lbExport('json')">DOWNLOAD JSON</button><button type="button" class="secondary" onclick="lbExport('init')">DOWNLOAD INIT.C</button><button type="button" class="secondary" onclick="lbCopy()">COPY</button><button type="button" class="secondary" onclick="lbClear()">CLEAR KIT</button></div><pre id="lb-status" class="notice" aria-live="polite" style="margin-top:12px">Ready to build your kit.</pre></section>
-</div></article>
+</section>
+<section class="dzb-panel">
+<h3 style="margin:0">Selected Items & Contents</h3>
+<div id="dzb-equipped"></div>
+<div class="dzb-section">
+<div class="dzb-row"><strong>Discrete Unsorted Items / Cargo Sets</strong><button class="dzb-btn" type="button" onclick="dzbAddCargo()">+ ADD CARGO SET</button></div>
+<p class="dzb-muted">Items in cargo sets are placed in available inventory space rather than an equipment slot.</p>
+<div id="dzb-cargo"></div>
+</div>
+<div class="dzb-section">
+<strong>Character Types</strong>
+<div class="dzb-muted">Leave unrestricted to let players use their chosen survivor.</div>
+<div id="dzb-character-list" style="display:none;margin-top:8px;max-height:160px;overflow:auto"></div>
+</div>
+<div class="dzb-section">
+<div class="dzb-row"><strong>JSON Output</strong><span class="dzb-muted" id="dzb-valid">Ready</span></div>
+<textarea id="dzb-output" class="dzb-output" spellcheck="false" readonly></textarea>
+<div class="dzb-top"><button class="dzb-btn" type="button" onclick="dzbCopy()">COPY JSON</button><button class="dzb-btn" type="button" onclick="dzbDownload()">DOWNLOAD JSON</button><button class="dzb-btn alt" type="button" onclick="dzbSave()">SAVE LOADOUT</button></div>
+<div id="dzb-status" class="dzb-muted" aria-live="polite">Choose an equipment slot to begin.</div>
+</div>
+</section>
+</div>
+<div class="dzb-section dzb-panel">
+<strong>Item Contents & Attachments</strong>
+<p class="dzb-muted" id="dzb-edit-hint">Select an equipped item above to configure its attachments and contents.</p>
+<div id="dzb-item-editor"></div>
+</div>
+<div class="dzb-section dzb-panel">
+<strong>My Loadouts</strong>
+<p class="dzb-muted">Saved in this browser. Use Download JSON to move a loadout to another device.</p>
+<div id="dzb-saved"></div>
+</div>
+</article>
 <script>
 const lbItems=[
 {n:'KA-M (AKM)',c:'AKM',g:'Weapons',i:'🔫',s:'Shoulder',img:'https://www.gamersdecide.com/sites/default/files/authors/u154235/weapons-akm-10.jpg'},
@@ -105,23 +148,43 @@ const lbItems=[
 {n:'Binoculars',c:'Binoculars',g:'Survival',i:'🔭',s:'Inventory'},
 {n:'Road Flare',c:'Roadflare',g:'Survival',i:'🔦',s:'Inventory'}
 ];
-let lbKit=[];
-function lbEsc(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
-function lbDraw(){const q=(document.getElementById('lb-search')?.value||'').toLowerCase(),cat=document.getElementById('lb-category')?.value||'All';const list=lbItems.filter(x=>(cat==='All'||x.g===cat)&&(!q||(x.n+' '+x.c).toLowerCase().includes(q)));document.getElementById('lb-catalog').innerHTML=list.map(x=>'<button type="button" class="lb-item" onclick="lbAdd(\''+lbEsc(x.c)+'\')"><div class="lb-picture">'+(x.img?'<img src="'+lbEsc(x.img)+'" alt="'+lbEsc(x.n)+'" loading="lazy" onerror="this.remove()">':x.i)+'</div><strong>'+lbEsc(x.n)+'</strong><small>'+lbEsc(x.c)+'</small><small>'+lbEsc(x.g)+'</small></button>').join('')||'<div class="lb-empty">No matching items.</div>';const host=document.getElementById('lb-selected');document.getElementById('lb-count').textContent='('+lbKit.reduce((a,x)=>a+x.qty,0)+' items)';if(!lbKit.length){host.innerHTML='<div class="lb-empty">Your kit is empty. Choose items from the catalogue.</div>';return}host.innerHTML=lbKit.map((x,i)=>'<div class="lb-selected"><div class="lb-picture">'+(x.item.img?'<img src="'+lbEsc(x.item.img)+'" alt="" onerror="this.remove()">':x.item.i)+'</div><div class="lb-meta"><strong>'+lbEsc(x.item.n)+'</strong><div style="font-size:10px;color:#9aabb6">'+lbEsc(x.item.c)+' · '+lbEsc(x.item.g)+'</div><select aria-label="Equipment slot" onchange="lbSlot('+i+',this.value)" style="margin-top:4px;background:#111c25;color:#d2a16b;border:1px solid #35424b;padding:4px;border-radius:4px;font-size:10px"><option '+(x.slot==='Inventory'?'selected':'')+'>Inventory</option>'+['Headgear','Mask','Eyewear','Body','Vest','Back','Legs','Feet','Hands','Shoulder','Hips'].map(s=>'<option '+(x.slot===s?'selected':'')+'>'+s+'</option>').join('')+'</select></div><input type="number" min="1" max="999" value="'+x.qty+'" aria-label="Quantity" onchange="lbQty('+i+',this.value)"><button type="button" class="lb-remove" onclick="lbRemove('+i+')">×</button></div>').join('')}
-function lbAddCustom(){const n=document.getElementById('lb-custom-name').value.trim(),code=document.getElementById('lb-custom-class').value.trim(),g=document.getElementById('lb-custom-category').value,img=document.getElementById('lb-custom-image').value.trim();if(!n||!code){document.getElementById('lb-status').textContent='Enter both an item name and exact classname.';return}if(lbItems.some(x=>x.c.toLowerCase()===code.toLowerCase())){document.getElementById('lb-status').textContent='That classname is already in the catalogue.';return}if(img&&!/^https:\/\//i.test(img)){document.getElementById('lb-status').textContent='Image URL must start with https://';return}const item={n,c:code,g,i:'🧩',s:'Inventory',custom:true,...(img?{img}:{})};lbItems.push(item);lbSaveCustom();['lb-custom-name','lb-custom-class','lb-custom-image'].forEach(id=>document.getElementById(id).value='');document.getElementById('lb-category').value='All';lbDraw();document.getElementById('lb-status').textContent='Added custom/modded item '+n+'.'}
-function lbSaveCustom(){try{localStorage.setItem('dayz-loadout-custom-items',JSON.stringify(lbItems.filter(x=>x.custom)))}catch(e){}}
-function lbLoadCustom(){try{const saved=JSON.parse(localStorage.getItem('dayz-loadout-custom-items')||'[]');if(Array.isArray(saved))saved.forEach(x=>{if(x&&x.n&&x.c&&!lbItems.some(y=>y.c===x.c)){x.custom=true;lbItems.push(x)}})}catch(e){}}
-document.getElementById('lb-import-json').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data))throw Error('JSON must contain an array of items.');let added=0;for(const raw of data){const n=String(raw.name||raw.n||'').trim(),code=String(raw.classname||raw.class||raw.c||'').trim(),g=String(raw.category||raw.g||'Other / Modded'),img=String(raw.image||raw.img||'').trim();if(!n||!code||lbItems.some(x=>x.c.toLowerCase()===code.toLowerCase())||(img&&!/^https:\/\//i.test(img)))continue;lbItems.push({n,c:code,g,i:'🧩',s:'Inventory',custom:true,...(img?{img}:{})});added++}lbSaveCustom();document.getElementById('lb-category').value='All';lbDraw();document.getElementById('lb-status').textContent='Imported '+added+' custom/modded items.'}catch(err){document.getElementById('lb-status').textContent='Import failed: '+err.message}e.target.value=''});
-function lbAdd(code){const item=lbItems.find(x=>x.c===code);if(!item)return;const found=lbKit.find(x=>x.item.c===code);if(found)found.qty++;else lbKit.push({item,qty:1,slot:item.s});lbDraw();document.getElementById('lb-status').textContent='Added '+item.n+' to your kit.'}
-function lbSlot(i,v){lbKit[i].slot=v;lbDraw()}\nfunction lbQty(i,v){lbKit[i].qty=Math.max(1,Math.min(999,Number(v)||1));lbDraw()}
-function lbRemove(i){lbKit.splice(i,1);lbDraw()}
-function lbClear(){lbKit=[];lbDraw();document.getElementById('lb-status').textContent='Loadout cleared.'}
-function lbData(){return {name:document.getElementById('lb-name').value||'Custom Loadout',items:lbKit.map(x=>({name:x.item.n,type:x.item.c,quantity:x.qty,slot:x.slot}))}}
-function lbExport(kind){if(!lbKit.length){document.getElementById('lb-status').textContent='Add at least one item first.';return}const d=lbData(),s=kind==='json'?JSON.stringify(d,null,2):'void main()\n{\n'+lbKit.map(x=>'    EntityAI item'+lbKit.indexOf(x)+' = player.GetInventory().CreateInInventory("'+x.item.c+'"); // '+x.qty+' x '+x.item.n).join('\n')+'\n}';const b=new Blob([s],{type:kind==='json'?'application/json':'text/plain'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=(d.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')||'loadout')+(kind==='json'?'.json':'.c');a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);document.getElementById('lb-status').textContent='Exported '+d.items.length+' item types. Check the output for your server framework before using it.'}
-function lbCopy(){if(!lbKit.length){document.getElementById('lb-status').textContent='Add items before copying.';return}navigator.clipboard.writeText(JSON.stringify(lbData(),null,2)).then(()=>document.getElementById('lb-status').textContent='Loadout JSON copied.').catch(()=>document.getElementById('lb-status').textContent='Clipboard permission unavailable.')}
-lbLoadCustom();document.getElementById('lb-search').addEventListener('input',lbDraw);document.getElementById('lb-category').addEventListener('change',lbDraw);lbDraw();
+const dzbSlotNames=['Hands','Shoulder Left','Shoulder Right','Vest','Headgear','Armband','Gloves','Body','Legs','Feet','Eyewear','Mask','Back','Hips'];
+const dzbSlotMap={'Shoulder Left':'Shoulder','Shoulder Right':'Shoulder'};
+const dzbChars=['SurvivorM_Mirek','SurvivorM_Boris','SurvivorM_Cyril','SurvivorM_Denis','SurvivorM_Elias','SurvivorM_Francis','SurvivorM_Guo','SurvivorM_Hassan','SurvivorM_Indar','SurvivorM_Jose','SurvivorM_Kaito','SurvivorM_Lewis','SurvivorM_Manua','SurvivorM_Niki','SurvivorM_Oliver','SurvivorM_Peter','SurvivorM_Quinn','SurvivorM_Rolf','SurvivorM_Seth','SurvivorM_Taiki','SurvivorF_Eva','SurvivorF_Frida','SurvivorF_Gabi','SurvivorF_Helga','SurvivorF_Irena','SurvivorF_Judy','SurvivorF_Keiko','SurvivorF_Linda','SurvivorF_Maria','SurvivorF_Naomi','SurvivorF_Baty'];
+let dzbActive='Hands',dzbSelected=null,dzbGear={},dzbCargo=[],dzbChild={};
+function dzbEsc(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
+function dzbItem(code){return lbItems.find(x=>x.c===code)}
+function dzbRenderSlots(){document.getElementById('dzb-slots').innerHTML=dzbSlotNames.map(s=>{const item=dzbGear[s];return '<button type="button" class="dzb-slot '+(dzbActive===s?'active':'')+'" onclick="dzbSetSlot(\''+s+'\')"><small>'+s.toUpperCase()+'</small>'+(item?(item.img?'<img src="'+dzbEsc(item.img)+'" alt="">':'<span style="float:right;font-size:25px">'+item.i+'</span>'):'<span class="dzb-muted">＋ Select item</span>')+'<strong>'+(item?dzbEsc(item.n):'Empty')+'</strong></button>'}).join('')}
+function dzbSetSlot(s){dzbActive=s;dzbSelected=dzbGear[s]?s:null;dzbRender();dzbRenderEditor()}
+function dzbRenderCatalog(){const q=document.getElementById('dzb-search').value.toLowerCase(),cat=document.getElementById('dzb-cat').value;const items=lbItems.filter(x=>(cat==='All'||x.g===cat)&&(!q||(x.n+' '+x.c).toLowerCase().includes(q)));document.getElementById('dzb-catalog-title').textContent='Choose an item for '+dzbActive;document.getElementById('dzb-catalog-count').textContent=items.length+' items';document.getElementById('dzb-catalog').innerHTML=items.map(x=>'<button type="button" class="dzb-item" onclick="dzbChoose(\''+dzbEsc(x.c)+'\')">'+(x.img?'<img src="'+dzbEsc(x.img)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">':'<div class="pic">'+x.i+'</div>')+'<b>'+dzbEsc(x.n)+'</b><small>'+dzbEsc(x.c)+'</small></button>').join('')||'<p class="dzb-muted">No matching items.</p>'}
+function dzbChoose(code){const item=dzbItem(code);if(!item)return;if(dzbActive==='Cargo'){dzbCargo.push({item,qty:1,health:1,children:[]})}else{dzbGear[dzbActive]={item,health:1,quantity:1,children:[]};dzbSelected=dzbActive}dzbRender();dzbRenderEditor();dzbStatus('Added '+item.n)}
+function dzbRender(){dzbRenderSlots();const rows=dzbSlotNames.filter(s=>dzbGear[s]).map(s=>'<div class="dzb-row"><span><b>'+s+'</b><br><span class="dzb-muted">'+dzbEsc(dzbGear[s].item.n)+'</span></span><span><button class="dzb-btn alt" type="button" onclick="dzbSelectItem(\''+s+'\')">EDIT</button> <button class="dzb-btn alt" type="button" onclick="dzbRemoveSlot(\''+s+'\')">×</button></span></div>').join('');document.getElementById('dzb-equipped').innerHTML=rows||'<p class="dzb-muted">No equipment selected yet.</p>';document.getElementById('dzb-cargo').innerHTML=dzbCargo.map((x,i)=>'<div class="dzb-cargo"><div class="dzb-row"><b>'+dzbEsc(x.item.n)+'</b><button class="dzb-btn alt" onclick="dzbCargo.splice('+i+',1);dzbRender();dzbUpdateOutput()">REMOVE</button></div><label class="dzb-muted">Quantity <input type="number" min="1" max="100" value="'+x.qty+'" onchange="dzbCargo['+i+'].qty=Math.max(1,+this.value||1);dzbUpdateOutput()" style="width:70px"></label></div>').join('')||'<p class="dzb-muted">No cargo sets added yet.</p>';dzbUpdateOutput()}
+function dzbSelectItem(s){dzbActive=s;dzbSelected=s;dzbRender();dzbRenderEditor()}
+function dzbRemoveSlot(s){delete dzbGear[s];if(dzbSelected===s)dzbSelected=null;dzbRender();dzbRenderEditor()}
+function dzbAddCargo(){dzbActive='Cargo';dzbRenderCatalog();document.getElementById('dzb-catalog-title').textContent='Choose an item for cargo'}
+function dzbRenderEditor(){const host=document.getElementById('dzb-item-editor');if(!dzbSelected||!dzbGear[dzbSelected]){document.getElementById('dzb-edit-hint').textContent='Select an equipped item above to configure its attachments and contents.';host.innerHTML='';return}const entry=dzbGear[dzbSelected];document.getElementById('dzb-edit-hint').textContent='Editing '+entry.item.n+' in '+dzbSelected;host.innerHTML='<div class="dzb-top"><label class="dzb-muted">Health (0 ruined – 1 pristine) <input type="number" min="0" max="1" step=".05" value="'+entry.health+'" onchange="dzbGear[dzbSelected].health=Math.max(0,Math.min(1,+this.value));dzbUpdateOutput()" style="width:90px"></label><label class="dzb-muted">Quantity <input type="number" min="0" max="1" step=".05" value="'+entry.quantity+'" onchange="dzbGear[dzbSelected].quantity=Math.max(0,Math.min(1,+this.value));dzbUpdateOutput()" style="width:90px"></label></div><div class="dzb-row"><b>Attachments / contents</b><button class="dzb-btn" onclick="dzbAddChild()">+ ADD ITEM</button></div><div id="dzb-children">'+(entry.children.length?entry.children.map((x,i)=>'<div class="dzb-row"><span>'+dzbEsc(x.item.n)+' <small class="dzb-muted">('+dzbEsc(x.item.c)+')</small></span><button class="dzb-btn alt" onclick="dzbGear[dzbSelected].children.splice('+i+',1);dzbRenderEditor();dzbUpdateOutput()">REMOVE</button></div>').join(''):'<p class="dzb-muted">No attachments or contents added.</p>')+'</div>'}
+function dzbAddChild(){if(!dzbSelected)return;const choices=lbItems.filter(x=>x.g==='Attachments'||x.g==='Ammo'||x.g==='Medical'||x.g==='Food & Drink'||x.g==='Tools'||x.g==='Survival');const code=prompt('Enter exact classname for attachment or cargo item:\n'+choices.slice(0,15).map(x=>x.c).join(', '));if(!code)return;const item=dzbItem(code.trim());if(!item){dzbStatus('Item not found. Add it as a custom item first.');return}dzbGear[dzbSelected].children.push({item,health:1,quantity:1});dzbRenderEditor();dzbUpdateOutput()}
+function dzbItemSet(x){return {name:x.item.c,spawnWeight:1,attributes:{health:x.health??1,quantity:x.quantity??1},simpleChildren:(x.children||[]).map(ch=>({name:ch.item.c,attributes:{health:ch.health??1,quantity:ch.quantity??1}})),complexChildren:[]}}
+function dzbBuild(){const slots=dzbSlotNames.filter(s=>dzbGear[s]).map(s=>({slotName:s==='Shoulder Left'||s==='Shoulder Right'?'Shoulder':s,discreteItemSets:[dzbItemSet(dzbGear[s])]}));const chars=document.getElementById('dzb-characters-enabled').checked?Array.from(document.querySelectorAll('.dzb-char:checked')).map(x=>x.value):[];return {spawnWeight:Math.max(1,Number(document.getElementById('dzb-weight').value)||1),name:document.getElementById('dzb-name').value||'Player',characterTypes:chars,attachmentSlotItemSets:slots,discreteUnsortedItemSets:dzbCargo.map(x=>({name:x.item.c,spawnWeight:1,attributes:{health:x.health??1,quantity:x.qty},simpleChildren:[],complexChildren:[]}))}}
+function dzbUpdateOutput(){const out=JSON.stringify(dzbBuild(),null,4);document.getElementById('dzb-output').value=out;document.getElementById('dzb-valid').textContent='JSON ready';}
+function dzbStatus(s){document.getElementById('dzb-status').textContent=s}
+function dzbCopy(){navigator.clipboard.writeText(document.getElementById('dzb-output').value).then(()=>dzbStatus('JSON copied to clipboard.')).catch(()=>dzbStatus('Clipboard permission unavailable.'))}
+function dzbDownload(){const blob=new Blob([document.getElementById('dzb-output').value],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(document.getElementById('dzb-name').value||'Player').replace(/[^a-z0-9_-]/gi,'_')+'.json';a.click();URL.revokeObjectURL(url);dzbStatus('Loadout JSON downloaded.')}
+function dzbReset(){if(!confirm('Clear the current loadout?'))return;dzbGear={};dzbCargo=[];dzbSelected=null;dzbRender();dzbRenderEditor();dzbStatus('Loadout reset.')}
+function dzbRandom(){dzbGear={};const slots=['Headgear','Body','Vest','Legs','Feet','Back','Hands'];slots.forEach(s=>{const opts=lbItems.filter(x=>x.s===s||((s==='Body'||s==='Legs'||s==='Feet'||s==='Headgear'||s==='Vest'||s==='Back')&&x.g==='Clothing')||(s==='Back'&&x.g==='Backpacks'));if(opts.length){const item=opts[Math.floor(Math.random()*opts.length)];dzbGear[s]={item,health:1,quantity:1,children:[]}}});dzbRender();dzbRenderEditor();dzbStatus('Random starter kit created.')}
+function dzbSave(){try{const all=JSON.parse(localStorage.getItem('dzb-player-loadouts')||'[]');all.push({name:document.getElementById('dzb-name').value||'Player',data:dzbBuild()});localStorage.setItem('dzb-player-loadouts',JSON.stringify(all));dzbRenderSaved();dzbStatus('Loadout saved in this browser.')}catch(e){dzbStatus('Could not save in browser storage.')}}
+function dzbRenderSaved(){const all=JSON.parse(localStorage.getItem('dzb-player-loadouts')||'[]');document.getElementById('dzb-saved').innerHTML=all.map((x,i)=>'<div class="dzb-row"><span>'+dzbEsc(x.name)+'</span><button class="dzb-btn alt" onclick="dzbLoadSaved('+i+')">LOAD</button></div>').join('')||'<p class="dzb-muted">No saved loadouts yet.</p>'}
+function dzbLoadSaved(i){const x=JSON.parse(localStorage.getItem('dzb-player-loadouts')||'[]')[i];if(!x)return;dzbGear={};dzbCargo=[];document.getElementById('dzb-name').value=x.data.name;document.getElementById('dzb-weight').value=x.data.spawnWeight;dzbStatus('Saved file loaded. To edit items, reselect them from the item catalogue.');dzbUpdateOutput()}
+document.getElementById('dzb-characters-enabled').addEventListener('change',e=>{document.getElementById('dzb-character-list').style.display=e.target.checked?'block':'none';dzbUpdateOutput()});
+document.getElementById('dzb-character-list').innerHTML=dzbChars.map(x=>'<label style="display:inline-block;margin:4px 10px 4px 0;font-size:11px"><input class="dzb-char" type="checkbox" value="'+x+'" onchange="dzbUpdateOutput()"> '+x.replace('SurvivorM_','').replace('SurvivorF_','')+'</label>').join('');
+document.getElementById('dzb-search').addEventListener('input',dzbRenderCatalog);document.getElementById('dzb-cat').addEventListener('change',dzbRenderCatalog);
+document.getElementById('dzb-import').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.attachmentSlotItemSets))throw Error('This file does not look like a DZB loadout preset.');dzbGear={};d.attachmentSlotItemSets.forEach(s=>{const x=s.discreteItemSets?.[0],item=x&&dzbItem(x.name);if(item)dzbGear[s.slotName]={item,health:x.attributes?.health??1,quantity:x.attributes?.quantity??1,children:[]}});dzbCargo=(d.discreteUnsortedItemSets||[]).map(x=>({item:dzbItem(x.name),qty:x.attributes?.quantity??1,health:x.attributes?.health??1,children:[]})).filter(x=>x.item);document.getElementById('dzb-name').value=d.name||'Player';document.getElementById('dzb-weight').value=d.spawnWeight||1;dzbRender();dzbRenderEditor();dzbStatus('Imported known items from JSON. Items absent from this starter catalogue are not displayed.')}catch(err){dzbStatus('Import failed: '+err.message)}e.target.value=''});
+document.getElementById('dzb-custom-import').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{const a=JSON.parse(await f.text());if(!Array.isArray(a))throw Error('Expected a JSON array');let n=0;a.forEach(x=>{const c=x.classname||x.c, name=x.name||x.n;if(c&&name&&!dzbItem(c)){lbItems.push({n:name,c,g:x.category||x.g||'Other / Modded',i:'🧩',s:'Inventory',custom:true,...(x.image||x.img?{img:x.image||x.img}:{})});n++}});dzbStatus('Imported '+n+' custom catalogue items.')}catch(err){dzbStatus('Import failed: '+err.message)}e.target.value='';dzbRenderCatalog()});
+function dzbAddCustom(){const n=document.getElementById('dzb-custom-name').value.trim(),c=document.getElementById('dzb-custom-class').value.trim(),img=document.getElementById('dzb-custom-image').value.trim();if(!n||!c){dzbStatus('Enter item name and exact classname.');return}if(dzbItem(c)){dzbStatus('That classname already exists.');return}if(img&&!/^https:\/\//i.test(img)){dzbStatus('Image URL must use https://');return}lbItems.push({n,c,g:'Other / Modded',i:'🧩',s:'Inventory',custom:true,...(img?{img}:{})});try{localStorage.setItem('dzb-custom-items',JSON.stringify(lbItems.filter(x=>x.custom)))}catch(e){}document.getElementById('dzb-custom-name').value='';document.getElementById('dzb-custom-class').value='';document.getElementById('dzb-custom-image').value='';dzbRenderCatalog();dzbStatus('Custom item added.')}
+try{const saved=JSON.parse(localStorage.getItem('dzb-custom-items')||'[]');saved.forEach(x=>{if(x.c&&!dzbItem(x.c))lbItems.push(x)})}catch(e){}
+dzbRender();dzbRenderCatalog();dzbRenderSaved();dzbUpdateOutput();
 </script>
-{% elif tool_slug in ["types-booster","types-reducer","lifetime-reducer","tier-booster","types-organizer"] %}
+{% endif %}{% elif tool_slug in ["types-booster","types-reducer","lifetime-reducer","tier-booster","types-organizer"] %}
 <article class="card" style="grid-column:1/-1" id="types-workbench">
 <h3>{{tool[0]}} · Types.xml workbench</h3><p>{{tool[1]}} Import a types.xml file, inspect entries, apply controlled changes and validate the resulting XML before export.</p>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin:16px 0">
