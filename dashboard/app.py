@@ -1211,8 +1211,8 @@ def home():
 
 @app.route("/dayz")
 def dayz_home():
-    """Public Pirate Man Codes DayZ services website."""
-    return render_template("dayz_site.html", page="home", title="Home", year=datetime.now(timezone.utc).year)
+    """Public Pirate Man Codes services homepage, using the What I Offer content."""
+    return render_template("dayz_site.html", page="offer", title="Home", year=datetime.now(timezone.utc).year)
 
 
 DAYZ_WEBSITE_TOOLS = [
@@ -1294,7 +1294,7 @@ def dayz_tool(tool_slug):
 
 @app.route("/what-i-offer")
 def what_i_offer_page():
-    return render_template("dayz_site.html", page="offer", title="What I Offer", year=datetime.now(timezone.utc).year)
+    return redirect(url_for("dayz_home"))
 
 
 @app.route("/dashboard-info")
