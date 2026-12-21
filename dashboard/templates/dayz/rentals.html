@@ -1,0 +1,79 @@
+{% extends "dayz/base.html" %}
+{% block dayz_content %}
+<style>
+.rental-admin{display:grid;gap:18px}.rental-hero,.rental-panel{padding:20px;border:1px solid rgba(255,255,255,.12);border-radius:16px;background:rgba(15,25,35,.76)}
+.rental-hero{background:linear-gradient(135deg,rgba(75,48,25,.45),rgba(17,27,38,.96))}
+.rental-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.rental-grid label{display:grid;gap:6px}.rental-grid input,.rental-grid textarea{width:100%;box-sizing:border-box}
+.rental-template{padding:16px 0;border-top:1px solid rgba(255,255,255,.1)}
+.rental-template h3{margin:0 0 6px}.rental-maps{display:flex;gap:12px;flex-wrap:wrap}.rental-maps label{display:flex;align-items:center;gap:5px}
+.rental-note{padding:13px;border-left:3px solid #d5a65b;background:rgba(213,166,91,.09);border-radius:8px}
+.rental-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+</style>
+<div class="rental-admin">
+  <section class="rental-hero">
+    <div class="dayz-shop-kicker">PIRATE MAN CODES · EVENTS INJECTOR</div>
+    <h2>Rental Manager</h2>
+    <p>Create reusable rental products once. Customers will eventually be able to choose a saved vehicle, enter a location, select the number of server resets and order multiple vehicles in one basket.</p>
+    <div class="rental-note"><strong>Setup stage:</strong> these templates are saved to this Discord server's DayZ settings. Live Nitrado XML injection, customer multi-rental checkout, reset counting and automatic vehicle cleanup are not enabled yet. No server files are changed by this page.</div>
+  </section>
+
+  <section class="rental-panel">
+    <h2>Create a rental template</h2>
+    <form method="post" class="rental-grid">
+      <input type="hidden" name="action" value="save">
+      <label>Rental display name<input name="name" maxlength="100" required placeholder="e.g. BMW M3 Rental"></label>
+      <label>DayZ vehicle classname<input name="classname" maxlength="120" required placeholder="Exact vehicle classname"></label>
+      <label>Price per reset (coins)<input type="number" name="price_per_reset" min="1" step="1" required placeholder="e.g. 500"></label>
+      <label>Maximum quantity per order<input type="number" name="max_quantity" min="1" max="10" value="5" required></label>
+      <label>Description<input name="description" maxlength="500" placeholder="Rental details and conditions"></label>
+      <div>
+        <strong>Supported maps</strong>
+        <div class="rental-maps">
+          {% for map in ["Chernarus", "Livonia", "Sakhal", "Nasdara"] %}
+            <label><input type="checkbox" name="maps" value="{{ map }}" {% if map == dayz.get('map_name', 'Livonia') %}checked{% endif %}>{{ map }}</label>
+          {% endfor %}
+        </div>
+      </div>
+      <label><span>Listing status</span><span><input type="checkbox" name="enabled" checked> Available in catalogue</span></label>
+      <div><button type="submit">Save rental template</button></div>
+    </form>
+  </section>
+
+  <section class="rental-panel">
+    <h2>Saved rental catalogue · {{ rentals|length }}</h2>
+    {% for rental in rentals %}
+      <div class="rental-template">
+        <form method="post" class="rental-grid">
+          <input type="hidden" name="action" value="save">
+          <input type="hidden" name="rental_id" value="{{ rental.id }}">
+          <label>Display name<input name="name" maxlength="100" required value="{{ rental.name }}"></label>
+          <label>Vehicle classname<input name="classname" maxlength="120" required value="{{ rental.classname }}"></label>
+          <label>Price per reset<input type="number" name="price_per_reset" min="1" required value="{{ rental.price_per_reset }}"></label>
+          <label>Maximum quantity per order<input type="number" name="max_quantity" min="1" max="10" required value="{{ rental.max_quantity }}"></label>
+          <label>Description<input name="description" maxlength="500" value="{{ rental.description }}"></label>
+          <div>
+            <strong>Maps</strong>
+            <div class="rental-maps">
+              {% for map in ["Chernarus", "Livonia", "Sakhal", "Nasdara"] %}
+                <label><input type="checkbox" name="maps" value="{{ map }}" {% if map in rental.maps %}checked{% endif %}>{{ map }}</label>
+              {% endfor %}
+            </div>
+          </div>
+          <label><span>Status</span><span><input type="checkbox" name="enabled" {% if rental.enabled %}checked{% endif %}> Available</span></label>
+          <div class="rental-actions">
+            <button type="submit">Save changes</button>
+        </form>
+            <form method="post" onsubmit="return confirm('Remove this saved rental template? Existing orders will not be altered.')">
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="rental_id" value="{{ rental.id }}">
+              <button type="submit" class="danger-button">Remove template</button>
+            </form>
+          </div>
+      </div>
+    {% else %}
+      <p class="integration-help">No rental templates yet. Create your first rental above.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
