@@ -539,9 +539,20 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
             purchase["resets_remaining"] = max(0, int(purchase.get("resets_remaining", 0)) - 1)
             decremented.append(purchase)
             if purchase["resets_remaining"] == 0:
-                events_text, spawns_text, registry = expire_purchase(
-                    events_text, spawns_text, purchase, registry
-                )
+                try:
+                    events_text, spawns_text, registry = expire_purchase(
+                        events_text, spawns_text, purchase, registry
+                    )
+                except Exception as cleanup_error:
+                    record_log(
+                        state_path, guild_id, server_id, purchase.get("order_id"),
+                        purchase.get("buyer_name"), purchase.get("event_name"),
+                        "expiry_cleanup", "failed",
+                        f"Rental expiry cleanup failed: {cleanup_error}",
+                        {"restart_id": str(restart_id),
+                         "files": [posixpath.basename(path) for path in paths]},
+                    )
+                    raise
                 expired.append(purchase["order_id"])
         _write_verified(config, paths, before, {paths[0]: events_text, paths[1]: spawns_text}, dayz_sources)
         for purchase in activated:
