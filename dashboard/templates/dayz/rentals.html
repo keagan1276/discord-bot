@@ -14,8 +14,8 @@
   <section class="rental-hero">
     <div class="dayz-shop-kicker">PIRATE MAN CODES · EVENTS INJECTOR</div>
     <h2>Rental Manager</h2>
-    <p>Create reusable rental products using the Events Injector event and child-entry fields. All rental templates use the single server map selected under Connection settings.</p>
-    <div class="rental-note"><strong>Catalogue:</strong> enabled rentals are now shown in the Member Portal with their category, description and price per reset. Checkout, reset tracking, XML delivery and expiry cleanup still need their server-side workflow connected before members can place paid orders.</div>
+    <p>Create reusable vehicle rental listings using the Events Injector event and child-entry fields. Members choose a spawn point and pay the listed price for each scheduled server reset.</p>
+    <div class="rental-note"><strong>Checkout is live: members select a map location and reset duration, then the bot applies and tracks the rental through events.xml and cfgeventspawns.xml. Each spawn is tagged with the purchaser and order ID for manual cleanup.</div>
   </section>
 
   <section class="rental-panel">
@@ -33,7 +33,7 @@
     <form method="post" class="rental-grid">
       <input type="hidden" name="action" value="save">
       <label>Rental display name<input name="name" maxlength="100" required placeholder="e.g. Box Rental"></label>
-      <label>Maximum quantity per order<input type="number" name="max_quantity" min="1" max="10" value="5" required></label>
+      <label>Maximum server resets per rental<input type="number" name="max_quantity" min="1" max="30" value="5" required></label>
       <label>Description<input name="description" maxlength="500" placeholder="Rental details and conditions"></label>
       <label>Category<select name="category" required><option value="">Choose a category…</option>{% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select></label>
       <div>
@@ -68,7 +68,7 @@
           <input type="hidden" name="action" value="save">
           <input type="hidden" name="rental_id" value="{{ rental.id }}">
           <label>Display name<input name="name" maxlength="100" required value="{{ rental.name }}"></label>
-          <label>Maximum quantity per order<input type="number" name="max_quantity" min="1" max="10" required value="{{ rental.max_quantity }}"></label>
+          <label>Maximum server resets per rental<input type="number" name="max_quantity" min="1" max="30" required value="{{ rental.max_quantity }}"></label>
           <label>Description<input name="description" maxlength="500" value="{{ rental.description }}"></label>
           <label>Category<select name="category" required><option value="">Choose a category…</option>{% for category in categories %}<option value="{{ category }}" {% if rental.category == category or (not rental.category and loop.first) %}selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
           {% set x = rental.get('event_xml', {}) %}
