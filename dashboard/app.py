@@ -1205,7 +1205,7 @@ def help_support_chat():
 @app.route("/")
 def home():
     """Main public Pirate Man Gaming website landing page."""
-    return render_template("dayz_site.html", page="gateway", title="Welcome", year=datetime.now(timezone.utc).year)
+    return render_template("landing_page.html", year=datetime.now(timezone.utc).year)
 
 
 @app.route("/dayz")
