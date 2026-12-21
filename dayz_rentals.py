@@ -379,6 +379,13 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
         events_text, spawns_text = before[paths[0]], before[paths[1]]
         expired = []
         for purchase in active:
+            # The first reset after purchase is the activation reset: the vehicle
+            # spawns in and remains available for its full cycle. Later resets
+            # consume the purchased duration.
+            if not purchase.get("started", False):
+                purchase["started"] = True
+                purchase["started_at_reset"] = str(restart_id)
+                continue
             purchase["resets_remaining"] = max(0, int(purchase.get("resets_remaining", 0)) - 1)
             if purchase["resets_remaining"] == 0:
                 events_text, spawns_text, registry = expire_purchase(
