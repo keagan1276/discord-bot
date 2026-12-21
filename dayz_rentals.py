@@ -234,25 +234,44 @@ def find_event_xml(config, dayz_sources):
     if len(events) == 1 and len(spawns) == 1:
         return events[0], spawns[0]
 
-    # If multiple missions are present, pair files from the closest shared
-    # mission directory; the two XMLs are allowed to live in different subfolders.
+    # The normal DayZ layout places events.xml in <mission>/db and
+    # cfgeventspawns.xml directly in <mission>. Pair only this exact layout;
+    # a shared Nitrado server root is not enough to associate two maps.
     pairs = []
     for event_path in events:
-        for spawn_path in spawns:
-            event_parts = event_path.strip("/").split("/")
-            spawn_parts = spawn_path.strip("/").split("/")
-            common = 0
-            for left, right in zip(event_parts, spawn_parts):
-                if left.casefold() != right.casefold():
-                    break
-                common += 1
-            if common >= 2:
-                pairs.append((event_path, spawn_path, common))
-    if pairs:
-        best_score = max(pair[2] for pair in pairs)
-        best = {(event_path, spawn_path) for event_path, spawn_path, score in pairs if score == best_score}
-        if len(best) == 1:
-            return next(iter(best))
+        event_dir = posixpath.dirname(event_path)
+        if posixpath.basename(event_dir).casefold() != "db":
+            continue
+        mission_dir = posixpath.dirname(event_dir)
+        expected_spawn = posixpath.join(mission_dir, "cfgeventspawns.xml")
+        if expected_spawn in candidates["cfgeventspawns.xml"]:
+            pairs.append((event_path, expected_spawn, posixpath.basename(mission_dir).casefold()))
+
+    if len(pairs) == 1:
+        return pairs[0][0], pairs[0][1]
+    if len(pairs) > 1:
+        map_value = " ".join(str(config.get(key, "")) for key in
+                             ("map_name", "dayz_map", "mission_name", "nitrado_mission_path")).casefold()
+        aliases = {
+            "chernarusplus": ("chernarusplus", "chernarus", "cherno"),
+            "enoch": ("enoch", "livonia"),
+            "sakhal": ("sakhal",),
+            "namalsk": ("namalsk",),
+            "deerisle": ("deerisle", "deer isle"),
+        }
+        matching = []
+        for event_path, spawn_path, mission_name in pairs:
+            tokens = aliases.get(mission_name, (mission_name,))
+            if any(token in map_value for token in tokens):
+                matching.append((event_path, spawn_path))
+        if len(matching) == 1:
+            return matching[0]
+        pair_text = "; ".join(f"{event_path} + {spawn_path}" for event_path, spawn_path, _ in pairs[:8])
+        raise RuntimeError(
+            "Found multiple DayZ mission folders on this Nitrado service: " + pair_text
+            + ". Set this server's Map/Mission name in its DayZ integration settings "
+              "so the rental system can select the correct mission without touching another map."
+        )
 
     found = (
         "events.xml: " + (", ".join(events[:8]) or "not found")
