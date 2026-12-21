@@ -79,6 +79,65 @@ def _serialize(root):
     ET.indent(root, space="  ")
     return ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
 
+def _add_spawn_entry(spawns_text, event_name, marker, x, z, angle):
+    """Insert one tagged position without reserializing or reordering existing XML."""
+    root = _xml(spawns_text)
+    if root.tag != "events":
+        raise ValueError("cfgeventspawns.xml must have an <events> root")
+    escaped_name = str(event_name).replace("&", "&amp;").replace('"', "&quot;")
+    for opening in re.finditer(r"<event\\b[^>]*>", spawns_text, re.IGNORECASE):
+        tag_text = opening.group(0)
+        try:
+            node = ET.fromstring(tag_text[:-1] + " />")
+        except ET.ParseError:
+            continue
+        if node.get("name") != event_name:
+            continue
+        if tag_text.rstrip().endswith("/>"):
+            replacement = (tag_text.rstrip()[:-2] + ">\\n"
+                           + "    <!-- " + marker + " -->\\n"
+                           + f'    <pos x="{x}" z="{z}" a="{angle}" />\\n'
+                           + "</event>")
+            return spawns_text[:opening.start()] + replacement + spawns_text[opening.end():]
+        closing = re.search(r"</event\\s*>", spawns_text[opening.end():], re.IGNORECASE)
+        if not closing:
+            raise ValueError(f"Spawn event {event_name} has no closing </event> tag")
+        close_start = opening.end() + closing.start()
+        indent = "  "
+        line_start = spawns_text.rfind("\\n", 0, close_start) + 1
+        closing_indent = re.match(r"[ \\t]*", spawns_text[line_start:close_start]).group(0)
+        child_indent = closing_indent + "  "
+        insertion = (f"{child_indent}<!-- {marker} -->\\n"
+                     f'{child_indent}<pos x="{x}" z="{z}" a="{angle}" />\\n')
+        return spawns_text[:close_start] + insertion + spawns_text[close_start:]
+    root_close = re.search(r"</events\\s*>", spawns_text, re.IGNORECASE)
+    if not root_close:
+        raise ValueError("cfgeventspawns.xml has no closing </events> tag")
+    insertion = (f'  <event name="{escaped_name}">\\n'
+                 f"    <!-- {marker} -->\\n"
+                 f'    <pos x="{x}" z="{z}" a="{angle}" />\\n'
+                 f"  </event>\\n")
+    return spawns_text[:root_close.start()] + insertion + spawns_text[root_close.start:]
+
+
+def _remove_spawn_entry(spawns_text, order_id):
+    """Remove only the comment and immediately following position for one order."""
+    _xml(spawns_text)
+    for comment in re.finditer(r"<!--[\\s\\S]*?-->", spawns_text):
+        if str(order_id) not in comment.group(0):
+            continue
+        pos = re.search(r"\\s*<pos\\b[^>]*/>", spawns_text[comment.end():], re.IGNORECASE)
+        if not pos:
+            raise ValueError(f"Tagged spawn for order {order_id} has no following position")
+        start = spawns_text.rfind("\\n", 0, comment.start()) + 1
+        end = comment.end() + pos.end()
+        if end < len(spawns_text) and spawns_text[end:end+1] == "\\n":
+            end += 1
+        updated = spawns_text[:start] + spawns_text[end:]
+        _xml(updated)
+        return updated
+    raise ValueError(f"Tagged spawn for order {order_id} was not found")
+
 
 def add_purchase(events_text, spawns_text, template, purchase, registry):
     """Return updated XML strings and registry; does not perform remote I/O."""
@@ -109,48 +168,28 @@ def add_purchase(events_text, spawns_text, template, purchase, registry):
     child.set("min", str(int(child.get("min", "0")) + 1))
     child.set("max", str(int(child.get("max", "0")) + 1))
 
-    event_spawns = next((e for e in spawns.findall("event") if e.get("name") == event_name), None)
-    if event_spawns is None:
-        event_spawns = ET.SubElement(spawns, "event", {"name": event_name})
     order_id = str(purchase["order_id"])
     comment_name = str(purchase.get("buyer_name", "Unknown player")).replace("--", "- -").rstrip("-")[:64]
     marker = f"Purchased by: {comment_name} | Order: {order_id}"
-    for node in list(event_spawns):
-        if node.tag is ET.Comment and order_id in (node.text or ""):
-            raise ValueError("This rental order already has a spawn entry")
-    event_spawns.append(ET.Comment(" " + marker + " "))
-    ET.SubElement(event_spawns, "pos", {
-        "x": str(purchase["x"]), "z": str(purchase["z"]),
-        "a": str(purchase.get("angle", 0)),
-    })
+    if order_id in spawns_text:
+        raise ValueError("This rental order already has a spawn entry")
+    updated_spawns_text = _add_spawn_entry(
+        spawns_text, event_name, marker, purchase["x"], purchase["z"], purchase.get("angle", 0)
+    )
     purchase["event_key"] = key
     purchase["event_name"] = event_name
     purchase["classname"] = classname
     purchase["active"] = True
     registry.setdefault("purchases", []).append(purchase)
-    return _serialize(events), _serialize(spawns), registry
+    return _serialize(events), updated_spawns_text, registry
 
 
 def expire_purchase(events_text, spawns_text, purchase, registry):
     """Remove exactly one tagged spawn and decrement that event's rental counts."""
-    events, spawns = _xml(events_text), _xml(spawns_text)
+    events = _xml(events_text)
     order_id = str(purchase["order_id"])
     event_name = str(purchase["event_name"])
-    target = next((e for e in spawns.findall("event") if e.get("name") == event_name), None)
-    if target is None:
-        raise ValueError(f"Spawn event {event_name} is missing")
-    removed = False
-    children = list(target)
-    for index, node in enumerate(children):
-        if node.tag is ET.Comment and order_id in (node.text or ""):
-            if index + 1 >= len(children) or children[index + 1].tag != "pos":
-                raise ValueError(f"Tagged spawn for order {order_id} has no following position")
-            target.remove(children[index + 1])
-            target.remove(node)
-            removed = True
-            break
-    if not removed:
-        raise ValueError(f"Tagged spawn for order {order_id} was not found")
+    updated_spawns_text = _remove_spawn_entry(spawns_text, order_id)
     key = str(purchase["event_key"])
     baseline = registry.get("baselines", {}).get(key)
     if not baseline:
@@ -178,7 +217,7 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
         child.set("min", str(max(0, int(child.get("min", "0")) - 1)))
         child.set("max", str(max(0, int(child.get("max", "0")) - 1)))
     purchase["active"] = False
-    return _serialize(events), _serialize(spawns), registry
+    return _serialize(events), updated_spawns_text, registry
 
 
 def find_event_xml(config, dayz_sources):
