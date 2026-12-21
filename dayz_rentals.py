@@ -85,7 +85,7 @@ def _add_spawn_entry(spawns_text, event_name, marker, x, z, angle):
     if root.tag != "events":
         raise ValueError("cfgeventspawns.xml must have an <events> root")
     escaped_name = str(event_name).replace("&", "&amp;").replace('"', "&quot;")
-    for opening in re.finditer(r"<event\\b[^>]*>", spawns_text, re.IGNORECASE):
+    for opening in re.finditer(r"<event\b[^>]*>", spawns_text, re.IGNORECASE):
         tag_text = opening.group(0)
         try:
             node = ET.fromstring(tag_text[:-1] + " />")
@@ -94,50 +94,48 @@ def _add_spawn_entry(spawns_text, event_name, marker, x, z, angle):
         if node.get("name") != event_name:
             continue
         if tag_text.rstrip().endswith("/>"):
-            replacement = (tag_text.rstrip()[:-2] + ">\\n"
-                           + "    <!-- " + marker + " -->\\n"
-                           + f'    <pos x="{x}" z="{z}" a="{angle}" />\\n'
+            replacement = (tag_text.rstrip()[:-2] + ">\n"
+                           + "    <!-- " + marker + " -->\n"
+                           + f'    <pos x="{x}" z="{z}" a="{angle}" />\n'
                            + "</event>")
             return spawns_text[:opening.start()] + replacement + spawns_text[opening.end():]
-        closing = re.search(r"</event\\s*>", spawns_text[opening.end():], re.IGNORECASE)
+        closing = re.search(r"</event\s*>", spawns_text[opening.end():], re.IGNORECASE)
         if not closing:
             raise ValueError(f"Spawn event {event_name} has no closing </event> tag")
         close_start = opening.end() + closing.start()
-        indent = "  "
-        line_start = spawns_text.rfind("\\n", 0, close_start) + 1
-        closing_indent = re.match(r"[ \\t]*", spawns_text[line_start:close_start]).group(0)
+        line_start = spawns_text.rfind("\n", 0, close_start) + 1
+        closing_indent = re.match(r"[ \t]*", spawns_text[line_start:close_start]).group(0)
         child_indent = closing_indent + "  "
-        insertion = (f"{child_indent}<!-- {marker} -->\\n"
-                     f'{child_indent}<pos x="{x}" z="{z}" a="{angle}" />\\n')
+        insertion = (f"{child_indent}<!-- {marker} -->\n"
+                     f'{child_indent}<pos x="{x}" z="{z}" a="{angle}" />\n')
         return spawns_text[:close_start] + insertion + spawns_text[close_start:]
-    root_close = re.search(r"</events\\s*>", spawns_text, re.IGNORECASE)
+    root_close = re.search(r"</events\s*>", spawns_text, re.IGNORECASE)
     if not root_close:
         raise ValueError("cfgeventspawns.xml has no closing </events> tag")
-    insertion = (f'  <event name="{escaped_name}">\\n'
-                 f"    <!-- {marker} -->\\n"
-                 f'    <pos x="{x}" z="{z}" a="{angle}" />\\n'
-                 f"  </event>\\n")
+    insertion = (f'  <event name="{escaped_name}">\n'
+                 f"    <!-- {marker} -->\n"
+                 f'    <pos x="{x}" z="{z}" a="{angle}" />\n'
+                 f"  </event>\n")
     return spawns_text[:root_close.start()] + insertion + spawns_text[root_close.start:]
 
 
 def _remove_spawn_entry(spawns_text, order_id):
     """Remove only the comment and immediately following position for one order."""
     _xml(spawns_text)
-    for comment in re.finditer(r"<!--[\\s\\S]*?-->", spawns_text):
+    for comment in re.finditer(r"<!--[\s\S]*?-->", spawns_text):
         if str(order_id) not in comment.group(0):
             continue
-        pos = re.search(r"\\s*<pos\\b[^>]*/>", spawns_text[comment.end():], re.IGNORECASE)
+        pos = re.search(r"\s*<pos\b[^>]*/>", spawns_text[comment.end():], re.IGNORECASE)
         if not pos:
             raise ValueError(f"Tagged spawn for order {order_id} has no following position")
-        start = spawns_text.rfind("\\n", 0, comment.start()) + 1
+        start = spawns_text.rfind("\n", 0, comment.start()) + 1
         end = comment.end() + pos.end()
-        if end < len(spawns_text) and spawns_text[end:end+1] == "\\n":
+        if end < len(spawns_text) and spawns_text[end:end+1] == "\n":
             end += 1
         updated = spawns_text[:start] + spawns_text[end:]
         _xml(updated)
         return updated
     raise ValueError(f"Tagged spawn for order {order_id} was not found")
-
 
 def add_purchase(events_text, spawns_text, template, purchase, registry):
     """Return updated XML strings and registry; does not perform remote I/O."""
