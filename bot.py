@@ -172,8 +172,8 @@ def website_support_chat():
     transcript.append({"role": "user", "parts": [{"text": message}]})
 
     instruction = (
-        "You are the Pirate Man Gaming website guide, a friendly visitor-facing "
-        "assistant for the public Pirate Man Gaming DayZ website. Your job is to "
+        "You are the Pirate Man Codes website guide, a friendly visitor-facing "
+        "assistant for the public Pirate Man Codes DayZ website. Your job is to "
         "help visitors use the WEBSITE, not operate or explain the private bot "
         "dashboard. Help with finding pages, understanding the Services catalogue "
         "and public DayZ tools, using the Loadout Generator, understanding custom "
