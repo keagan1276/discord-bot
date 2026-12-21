@@ -1602,8 +1602,11 @@ def _dz_shop_position(guild_id, user_id):
         if str(guid).strip() and isinstance(value, dict)
     }
     candidates = []
+    matched_guids = set()
 
-    def add_position(position):
+    def add_position(position, guid=None):
+        if guid:
+            matched_guids.add(str(guid).strip().casefold())
         if not isinstance(position, dict):
             return
         try:
@@ -1629,7 +1632,7 @@ def _dz_shop_position(guild_id, user_id):
 
     for guid, record in (guild_dayz.get("playtime", {}) or {}).items():
         if isinstance(record, dict) and str(record.get("discord_id", "")) == user_id:
-            add_position(by_guid(guid) or by_guid(record.get("guid")))
+            add_position(by_guid(guid) or by_guid(record.get("guid")), guid or record.get("guid"))
 
     for records_key in ("player_stats", "playtime"):
         for record in (guild_dayz.get(records_key, {}) or {}).values():
@@ -1637,7 +1640,7 @@ def _dz_shop_position(guild_id, user_id):
                 continue
             name = str(record.get("name", "")).strip().casefold()
             if str(record.get("discord_id", "")) == user_id or name in linked_names:
-                add_position(by_guid(record.get("guid")))
+                add_position(by_guid(record.get("guid")), record.get("guid"))
 
     for position in positions.values():
         if isinstance(position, dict) and str(position.get("name", "")).strip().casefold() in linked_names:
@@ -1645,11 +1648,27 @@ def _dz_shop_position(guild_id, user_id):
 
     for name, record in (server.get("players", {}) or {}).items():
         if str(name).strip().casefold() in linked_names and isinstance(record, dict):
-            add_position(by_guid(record.get("guid")))
+            add_position(by_guid(record.get("guid")), record.get("guid"))
 
     if not candidates:
         return None
-    return max(candidates, key=lambda item: item[0])[1]
+    latest = max(candidates, key=lambda item: item[0])[1]
+    history = server.get("player_history", {}) or {}
+    logout_candidates = []
+    for guid in matched_guids:
+        record = history.get(guid) or history.get(next((key for key in history if str(key).casefold() == guid), ""), {})
+        if not isinstance(record, dict):
+            continue
+        position = record.get("last_logout_position")
+        if isinstance(position, dict):
+            try:
+                stamp = float(record.get("last_logout_at", position.get("updated_at", 0)) or 0)
+                logout_candidates.append((stamp, {\n                    "x": float(position["x"]), "y": float(position.get("y", 0) or 0),\n                    "z": float(position["z"]), "updated_at": stamp, "name": str(record.get("name", "")),\n                }))
+            except (KeyError, TypeError, ValueError):
+                pass
+    latest["last_logout_position"] = max(logout_candidates, key=lambda item: item[0])[1] if logout_candidates else None
+    latest["online"] = any(str(guid).casefold() in {str(k).casefold() for k in (_dz_state().get("servers", {}).get(str(guild_id), {}).get("online_players", {}) or {})} for guid in matched_guids)
+    return latest
 
 
 dayz_shop.register_commands(
@@ -2408,6 +2427,15 @@ async def dayz_log_loop():
                         record["join_count"] = int(record.get("join_count", 0) or 0) + 1
                     else:
                         record["online"] = False
+                        latest_saved = (server_stats.get("positions", {}) or {}).get(player_guid, {})
+                        logout_position = roster_event.get("position") or latest_saved
+                        if isinstance(logout_position, dict) and all(k in logout_position for k in ("x", "z")):
+                            record["last_logout_position"] = {
+                                "x": float(logout_position["x"]),
+                                "y": float(logout_position.get("y", 0) or 0),
+                                "z": float(logout_position["z"]),
+                            }
+                            record["last_logout_at"] = time.time()
                 if events:
                     stat_changed = True
 
@@ -2416,6 +2444,17 @@ async def dayz_log_loop():
                 stats["servers"].setdefault(
                     str(gid), {"players": {}, "positions": {}}
                 ).setdefault("positions", {}).update(positions)
+                if positions:
+                    history = stats["servers"][str(gid)].setdefault("player_history", {})
+                    for position_guid, position in positions.items():
+                        history_record = history.setdefault(str(position_guid), {
+                            "guid": str(position_guid), "name": str(position.get("name", "Unknown"))[:64],
+                            "first_seen": time.time(), "last_seen": time.time(), "online": False, "join_count": 0,
+                        })
+                        history_record["latest_position"] = dict(position)
+                        history_record["last_position_at"] = float(position.get("updated_at", time.time()) or time.time())
+                        if position.get("name"):
+                            history_record["name"] = str(position["name"])[:64]
                 if positions:
                     stat_changed = True
                     if filename == latest_filename:
