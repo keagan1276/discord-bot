@@ -183,6 +183,19 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
 
 def find_event_xml(config, dayz_sources):
     """Discover DayZ's event and event-spawn XMLs from this server's Nitrado file tree."""
+    # Paths are resolved and saved when the admin selects/saves the map on the
+    # connection page. They are profile-scoped, so another map/server cannot
+    # accidentally reuse them. Re-check both files before every XML operation.
+    saved_events = str(config.get("dayz_event_xml_path", "")).strip()
+    saved_spawns = str(config.get("dayz_event_spawns_xml_path", "")).strip()
+    if saved_events and saved_spawns:
+        try:
+            dayz_sources._api_download_file(config, saved_events)
+            dayz_sources._api_download_file(config, saved_spawns)
+            return saved_events, saved_spawns
+        except Exception:
+            # A mission update or map change may have moved the files; rediscover.
+            pass
     roots = []
     log_path = str(config.get("admin_log_path", "")).strip().replace("\\", "/")
     if log_path:
