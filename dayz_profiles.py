@@ -113,8 +113,9 @@ def create_profile(path, guild_id, config):
         profile.update({"id": profile_id, "server_name": name, "guild_id": str(guild_id)})
         profile.setdefault("enabled", False)
         guild.setdefault("profiles", {})[profile_id] = profile
-        if not guild.get("active_profile_id"):
-            guild["active_profile_id"] = profile_id
+        # Make the newly added profile the active context so the admin can
+        # immediately configure its independent DayZ features.
+        guild["active_profile_id"] = profile_id
         _write(path, root)
         return profile_id
 
