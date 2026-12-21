@@ -84,7 +84,7 @@
   {% for item in shop['items'] %}
     <div class="dayz-list-row">
       <div>
-        <strong>{{ item.name }}{% if item.type == "pack" %} <span class="integration-help">· PACK</span>{% endif %}</strong>
+        {% if item.image %}<img src="{{ item.image }}" alt="{{ item.name }}" style="width:64px;height:64px;object-fit:cover;border-radius:10px;float:left;margin:0 12px 8px 0">{% endif %}<strong>{{ item.name }}{% if item.type == "pack" %} <span class="integration-help">· PACK</span>{% endif %}</strong>
         <div class="integration-help">{{ item.category }} · {{ item.price }} coins · {% if item.stock == -1 %}Unlimited stock{% else %}{{ item.stock }} in stock{% endif %} · {% if item.who_can_buy == "admin" %}Admin only{% else %}Everyone{% endif %} · {% if item.enabled %}Available{% else %}Disabled{% endif %}</div>
         {% if item.type == "pack" %}
           <ul class="integration-help">{% for component in item.components %}<li>{{ component.quantity }} × {{ component.name }} <code>{{ component.classname }}</code></li>{% endfor %}</ul>
@@ -157,7 +157,7 @@ function addPackRow() {
 document.getElementById("shop-add-component").addEventListener("click",addPackRow);
 document.getElementById("dayz-shop-add-form").addEventListener("submit",event=>{
  const title=packName.value.trim(),category=packCategory.value.trim();
- const components=[...packRows.querySelectorAll(".shop-pack-row")].map(row=>{const item=row.querySelector("select:nth-of-type(1)");const selected=item.selectedOptions[0];return {classname:item.value,name:selected?selected.dataset.name:"",quantity:row.querySelector('input[type="number"]').value};}).filter(c=>c.classname);
+ const components=[...packRows.querySelectorAll(".shop-pack-row")].map(row=>{const selects=row.querySelectorAll("select");const item=selects[1];const selected=item.selectedOptions[0];return {classname:item.value,name:selected?selected.dataset.name:"",quantity:row.querySelector('input[type="number"]').value};}).filter(c=>c.classname);
  if(!title||!category||!components.length||components.some(c=>!c.name||!Number.isInteger(Number(c.quantity))||Number(c.quantity)<1||Number(c.quantity)>99)){event.preventDefault();alert("Enter a pack name and category, then add at least one valid vanilla item with a quantity from 1 to 99.");return;}
  const slug=title.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"custom-pack";keyInput.value="pack:"+slug+"-"+Date.now().toString(36);nameInput.value=title;componentsInput.value=JSON.stringify(components);
 });
