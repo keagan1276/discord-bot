@@ -1,9 +1,10 @@
 from flask import (
     Flask, render_template, render_template_string, request, redirect, jsonify,
-    session, abort, url_for, flash
+    session, abort, url_for, flash, send_file
 )
 
 import json
+import io
 import os
 import requests
 import secrets
@@ -3978,6 +3979,59 @@ def dayz_rentals():
         rentals=rentals,
         categories=categories,
         dayz_tab="rentals",
+    )
+
+
+@app.route("/integrations/dayz/adm-archive", methods=["GET"])
+def dayz_adm_archive():
+    guild_id, settings = require_dayz_guild()
+    if not guild_id:
+        return redirect(url_for("servers"))
+    profile_id = str(request.args.get("dayz_server_id") or settings.get("dayz_server_id") or "legacy-default")
+    result = _bot_api_request(
+        "GET",
+        f"/api/dashboard/dayz/{guild_id}/adm-archive?dayz_server_id={profile_id}",
+        timeout=35,
+    )
+    files = result.get("files", []) if isinstance(result, dict) and result.get("ok") else []
+    error = "" if isinstance(result, dict) and result.get("ok") else (result or {}).get("error", "Could not load archived ADM files.")
+    return render_template(
+        "dayz/adm_archive.html",
+        dayz=settings,
+        files=files,
+        file_error=error,
+        profile_id=profile_id,
+        dayz_tab="adm_archive",
+    )
+
+
+@app.route("/integrations/dayz/adm-archive/<path:filename>", methods=["GET"])
+def dayz_adm_archive_download(filename):
+    guild_id, settings = require_dayz_guild()
+    if not guild_id:
+        return redirect(url_for("servers"))
+    profile_id = str(request.args.get("dayz_server_id") or settings.get("dayz_server_id") or "legacy-default")
+    safe_filename = os.path.basename(filename)
+    if safe_filename != filename or not safe_filename.casefold().endswith(".adm"):
+        abort(404)
+    if not DASHBOARD_API_KEY:
+        abort(503)
+    try:
+        response = requests.get(
+            f"{BOT_API_URL}/api/dashboard/dayz/{guild_id}/adm-archive/{safe_filename}",
+            params={"dayz_server_id": profile_id},
+            headers={"X-Dashboard-Key": DASHBOARD_API_KEY},
+            timeout=45,
+        )
+    except requests.RequestException:
+        abort(502)
+    if response.status_code != 200:
+        abort(response.status_code if response.status_code in {401, 404} else 502)
+    return send_file(
+        io.BytesIO(response.content),
+        as_attachment=True,
+        download_name=safe_filename,
+        mimetype="text/plain",
     )
 
 
