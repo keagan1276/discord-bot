@@ -182,28 +182,71 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
 
 
 def find_event_xml(config, dayz_sources):
-    """Discover exact mission XML paths via Nitrado listings; never guess a path."""
+    """Discover the matching mission XML pair without assuming Nitrado paths."""
     roots = []
-    log_path = str(config.get("admin_log_path", "")).strip()
+    log_path = str(config.get("admin_log_path", "")).strip().replace("\\", "/")
     if log_path:
         roots.append(posixpath.dirname(log_path) if log_path.lower().endswith(".adm") else log_path)
-    roots.extend([str(config.get("nitrado_file_root", "/games")).rstrip("/")])
-    roots.extend(str(item.get("path", "")).rstrip("/") for item in dayz_sources._api_file_bookmarks(config)
-                 if isinstance(item, dict) and item.get("path"))
-    found = {}
-    for root in dict.fromkeys(r for r in roots if r):
-        for name in ("events.xml", "cfgeventspawns.xml"):
+    for key in ("nitrado_file_root", "nitrado_mission_path", "mission_path", "dayz_mission_path"):
+        value = str(config.get(key, "")).strip().replace("\\", "/")
+        if value:
+            roots.append(value.rstrip("/"))
+    try:
+        bookmarks = dayz_sources._api_file_bookmarks(config)
+    except Exception as exc:
+        bookmarks = []
+        bookmark_error = str(exc)
+    else:
+        bookmark_error = ""
+    for item in bookmarks:
+        if isinstance(item, dict):
+            value = item.get("path") or item.get("directory") or item.get("name")
+            if isinstance(value, str) and value.strip():
+                roots.append(value.strip().rstrip("/"))
+    roots.extend(["/games", "/"])
+    roots = list(dict.fromkeys(root for root in roots if root))
+
+    # Nitrado can return the same file from overlapping bookmark roots. Deduplicate
+    # by normalized full path, then pair files only when they share a directory.
+    candidates = {"events.xml": set(), "cfgeventspawns.xml": set()}
+    search_errors = []
+    for root in roots:
+        for pattern in ("events.xml", "cfgeventspawns.xml", "*.xml"):
             try:
-                entries = dayz_sources._api_search_files(config, root, name)
-            except Exception:
+                entries = dayz_sources._api_search_files(config, root, pattern)
+            except Exception as exc:
+                search_errors.append(f"{root} ({pattern}): {exc}")
                 continue
             for entry in entries:
-                path = dayz_sources._entry_remote_path(entry, root)
-                if posixpath.basename(path).casefold() == name:
-                    found.setdefault(name, path)
-    if set(found) != {"events.xml", "cfgeventspawns.xml"}:
-        raise RuntimeError("Could not uniquely discover both events.xml and cfgeventspawns.xml in the Nitrado mission files.")
-    return found["events.xml"], found["cfgeventspawns.xml"]
+                path = dayz_sources._entry_remote_path(entry, root).replace("\\", "/")
+                basename = posixpath.basename(path).casefold()
+                if basename in candidates:
+                    candidates[basename].add(posixpath.normpath(path))
+
+    pairs = []
+    for events_path in sorted(candidates["events.xml"]):
+        parent = posixpath.dirname(events_path)
+        spawn_path = posixpath.join(parent, "cfgeventspawns.xml")
+        if spawn_path in candidates["cfgeventspawns.xml"]:
+            pairs.append((events_path, spawn_path))
+    if len(pairs) == 1:
+        return pairs[0]
+    if len(pairs) > 1:
+        raise RuntimeError(
+            "Found multiple DayZ mission XML pairs in Nitrado. Set the mission folder "
+            "in the DayZ server configuration so rentals can select the correct pair. "
+            + "; ".join(f"{a} + {b}" for a, b in pairs[:6])
+        )
+    found = []
+    for name in ("events.xml", "cfgeventspawns.xml"):
+        found.append(f"{name}: " + (", ".join(sorted(candidates[name])[:5]) or "not found"))
+    detail = (" Search errors: " + " | ".join(search_errors[:4])) if search_errors else ""
+    if bookmark_error:
+        detail += " Bookmark lookup: " + bookmark_error
+    raise RuntimeError(
+        "Could not find both DayZ mission XML files in the same Nitrado folder. "
+        + " ".join(found) + ". Checked: " + ", ".join(roots[:8]) + "." + detail
+    )
 
 
 def _write_verified(config, paths, before, after, dayz_sources):
