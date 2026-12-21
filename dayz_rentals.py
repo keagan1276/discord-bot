@@ -278,7 +278,7 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
         if event is None:
             raise ValueError(f"Rental event {event_name} is missing from events.xml")
         marker_found = bool(re.search(
-            r"<!--[\s\S]*?\bOrder\s*:\s*" + re.escape(order_id) + r"\\b[\\s\\S]*?-->",
+            r"<!--[\s\S]*?\bOrder\s*:\s*" + re.escape(order_id) + r"\b[\s\S]*?-->",
             spawns_text, re.IGNORECASE
         ))
         if not marker_found:
@@ -596,7 +596,7 @@ def _expiry_snapshot(events_text, spawns_text, purchase, registry):
             "child_max": child.get("max") if child is not None else None,
         }
     marker_present = bool(re.search(
-        r"<!--[\s\S]*?\bOrder\s*:\s*" + re.escape(order_id) + r"\\b[\\s\\S]*?-->",
+            r"<!--[\s\S]*?\bOrder\s*:\s*" + re.escape(order_id) + r"\b[\s\S]*?-->",
         spawns_text, re.IGNORECASE
     ))
     key = str(purchase.get("event_key", ""))
