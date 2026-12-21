@@ -210,7 +210,11 @@ def add_purchase(events_text, spawns_text, template, purchase, registry):
     # Give every rental its own Central Economy event. Sharing an existing
     # vehicle event makes it impossible to expire one rented vehicle without
     # affecting ordinary vehicles spawned by that same event.
-    event_prefix = re.sub(r"[^A-Za-z0-9_]", "", classname).strip("_") or "Vehicle"
+    event_prefix = (
+        re.sub(r"[^A-Za-z0-9_]", "", source_event_name).strip("_")
+        or re.sub(r"[^A-Za-z0-9_]", "", classname).strip("_")
+        or "Event"
+    )
     event_name = event_prefix + "_RENTAL_" + re.sub(r"[^A-Za-z0-9_]", "", order_id)[:32]
     if _event_for(events, event_name) is not None:
         raise ValueError(f"Rental event {event_name} already exists")
