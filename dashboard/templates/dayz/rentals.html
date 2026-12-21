@@ -33,8 +33,7 @@
       <label>Description<input name="description" maxlength="500" placeholder="Rental details and conditions"></label>
       <label>Category<select name="category" required><option value="">Choose a category…</option>{% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select></label>
       <div>
-        <p class="integration-help">Category: {{ rental.category or "Uncategorised" }}</p>
-          <h3>Events Injector XML</h3>
+        <h3>Events Injector XML</h3>
         <div class="xml-editor">
           <div class="xml-line">&lt;event name="<input name="xml_event_name" required aria-label="Event name">"&gt;</div>
           {% for key in ['nominal','min','max','lifetime','restock','saferadius','distanceradius','cleanupradius'] %}
