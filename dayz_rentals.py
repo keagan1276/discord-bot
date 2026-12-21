@@ -1,0 +1,281 @@
+"""Event-based DayZ vehicle rentals.
+
+Only events.xml and cfgeventspawns.xml are modified. Purchases are tagged with
+XML comments so an administrator can identify and manually remove each spawn.
+"""
+import copy
+import json
+import os
+import posixpath
+import re
+import secrets
+import threading
+import time
+import xml.etree.ElementTree as ET
+
+_LOCK = threading.RLock()
+
+
+def _xml(raw):
+    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
+    return ET.fromstring(raw, parser=parser)
+
+
+def _number(node, tag, delta):
+    child = node.find(tag)
+    if child is None:
+        raise ValueError(f"events.xml event is missing <{tag}>")
+    value = int(child.text or "0") + delta
+    if value < 0:
+        raise ValueError(f"events.xml <{tag}> would become negative")
+    child.text = str(value)
+
+
+def _child_for(event, classname):
+    children = event.find("children")
+    if children is None:
+        raise ValueError("The rental event has no <children> block")
+    for child in children.findall("child"):
+        if child.get("type", "").casefold() == classname.casefold():
+            return child
+    raise ValueError(f"Event does not contain child type {classname}")
+
+
+def _event_for(root, event_name):
+    return next((e for e in root.findall("event") if e.get("name") == event_name), None)
+
+
+def _event_template(template):
+    values = template.get("event_xml") or {}
+    event = ET.Element("event", {"name": str(values.get("event_name") or "")})
+    if not event.get("name"):
+        raise ValueError("Rental template is missing its event name")
+    for tag in ("nominal", "min", "max", "lifetime", "restock", "saferadius",
+                "distanceradius", "cleanupradius"):
+        value = str(values.get(tag, "")).strip()
+        if value:
+            ET.SubElement(event, tag).text = value
+    flags = ET.SubElement(event, "flags", {
+        "deletable": "1" if template.get("deletable") else "0",
+        "init_random": "1" if template.get("init_random") else "0",
+        "remove_damaged": "1" if template.get("remove_damaged") else "0",
+    })
+    for tag in ("position", "limit", "active"):
+        value = str(values.get(tag, "")).strip()
+        if value:
+            ET.SubElement(event, tag).text = value
+    children = ET.SubElement(event, "children")
+    ET.SubElement(children, "child", {
+        "lootmax": str(values.get("child_lootmax", "0") or "0"),
+        "lootmin": str(values.get("child_lootmin", "0") or "0"),
+        "max": str(values.get("child_max", "1") or "1"),
+        "min": str(values.get("child_min", "1") or "1"),
+        "type": str(template.get("classname") or values.get("child_type") or ""),
+    })
+    return event
+
+
+def _serialize(root):
+    ET.indent(root, space="  ")
+    return ET.tostring(root, encoding="unicode", xml_declaration=True) + "\n"
+
+
+def add_purchase(events_text, spawns_text, template, purchase, registry):
+    """Return updated XML strings and registry; does not perform remote I/O."""
+    events = _xml(events_text)
+    spawns = _xml(spawns_text)
+    event_name = str((template.get("event_xml") or {}).get("event_name", ""))
+    classname = str(template.get("classname", ""))
+    event = _event_for(events, event_name)
+    key = event_name + "|" + classname.casefold()
+    baseline = registry.setdefault("baselines", {}).get(key)
+    created_event = event is None
+    if event is None:
+        event = _event_template(template)
+        events.append(event)
+    child = _child_for(event, classname)
+    if baseline is None:
+        baseline = {
+            "event_created": created_event,
+            "nominal": int(event.findtext("nominal", "0")),
+            "min": int(event.findtext("min", "0")),
+            "max": int(event.findtext("max", "0")),
+            "child_min": int(child.get("min", "0")),
+            "child_max": int(child.get("max", "0")),
+        }
+        registry.setdefault("baselines", {})[key] = baseline
+    for tag in ("nominal", "min", "max"):
+        _number(event, tag, 1)
+    child.set("min", str(int(child.get("min", "0")) + 1))
+    child.set("max", str(int(child.get("max", "0")) + 1))
+
+    event_spawns = next((e for e in spawns.findall("event") if e.get("name") == event_name), None)
+    if event_spawns is None:
+        event_spawns = ET.SubElement(spawns, "event", {"name": event_name})
+    order_id = str(purchase["order_id"])
+    marker = f"Purchased by: {purchase['buyer_name']} | Order: {order_id}"
+    for node in list(event_spawns):
+        if node.tag is ET.Comment and order_id in (node.text or ""):
+            raise ValueError("This rental order already has a spawn entry")
+    event_spawns.append(ET.Comment(" " + marker + " "))
+    ET.SubElement(event_spawns, "pos", {
+        "x": str(purchase["x"]), "z": str(purchase["z"]),
+        "a": str(purchase.get("angle", 0)),
+    })
+    purchase["event_key"] = key
+    purchase["event_name"] = event_name
+    purchase["classname"] = classname
+    purchase["active"] = True
+    registry.setdefault("purchases", []).append(purchase)
+    return _serialize(events), _serialize(spawns), registry
+
+
+def expire_purchase(events_text, spawns_text, purchase, registry):
+    """Remove exactly one tagged spawn and decrement that event's rental counts."""
+    events, spawns = _xml(events_text), _xml(spawns_text)
+    order_id = str(purchase["order_id"])
+    event_name = str(purchase["event_name"])
+    target = next((e for e in spawns.findall("event") if e.get("name") == event_name), None)
+    if target is None:
+        raise ValueError(f"Spawn event {event_name} is missing")
+    removed = False
+    children = list(target)
+    for index, node in enumerate(children):
+        if node.tag is ET.Comment and order_id in (node.text or ""):
+            if index + 1 >= len(children) or children[index + 1].tag != "pos":
+                raise ValueError(f"Tagged spawn for order {order_id} has no following position")
+            target.remove(children[index + 1])
+            target.remove(node)
+            removed = True
+            break
+    if not removed:
+        raise ValueError(f"Tagged spawn for order {order_id} was not found")
+    key = str(purchase["event_key"])
+    baseline = registry.get("baselines", {}).get(key)
+    if not baseline:
+        raise ValueError(f"Missing baseline for event {key}")
+    event = _event_for(events, event_name)
+    if event is None:
+        raise ValueError(f"Event {event_name} is missing from events.xml")
+    child = _child_for(event, purchase["classname"])
+    active_count = sum(1 for row in registry.get("purchases", [])
+                       if row.get("event_key") == key and row.get("active") and row.get("order_id") != order_id)
+    if active_count == 0:
+        if baseline.get("event_created"):
+            events.remove(event)
+        else:
+            for tag in ("nominal", "min", "max"):
+                node = event.find(tag)
+                if node is not None:
+                    node.text = str(baseline[tag])
+            child.set("min", str(baseline["child_min"]))
+            child.set("max", str(baseline["child_max"]))
+        registry.get("baselines", {}).pop(key, None)
+    else:
+        for tag in ("nominal", "min", "max"):
+            _number(event, tag, -1)
+        child.set("min", str(max(0, int(child.get("min", "0")) - 1)))
+        child.set("max", str(max(0, int(child.get("max", "0")) - 1)))
+    purchase["active"] = False
+    return _serialize(events), _serialize(spawns), registry
+
+
+def find_event_xml(config, dayz_sources):
+    """Discover exact mission XML paths via Nitrado listings; never guess a path."""
+    roots = []
+    log_path = str(config.get("admin_log_path", "")).strip()
+    if log_path:
+        roots.append(posixpath.dirname(log_path) if log_path.lower().endswith(".adm") else log_path)
+    roots.extend([str(config.get("nitrado_file_root", "/games")).rstrip("/")])
+    roots.extend(str(item.get("path", "")).rstrip("/") for item in dayz_sources._api_file_bookmarks(config)
+                 if isinstance(item, dict) and item.get("path"))
+    found = {}
+    for root in dict.fromkeys(r for r in roots if r):
+        for name in ("events.xml", "cfgeventspawns.xml"):
+            try:
+                entries = dayz_sources._api_search_files(config, root, name)
+            except Exception:
+                continue
+            for entry in entries:
+                path = dayz_sources._entry_remote_path(entry, root)
+                if posixpath.basename(path).casefold() == name:
+                    found.setdefault(name, path)
+    if set(found) != {"events.xml", "cfgeventspawns.xml"}:
+        raise RuntimeError("Could not uniquely discover both events.xml and cfgeventspawns.xml in the Nitrado mission files.")
+    return found["events.xml"], found["cfgeventspawns.xml"]
+
+
+def _write_verified(config, paths, before, after, dayz_sources):
+    backups = {path: before[path] for path in paths}
+    written = []
+    try:
+        for path in paths:
+            dayz_sources._api_write_file(config, path, after[path])
+            written.append(path)
+            if dayz_sources._api_download_file(config, path) != after[path]:
+                raise RuntimeError(f"Nitrado read-back verification failed for {posixpath.basename(path)}")
+    except Exception:
+        for path in reversed(written):
+            try:
+                dayz_sources._api_write_file(config, path, backups[path])
+            except Exception as rollback_error:
+                raise RuntimeError(f"XML update failed and rollback of {path} also failed: {rollback_error}")
+        raise
+
+
+def purchase_remote(config, template, purchase, registry, state_path, dayz_sources):
+    with _LOCK:
+        paths = find_event_xml(config, dayz_sources)
+        before = {paths[0]: dayz_sources._api_download_file(config, paths[0]),
+                  paths[1]: dayz_sources._api_download_file(config, paths[1])}
+        events, spawns, updated = add_purchase(before[paths[0]], before[paths[1]], template, purchase, registry)
+        after = {paths[0]: events, paths[1]: spawns}
+        _write_verified(config, paths, before, after, dayz_sources)
+        updated.setdefault("xml_paths", {})[str(purchase["order_id"])] = list(paths)
+        _save_state(state_path, updated)
+        return purchase
+
+
+def _save_state(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    temp = path + ".tmp"
+    with open(temp, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, indent=2, ensure_ascii=False)
+    os.replace(temp, path)
+
+
+def load_state(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            value = json.load(handle)
+        return value if isinstance(value, dict) else {"purchases": [], "baselines": {}}
+    except (OSError, ValueError):
+        return {"purchases": [], "baselines": {}}
+
+
+def expire_after_reset(config, registry, state_path, dayz_sources, restart_id):
+    """Decrement each rental once per restart marker and clean expired spawns."""
+    with _LOCK:
+        if registry.get("last_restart_id") == restart_id:
+            return {"expired": [], "skipped": True}
+        active = [p for p in registry.get("purchases", []) if p.get("active")]
+        if not active:
+            registry["last_restart_id"] = restart_id
+            _save_state(state_path, registry)
+            return {"expired": [], "skipped": False}
+        paths = find_event_xml(config, dayz_sources)
+        before = {paths[0]: dayz_sources._api_download_file(config, paths[0]),
+                  paths[1]: dayz_sources._api_download_file(config, paths[1])}
+        events_text, spawns_text = before[paths[0]], before[paths[1]]
+        expired = []
+        for purchase in active:
+            purchase["resets_remaining"] = max(0, int(purchase.get("resets_remaining", 0)) - 1)
+            if purchase["resets_remaining"] == 0:
+                events_text, spawns_text, registry = expire_purchase(
+                    events_text, spawns_text, purchase, registry
+                )
+                expired.append(purchase["order_id"])
+        _write_verified(config, paths, before, {paths[0]: events_text, paths[1]: spawns_text}, dayz_sources)
+        registry["last_restart_id"] = restart_id
+        _save_state(state_path, registry)
+        return {"expired": expired, "skipped": False}
