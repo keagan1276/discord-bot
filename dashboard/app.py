@@ -320,6 +320,7 @@ def protect_dashboard():
         "dayz_home",
         "dayz_tools",
         "dayz_services",
+        "dayz_tool",
         "dayz_showcase",
         "dayz_build_request",
         "member_portal",
