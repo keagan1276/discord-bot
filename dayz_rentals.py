@@ -283,6 +283,12 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
         ))
         if not marker_found:
             raise ValueError(f"Rental spawn marker for order {order_id} is missing")
+        # Remove the spawn immediately on the reset consuming the final paid reset.
+        # Keep a zero-count event temporarily so Central Economy can clean up
+        # the already-spawned vehicle during this restart cycle.
+        updated_spawns_text = _remove_spawn_entry(
+            spawns_text, order_id, event_name, purchase.get("x"), purchase.get("z")
+        )
         child = _child_for(event, purchase["classname"])
         for tag in ("nominal", "min", "max"):
             node = event.find(tag)
@@ -309,7 +315,7 @@ def expire_purchase(events_text, spawns_text, purchase, registry):
         purchase["cleanup_pending"] = True
         purchase["cleanup_pending_restart_id"] = ""
         registry.get("baselines", {}).pop(key, None)
-        return _serialize(events), spawns_text, registry
+        return _serialize(events), updated_spawns_text, registry
 
     try:
         updated_spawns_text = _remove_spawn_entry(
@@ -665,10 +671,17 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
             event = _event_for(_xml(events_text), str(purchase.get("event_name", "")))
             if event is None:
                 raise ValueError(f"Pending rental cleanup event {purchase.get('event_name')} is missing")
-            spawns_text = _remove_spawn_entry(
-                spawns_text, purchase.get("order_id"), purchase.get("event_name"),
-                purchase.get("x"), purchase.get("z")
-            )
+            # Spawn marker was removed when the paid rental expired. This
+            # pass only removes the temporary cleanup event.
+            marker_present = bool(re.search(
+                r"<!--[\\s\\S]*?\\bOrder\\s*:\\s*" + re.escape(str(purchase.get("order_id"))) + r"\\b[\\s\\S]*?-->",
+                spawns_text, re.IGNORECASE
+            ))
+            if marker_present:
+                spawns_text = _remove_spawn_entry(
+                    spawns_text, purchase.get("order_id"), purchase.get("event_name"),
+                    purchase.get("x"), purchase.get("z")
+                )
             events_root = _xml(events_text)
             event = _event_for(events_root, str(purchase.get("event_name", "")))
             if event is not None:
@@ -743,7 +756,7 @@ def expire_after_reset(config, registry, state_path, dayz_sources, restart_id, g
             if purchase.get("order_id") in expired:
                 record_log(state_path, guild_id, server_id, purchase.get("order_id"),
                     purchase.get("buyer_name"), purchase.get("event_name"), "expired", "success",
-                    "Rental expired; its isolated event was disabled and armed for Central Economy vehicle cleanup.",
+                    "Rental spawn was removed on its final paid reset; its zero-count event remains temporarily for Central Economy vehicle cleanup.",
                     {"restart_id": str(restart_id),
                      "files_verified": [posixpath.basename(path) for path in paths],
                      "xml_paths": list(paths),
