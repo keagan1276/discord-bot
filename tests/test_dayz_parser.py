@@ -49,6 +49,20 @@ class DayZParserTests(unittest.TestCase):
         events, _ = parse_admin_log(line)
         self.assertEqual([event["type"] for event in events], ["leave"])
 
+    def test_firework_placement_is_identified_with_guid_and_coordinates(self):
+        line = 'Player "Survivor" (id=P789 pos=<123.5, 456.5, 7.0>) placed FireworksLauncher'
+        events, _ = parse_admin_log(line)
+        placement = next(event for event in events if event["type"] == "placement")
+        self.assertTrue(placement["is_firework"])
+        self.assertEqual(placement["player_guid"], "P789")
+        self.assertEqual(placement["position"], {"x": 123.5, "z": 456.5, "y": 7.0})
+
+    def test_non_firework_placement_is_not_flagged(self):
+        line = 'Player "Survivor" (id=P789 pos=<123, 456, 7>) placed WoodenCrate'
+        events, _ = parse_admin_log(line)
+        placement = next(event for event in events if event["type"] == "placement")
+        self.assertFalse(placement["is_firework"])
+
     def test_player_hit_is_parsed_with_coordinates_and_damage(self):
         line = ('Player "Victim" (id=V123 pos=<100, 200, 3>)[HP: 74] hit by Player "Shooter" (id=K456 pos=<110, 210, 4>) into Head(0) for 26 damage (Bullet_45ACP) with FX-45 from 12.5 meters')
         events, _ = parse_admin_log(line)
