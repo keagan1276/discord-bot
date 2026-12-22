@@ -1,102 +1,109 @@
 {% extends "dayz/base.html" %}
 {% block dayz_content %}
-<section class="integration-panel">
-  <h2>🗺 Live player map &amp; activity</h2>
-  <p class="integration-help">Player pins show the latest coordinates found in the Nitrado admin log. Blue trail points are movement samples recorded when players move at least 25 metres or a minute has passed. The feed refreshes every 30 seconds; positions are only as fresh as the latest admin-log poll, not real-time GPS.</p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
-    <span>🔵 Latest player positions</span><span>🟦 Movement history</span><span>🔴 Kill events</span><span>🟣 Death events</span>
-  </div>
-  <style>
-    .dayz-map{position:relative;width:100%;max-width:1100px;aspect-ratio:1/1;overflow:hidden;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#18251c}
-    .dayz-map-base{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
-    .dayz-map-dot{position:absolute;z-index:2;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.9);border-radius:50%;padding:0}
-    .dayz-map-player{width:12px;height:12px;background:#35a7ff;box-shadow:0 0 0 3px #35a7ff44,0 0 12px #35a7ff}
-    .dayz-map-player-offline{width:10px;height:10px;background:#9aa3ad;opacity:.75}
-    .dayz-map-activity{width:6px;height:6px;background:#79c6ff;opacity:.75}
-    .dayz-map-kill{width:10px;height:10px;background:#ff5145}
-    .dayz-map-death{width:10px;height:10px;background:#b95aff}
-    .dayz-map-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(230px,1fr);gap:16px;align-items:start}
-    .dayz-map-list{max-height:520px;overflow:auto}
-    .dayz-map-row{padding:9px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:13px}
-    .dayz-map-muted{opacity:.7;font-size:12px}
-    @media(max-width:760px){.dayz-map-layout{grid-template-columns:1fr}.dayz-map{aspect-ratio:1/1}}
-  </style>
-  {% if not map_data_available %}<p class="integration-help">The bot map API could not be reached. Check the bot service and dashboard API key.</p>{% endif %}
-  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0 16px">
-    <label for="dayz-tracked-player">Movement history:</label>
-    <select id="dayz-tracked-player" style="min-width:220px;padding:8px;border-radius:8px"><option value="">Select a player</option></select>
-    <span id="dayz-trail-summary" class="dayz-map-muted">Select a player to view their recorded route.</span>
-  </div>
-  <div class="dayz-map-layout">
-    <div class="dayz-map" id="dayz-live-map" data-map-size="{{ dayz.map_size|default(12800) }}">
-      <img class="dayz-map-base" src="{{ map_image_url }}" alt="{{ dayz.map_name }} terrain map">
-      <svg id="dayz-map-trail" viewBox="0 0 1000 1000" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none"><polyline id="dayz-map-trail-line" points="" fill="none" stroke="#ffd166" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
-      <div id="dayz-map-points">
-      {% for h in heatmap|default([]) %}
-        {% if h.x is defined and h.z is defined %}
-          <div class="dayz-map-dot dayz-map-{{ h.type|default('kill') }}" style="left:{{ (h.x/dayz.map_size*100)|round(3) }}%;top:{{ (100-h.z/dayz.map_size*100)|round(3) }}%" title="{{ h.type|default('event')|capitalize }} · {{ h.player|default(h.killer|default('')) }} · X {{ h.x|round }}, Z {{ h.z|round }}"></div>
-        {% endif %}
-      {% endfor %}
-      {% for p in positions %}
-        <div class="dayz-map-dot dayz-map-player" style="left:{{ (p.x/dayz.map_size*100)|round(3) }}%;top:{{ (100-p.z/dayz.map_size*100)|round(3) }}%" title="{{ p.name }} · X {{ p.x|round }}, Y {{ p.y|round }}, Z {{ p.z|round }}"></div>
-      {% endfor %}
-      </div>
+<section class="integration-panel dayz-tracker">
+  <div class="dayz-tracker-head">
+    <div><h2>🗺 Live Player Tracker</h2><p class="integration-help">Satellite terrain, player positions and recorded movement. Updates from the DayZ admin-log tracker every 30 seconds.</p></div>
+    <div class="dayz-tracker-actions">
+      <label>History <select id="dayz-history-window"><option value="3600">Last hour</option><option value="21600">Last 6 hours</option><option value="86400" selected>Last 24 hours</option></select></label>
+      <button type="button" id="dayz-map-refresh">↻ Refresh</button>
+      <button type="button" id="dayz-live-toggle" class="is-live">● Live map</button>
     </div>
-    <aside class="integration-panel" style="margin:0">
-      <h3>Players with recorded positions <span id="dayz-player-count">{{ positions|length }}</span></h3>
-      <p class="dayz-map-muted" id="dayz-map-updated">Loading update time…</p>
-      <div class="dayz-map-list" id="dayz-player-list">
-        {% for p in positions %}
-          <div class="dayz-map-row"><strong>{{ p.name }}</strong><br><span class="dayz-map-muted">X {{ p.x|round(1) }} · Y {{ p.y|round(1) }} · Z {{ p.z|round(1) }}</span><br><span class="dayz-map-muted">Last log: {{ p.updated_at|int }}</span></div>
-        {% else %}<p class="dayz-map-muted">No player positions have been recorded yet.</p>{% endfor %}
+  </div>
+  <div class="dayz-tracker-layout">
+    <main class="dayz-tracker-main">
+      <div class="dayz-map-toolbar">
+        <span class="dayz-map-server">{{ dayz.server_name|default('DayZ Server') }} · {{ dayz.map_name|default('Chernarus') }}</span>
+        <span class="dayz-map-legend"><i class="online"></i> Online <i class="trail"></i> Movement <i class="kill"></i> Kill <i class="death"></i> Death</span>
       </div>
+      <div class="dayz-map-viewport" id="dayz-map-viewport">
+        <div class="dayz-map-world" id="dayz-map-world" data-map-size="{{ dayz.map_size|default(15360) }}">
+          <img class="dayz-map-base" src="{{ map_image_url }}" alt="{{ dayz.map_name }} satellite terrain map" draggable="false">
+          <svg class="dayz-map-svg" id="dayz-map-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+            <g id="dayz-map-routes"></g><g id="dayz-map-events"></g>
+          </svg>
+          <div id="dayz-map-players"></div>
+        </div>
+        <div class="dayz-map-zoom"><button type="button" id="dayz-zoom-in" aria-label="Zoom in">+</button><button type="button" id="dayz-zoom-out" aria-label="Zoom out">−</button><button type="button" id="dayz-zoom-reset" aria-label="Reset map view">⌖</button></div>
+        <div class="dayz-map-coords" id="dayz-map-coords">Move over the map to inspect coordinates</div>
+        <div class="dayz-map-empty" id="dayz-map-empty" hidden>No player positions recorded yet</div>
+      </div>
+      <div class="dayz-timeline">
+        <div class="dayz-timeline-controls"><button type="button" id="dayz-step-back" title="Step back">|◀</button><button type="button" id="dayz-play" title="Play movement history">▶</button><button type="button" id="dayz-step-forward" title="Step forward">▶|</button><span id="dayz-timeline-time">LIVE</span><span class="dayz-live-pill" id="dayz-live-pill">LIVE</span></div>
+        <input type="range" id="dayz-timeline" min="0" max="100" value="100">
+        <div class="dayz-timeline-labels"><span id="dayz-timeline-start">Oldest</span><span id="dayz-timeline-end">Now</span></div>
+      </div>
+      <div class="dayz-tracker-foot"><span id="dayz-map-updated">Loading player data…</span><span id="dayz-trail-summary">Choose a player to highlight their route.</span></div>
+    </main>
+    <aside class="dayz-tracker-sidebar">
+      <div class="dayz-sidebar-tabs"><button type="button" class="active" data-tab="players">Players <b id="dayz-player-count">{{ positions|length }}</b></button><button type="button" data-tab="events">Activity</button></div>
+      <div class="dayz-sidebar-content" id="dayz-players-panel">
+        <label class="dayz-player-filter">Track player <select id="dayz-tracked-player"><option value="">All players</option></select></label>
+        <div id="dayz-player-list" class="dayz-map-list">
+          {% for p in positions %}<button type="button" class="dayz-player-row" data-player="{{ p.name }}"><span class="dayz-player-status"></span><span class="dayz-player-info"><strong>{{ p.name }}</strong><small>X {{ p.x|round(0) }} · Z {{ p.z|round(0) }}</small></span><span class="dayz-player-arrow">›</span></button>{% else %}<p class="dayz-map-muted">No player positions recorded yet.</p>{% endfor %}
+        </div>
+      </div>
+      <div class="dayz-sidebar-content" id="dayz-events-panel" hidden><div id="dayz-event-list" class="dayz-map-list"><p class="dayz-map-muted">No recent activity.</p></div></div>
     </aside>
   </div>
-  <h3 style="margin-top:20px">Recent movement &amp; combat activity</h3>
-  <div id="dayz-event-list" class="dayz-map-list">
-    {% for h in heatmap|reverse %}
-      <div class="dayz-map-row"><strong>{{ h.type|default('event')|capitalize }}</strong> · {{ h.player|default(h.killer|default('Unknown')) }}{% if h.victim %} → {{ h.victim }}{% endif %}<br><span class="dayz-map-muted">X {{ h.x|round(1) }}, Z {{ h.z|round(1) }} · {{ h.timestamp|default(0)|int }}</span></div>
-    {% else %}<p class="dayz-map-muted">No activity has been recorded yet.</p>{% endfor %}
-  </div>
-  <section id="build-logs" class="integration-panel" style="margin-top:20px"><h3>🏗 Build logs</h3><p class="dayz-map-muted">Requires <code>adminLogBuildActions = 1;</code> in serverDZ.cfg and <code>-adminlog</code> at server startup.</p><div id="dayz-build-list" class="dayz-map-list"><p class="dayz-map-muted">No builds recorded yet.</p></div></section>
-  <section id="item-logs" class="integration-panel" style="margin-top:12px"><h3>📦 Placed-item logs</h3><p class="dayz-map-muted">Requires <code>adminLogPlacement = 1;</code> in serverDZ.cfg and <code>-adminlog</code> at server startup.</p><div id="dayz-placement-list" class="dayz-map-list"><p class="dayz-map-muted">No placed items recorded yet.</p></div></section>
-  <section class="integration-panel" style="margin-top:12px"><h3>📡 Tracking status</h3><p class="dayz-map-muted">Position pins and trails depend on position records arriving in the Nitrado ADM feed. If this stays empty while players are online, enable the server player-position logging option and check the bot service log for parsed positions.</p></section>
 </section>
+<style>
+.dayz-tracker{padding:0!important;overflow:hidden;background:#111820;border:1px solid rgba(255,255,255,.12)}
+.dayz-tracker-head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 20px;border-bottom:1px solid #ffffff18}.dayz-tracker-head h2{margin:0 0 5px}.dayz-tracker-head .integration-help{margin:0;max-width:650px}
+.dayz-tracker-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dayz-tracker-actions label{font-size:11px;color:#aab5c0}.dayz-tracker-actions select,.dayz-tracker-actions button{background:#202a34;color:#e5edf5;border:1px solid #3b4855;border-radius:6px;padding:8px 10px}.dayz-tracker-actions .is-live{color:#9ce9b0;border-color:#367e50}
+.dayz-tracker-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;min-height:620px}.dayz-tracker-main{min-width:0;background:#10171e}.dayz-map-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 14px;background:#19232d;border-bottom:1px solid #ffffff12}.dayz-map-server{font-size:12px;font-weight:700;color:#e4ebf2}.dayz-map-legend{display:flex;gap:10px;align-items:center;color:#aebac5;font-size:10px}.dayz-map-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}.dayz-map-legend .online{background:#39d98a}.dayz-map-legend .trail{background:#26b8c9}.dayz-map-legend .kill{background:#f05a50}.dayz-map-legend .death{background:#bd72ee}
+.dayz-map-viewport{height:clamp(420px,60vh,760px);position:relative;overflow:hidden;background:#18251c;cursor:grab;touch-action:none}.dayz-map-viewport.dragging{cursor:grabbing}.dayz-map-world{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform}.dayz-map-base{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;user-select:none;pointer-events:none}.dayz-map-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.dayz-map-svg polyline{fill:none;stroke:#20c6d4;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:.8;vector-effect:non-scaling-stroke}.dayz-map-svg polyline.selected{stroke:#ffad38;stroke-width:3.5;opacity:1}.dayz-map-event{stroke:#101820;stroke-width:1.5;vector-effect:non-scaling-stroke}.dayz-map-pin{position:absolute;transform:translate(-50%,-50%);width:15px;height:15px;border-radius:50%;border:2px solid #f4fff9;background:#39d98a;box-shadow:0 0 0 4px #39d98a35,0 0 14px #39d98a;z-index:3;cursor:pointer}.dayz-map-pin span{position:absolute;left:18px;top:-7px;white-space:nowrap;padding:3px 6px;border-radius:4px;background:#101820df;color:#fff;font-size:10px;font-weight:700;pointer-events:none}.dayz-map-pin.selected{background:#ffad38;box-shadow:0 0 0 5px #ffad3845,0 0 16px #ffad38}.dayz-map-pin.offline{background:#89939e;box-shadow:0 0 0 3px #89939e30}.dayz-map-zoom{position:absolute;top:12px;left:12px;display:grid;gap:3px}.dayz-map-zoom button{width:32px;height:32px;border:1px solid #fff4;border-radius:4px;background:#101820dc;color:white;font-size:19px;cursor:pointer}.dayz-map-coords{position:absolute;left:12px;bottom:12px;padding:5px 8px;background:#101820df;border-radius:4px;color:#e7edf2;font-size:10px}.dayz-map-empty{position:absolute;inset:0;display:grid;place-items:center;color:#fff;background:#10182055;font-weight:700}.dayz-timeline{padding:10px 14px 8px;background:#19232d;border-top:1px solid #ffffff12}.dayz-timeline-controls{display:flex;align-items:center;gap:7px}.dayz-timeline-controls button{background:#293744;border:1px solid #455360;border-radius:4px;color:#e9f0f5;padding:5px 9px;cursor:pointer}.dayz-timeline-controls #dayz-play{background:#d88b2c;color:#111;border-color:#e9a64c}.dayz-timeline-controls #dayz-timeline-time{margin-left:auto;color:#d9e1e8;font-size:11px;font-variant-numeric:tabular-nums}.dayz-live-pill{font-size:9px;background:#1c7e4a;color:#d5ffe5;padding:3px 7px;border-radius:3px;font-weight:800}#dayz-timeline{width:100%;margin:10px 0 3px;accent-color:#e39a37}.dayz-timeline-labels{display:flex;justify-content:space-between;color:#8795a2;font-size:9px}.dayz-tracker-foot{display:flex;justify-content:space-between;gap:12px;padding:9px 14px;color:#9eabb7;font-size:10px}
+.dayz-tracker-sidebar{background:#151e27;border-left:1px solid #ffffff17;min-width:0}.dayz-sidebar-tabs{display:flex;border-bottom:1px solid #ffffff18}.dayz-sidebar-tabs button{flex:1;padding:13px 8px;background:transparent;border:0;border-bottom:2px solid transparent;color:#aeb9c4;font-size:11px;font-weight:700;cursor:pointer}.dayz-sidebar-tabs button.active{color:#e9b45f;border-bottom-color:#e9a33d}.dayz-sidebar-tabs b{margin-left:4px;color:#9ce9b0}.dayz-sidebar-content{padding:12px}.dayz-player-filter{display:grid;gap:6px;color:#9eabb7;font-size:10px}.dayz-player-filter select{width:100%;padding:8px;background:#202b35;color:#e7edf2;border:1px solid #3a4854;border-radius:5px}.dayz-map-list{max-height:560px;overflow:auto;margin-top:8px}.dayz-player-row{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:10px 5px;border:0;border-bottom:1px solid #ffffff12;background:transparent;color:#e5edf4;cursor:pointer}.dayz-player-row:hover,.dayz-player-row.active{background:#ffffff0b}.dayz-player-status{width:8px;height:8px;border-radius:50%;background:#39d98a;box-shadow:0 0 8px #39d98a;flex:none}.dayz-player-info{min-width:0;display:grid;gap:4px}.dayz-player-info strong{font-size:11px;overflow:hidden;text-overflow:ellipsis}.dayz-player-info small{font-size:9px;color:#91a0ad}.dayz-player-arrow{margin-left:auto;color:#8795a2}.dayz-event-row{padding:9px 2px;border-bottom:1px solid #ffffff12;color:#dce4eb;font-size:10px}.dayz-event-row small{display:block;color:#94a1ad;margin-top:4px}.dayz-map-muted{color:#93a0ad;font-size:11px}
+@media(max-width:900px){.dayz-tracker-layout{grid-template-columns:1fr}.dayz-tracker-sidebar{border-left:0;border-top:1px solid #ffffff17}.dayz-map-viewport{height:55vh;min-height:380px}.dayz-map-list{max-height:300px}}@media(max-width:600px){.dayz-tracker-head{align-items:flex-start;flex-direction:column}.dayz-map-toolbar{align-items:flex-start;flex-direction:column}.dayz-tracker-actions{width:100%}.dayz-tracker-actions>*{flex:1}.dayz-tracker-foot{flex-direction:column}}
+</style>
 <script>
 (function(){
-  const map=document.getElementById('dayz-live-map'); if(!map)return;
-  const mapSize=Number(map.dataset.mapSize)||12800;
-  const points=document.getElementById('dayz-map-points'), playerList=document.getElementById('dayz-player-list');
-  const eventList=document.getElementById('dayz-event-list'), count=document.getElementById('dayz-player-count');
-  const updated=document.getElementById('dayz-map-updated'), selector=document.getElementById('dayz-tracked-player');
-  const trail=document.getElementById('dayz-map-trail-line'), trailSummary=document.getElementById('dayz-trail-summary');
-  const buildList=document.getElementById('dayz-build-list'), placementList=document.getElementById('dayz-placement-list');
-  let latestData={positions:[],points:[]}, selected='';
-  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-  function dot(x,z,cls,title){const el=document.createElement('div');el.className='dayz-map-dot '+cls;el.style.left=(x/mapSize*100)+'%';el.style.top=(100-z/mapSize*100)+'%';el.title=title;return el;}
-  function draw(data){
-    latestData=data;
-    points.replaceChildren();
-    const positions=data.positions||[], history=data.points||[];
-    const names=[...new Set([...(data.players||[]).map(p=>p.name),...history.filter(p=>p.type==='activity'&&p.player).map(p=>p.player),...positions.map(p=>p.name)].filter(Boolean))];
-    const previous=selected; selector.innerHTML='<option value="">Select a player</option>'+names.sort((a,b)=>a.localeCompare(b)).map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
-    selected=names.includes(previous)?previous:(names[0]||''); selector.value=selected;
-    history.forEach(p=>{if(Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.z))){const kind=p.type==='activity'?'activity':(p.type==='death'?'death':'kill');points.appendChild(dot(Number(p.x),Number(p.z),'dayz-map-'+kind,kind+' · '+(p.player||p.killer||'')));}});
-    positions.forEach(p=>points.appendChild(dot(Number(p.x),Number(p.z),p.online?'dayz-map-player':'dayz-map-player-offline',(p.online?'ONLINE':'LAST KNOWN')+' · '+p.name+' · X '+p.x+' Y '+p.y+' Z '+p.z)));
-    const route=history.filter(p=>p.type==='activity'&&p.player===selected).sort((a,b)=>Number(a.timestamp)-Number(b.timestamp));
-    trail.setAttribute('points',route.map(p=>((Number(p.x)/mapSize)*1000)+','+(1000-(Number(p.z)/mapSize)*1000)).join(' '));
-    trailSummary.textContent=selected?(route.length+' recorded movement samples · '+(route.length?'oldest to newest':'no trail samples yet')):'No player movement samples recorded.';
-    count.textContent=positions.length;
-    playerList.innerHTML=positions.map(p=>'<div class="dayz-map-row"><strong>'+esc(p.name)+'</strong> · <span class="dayz-map-muted">'+(p.online?'ONLINE':'LAST KNOWN')+'</span><br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+' · Y '+Number(p.y).toFixed(1)+' · Z '+Number(p.z).toFixed(1)+'</span><br><span class="dayz-map-muted">Last position: '+(p.updated_at?new Date(Number(p.updated_at)*1000).toLocaleString():'Unknown')+'</span></div>').join('')||'<p class="dayz-map-muted">No player positions have been recorded yet.</p>';
-    eventList.innerHTML=history.slice(-100).reverse().map(p=>'<div class="dayz-map-row"><strong>'+esc(p.type||'event')+'</strong> · '+esc(p.player||p.killer||'Unknown')+(p.victim?' → '+esc(p.victim):'')+'<br><span class="dayz-map-muted">X '+Number(p.x).toFixed(1)+', Z '+Number(p.z).toFixed(1)+' · '+new Date(Number(p.timestamp||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No activity has been recorded yet.</p>';
-    const buildRows=data.build_logs||[], placementRows=data.placement_logs||[];
-    buildList.innerHTML=buildRows.map(e=>'<div class="dayz-map-row"><strong>'+esc(e.player)+'</strong> · '+esc(e.action)+' '+esc(e.item)+'<br><span class="dayz-map-muted">X '+Number((e.position||{}).x||0).toFixed(1)+', Z '+Number((e.position||{}).z||0).toFixed(1)+' · '+new Date(Number(e.recorded_at||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No builds recorded yet.</p>';
-    placementList.innerHTML=placementRows.map(e=>'<div class="dayz-map-row"><strong>'+esc(e.player)+'</strong> placed '+esc(e.item)+'<br><span class="dayz-map-muted">X '+Number((e.position||{}).x||0).toFixed(1)+', Z '+Number((e.position||{}).z||0).toFixed(1)+' · '+new Date(Number(e.recorded_at||0)*1000).toLocaleString()+'</span></div>').join('')||'<p class="dayz-map-muted">No placed items recorded yet.</p>';
-    updated.textContent='Updated '+new Date(Number(data.updated_at||Date.now()/1000)*1000).toLocaleTimeString()+' · refreshes every 30 seconds';
-  }
-  selector.addEventListener('change',()=>{selected=selector.value;draw(latestData);});
-  async function refresh(){try{const r=await fetch('/integrations/dayz/map-data',{headers:{'Accept':'application/json'},cache:'no-store'});if(!r.ok)throw new Error('Map refresh failed');draw(await r.json());}catch(e){updated.textContent='Could not refresh map data; showing the last loaded snapshot.';}}
-  refresh();setInterval(refresh,30000);
+ const viewport=document.getElementById('dayz-map-viewport'),world=document.getElementById('dayz-map-world');if(!viewport||!world)return;
+ const size=Number(world.dataset.mapSize)||15360,playersEl=document.getElementById('dayz-map-players'),routesEl=document.getElementById('dayz-map-routes'),eventsEl=document.getElementById('dayz-map-events');
+ const list=document.getElementById('dayz-player-list'),eventList=document.getElementById('dayz-event-list'),selector=document.getElementById('dayz-tracked-player'),timeline=document.getElementById('dayz-timeline');
+ const updated=document.getElementById('dayz-map-updated'),summary=document.getElementById('dayz-trail-summary'),timeLabel=document.getElementById('dayz-timeline-time'),livePill=document.getElementById('dayz-live-pill');
+ let data={positions:[],points:[]},selected='',zoom=1,panX=0,panY=0,playing=false,playTimer=null,history=[],visibleHistory=[],cursor=1,live=true,lastFetch=0;
+ function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+ function xy(x,z){return [(Number(x)/size)*100,(1-Number(z)/size)*100];}
+ function applyView(){world.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';}
+ function setZoom(v){zoom=Math.max(1,Math.min(8,v));applyView();}
+ document.getElementById('dayz-zoom-in').onclick=()=>setZoom(zoom*1.35);document.getElementById('dayz-zoom-out').onclick=()=>setZoom(zoom/1.35);document.getElementById('dayz-zoom-reset').onclick=()=>{zoom=1;panX=panY=0;applyView();};
+ let drag=null;viewport.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag={x:e.clientX,y:e.clientY,px:panX,py:panY};viewport.classList.add('dragging');viewport.setPointerCapture(e.pointerId);});
+ viewport.addEventListener('pointermove',e=>{if(drag){panX=drag.px+e.clientX-drag.x;panY=drag.py+e.clientY-drag.y;applyView();}else{const r=viewport.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*size,z=(1-(e.clientY-r.top)/r.height)*size;document.getElementById('dayz-map-coords').textContent='X '+Math.round(x)+' · Z '+Math.round(z);}});
+ viewport.addEventListener('pointerup',()=>{drag=null;viewport.classList.remove('dragging');});viewport.addEventListener('pointercancel',()=>{drag=null;viewport.classList.remove('dragging');});
+ viewport.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*(e.deltaY<0?1.12:.89));},{passive:false});
+ function filtered(){const seconds=Number(document.getElementById('dayz-history-window').value)||86400,cut=Date.now()/1000-seconds;return (data.points||[]).filter(p=>Number(p.timestamp||0)>=cut&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.z))).sort((a,b)=>Number(a.timestamp)-Number(b.timestamp));}
+ function formatTime(t){return t?new Date(t*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}):'--:--:--';}
+ function draw(){
+  visibleHistory=filtered();const route=visibleHistory.filter(p=>p.type==='activity'&&(!selected||p.player===selected));
+  const end=live?visibleHistory.length:Math.max(0,Math.min(visibleHistory.length,Math.round(cursor*visibleHistory.length)));
+  const shown=visibleHistory.slice(0,end),shownRoute=shown.filter(p=>p.type==='activity'&&(!selected||p.player===selected));
+  routesEl.replaceChildren();eventsEl.replaceChildren();playersEl.replaceChildren();
+  const groups={};shownRoute.forEach(p=>(groups[p.player||'Unknown']??=[]).push(p));
+  Object.entries(groups).forEach(([name,items])=>{if(items.length<2)return;const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');line.setAttribute('points',items.map(p=>{const q=xy(p.x,p.z);return (q[0]*10)+','+(q[1]*10)}).join(' '));if(selected&&name===selected)line.classList.add('selected');routesEl.appendChild(line);});
+  shown.filter(p=>p.type!=='activity').forEach(p=>{const q=xy(p.x,p.z),c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',q[0]*10);c.setAttribute('cy',q[1]*10);c.setAttribute('r',4.2);c.setAttribute('fill',p.type==='death'?'#bd72ee':'#f05a50');c.setAttribute('class','dayz-map-event');eventsEl.appendChild(c);});
+  (data.positions||[]).forEach(p=>{if(!Number.isFinite(Number(p.x))||!Number.isFinite(Number(p.z)))return;const q=xy(p.x,p.z),el=document.createElement('button');el.type='button';el.className='dayz-map-pin'+(p.online?'':' offline')+(p.name===selected?' selected':'');el.style.left=q[0]+'%';el.style.top=q[1]+'%';el.title=p.name+' · X '+p.x+' Y '+p.y+' Z '+p.z;el.innerHTML='<span>'+esc(p.name)+'</span>';el.onclick=()=>choose(p.name);playersEl.appendChild(el);});
+  const names=[...new Set([...(data.players||[]).map(p=>p.name),...(data.positions||[]).map(p=>p.name),...visibleHistory.filter(p=>p.type==='activity').map(p=>p.player)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const prev=selected;selector.innerHTML='<option value="">All players</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');selected=names.includes(prev)?prev:'';selector.value=selected;
+  list.innerHTML=(data.positions||[]).map(p=>'<button type="button" class="dayz-player-row '+(p.name===selected?'active':'')+'" data-player="'+esc(p.name)+'"><span class="dayz-player-status"></span><span class="dayz-player-info"><strong>'+esc(p.name)+'</strong><small>X '+Number(p.x).toFixed(0)+' · Y '+Number(p.y||0).toFixed(0)+' · Z '+Number(p.z).toFixed(0)+'</small></span><span class="dayz-player-arrow">›</span></button>').join('')||'<p class="dayz-map-muted">No player positions recorded yet.</p>';
+  list.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>choose(b.dataset.player));
+  eventList.innerHTML=shown.slice(-100).reverse().map(p=>'<div class="dayz-event-row"><strong>'+esc(p.type||'Event')+'</strong> · '+esc(p.player||p.killer||'Unknown')+(p.victim?' → '+esc(p.victim):'')+'<small>X '+Number(p.x).toFixed(0)+' · Z '+Number(p.z).toFixed(0)+' · '+new Date(Number(p.timestamp||0)*1000).toLocaleString()+'</small></div>').join('')||'<p class="dayz-map-muted">No activity in this time window.</p>';
+  document.getElementById('dayz-player-count').textContent=(data.positions||[]).length;document.getElementById('dayz-map-empty').hidden=!!(data.positions||[]).length;
+  summary.textContent=selected?route.length+' movement samples for '+selected:route.length+' movement samples · '+(data.positions||[]).length+' players with positions';
+  timeline.max=100;timeline.value=live?100:Math.round(cursor*100);timeLabel.textContent=live?'LIVE':formatTime(visibleHistory[Math.max(0,end-1)]?.timestamp);livePill.hidden=!live;
+  document.getElementById('dayz-timeline-start').textContent=visibleHistory.length?formatTime(visibleHistory[0].timestamp):'No history';document.getElementById('dayz-timeline-end').textContent=visibleHistory.length?formatTime(visibleHistory[visibleHistory.length-1].timestamp):'Now';
+ }
+ function choose(name){selected=selected===name?'':name;draw();}
+ function stop(){playing=false;if(playTimer)clearInterval(playTimer);playTimer=null;document.getElementById('dayz-play').textContent='▶';}
+ function play(){if(playing){stop();return;}if(cursor>=1)cursor=0;live=false;playing=true;document.getElementById('dayz-play').textContent='Ⅱ';playTimer=setInterval(()=>{cursor=Math.min(1,cursor+.012);live=false;draw();if(cursor>=1)stop();},250);}
+ function seek(v){stop();cursor=Number(v)/100;live=cursor>=.999;draw();}
+ document.getElementById('dayz-play').onclick=play;timeline.oninput=e=>seek(e.target.value);
+ document.getElementById('dayz-step-back').onclick=()=>seek(Math.max(0,Number(timeline.value)-2));document.getElementById('dayz-step-forward').onclick=()=>seek(Math.min(100,Number(timeline.value)+2));
+ document.getElementById('dayz-live-toggle').onclick=()=>{stop();live=true;cursor=1;draw();};
+ selector.onchange=()=>{selected=selector.value;draw();};
+ document.getElementById('dayz-history-window').onchange=()=>{live=true;cursor=1;draw();};
+ document.querySelectorAll('.dayz-sidebar-tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.dayz-sidebar-tabs button').forEach(x=>x.classList.toggle('active',x===b));document.getElementById('dayz-players-panel').hidden=b.dataset.tab!=='players';document.getElementById('dayz-events-panel').hidden=b.dataset.tab!=='events';});
+ async function refresh(){try{const r=await fetch('/integrations/dayz/map-data',{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok)throw new Error('Unavailable');data=await r.json();if(live)cursor=1;updated.textContent='Updated '+new Date(Number(data.updated_at||Date.now()/1000)*1000).toLocaleTimeString()+' · auto refresh 30s';draw();}catch(e){updated.textContent='Could not refresh map data; showing last available snapshot.';}}
+ document.getElementById('dayz-map-refresh').onclick=refresh;refresh();setInterval(refresh,30000);
 })();
 </script>
 {% endblock %}
