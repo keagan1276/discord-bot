@@ -1448,9 +1448,76 @@ async def server_restart(interaction: discord.Interaction):
 tree.add_command(server_group)
 
 
-@tree.command(name="dayz-online", description="Check whether the DayZ server is online and connected")
+@tree.command(name="dayz-online", description="Show online DayZ players and their latest locations")
 async def dayz_online(interaction: discord.Interaction):
-    await server_status(interaction)
+    if interaction.guild is None:
+        return await interaction.response.send_message(
+            "This command can only be used in the server Discord.", ephemeral=True
+        )
+
+    await interaction.response.defer(thinking=True)
+    guild_id = str(interaction.guild_id)
+    online_players = (
+        _dz_state().get("servers", {}).get(guild_id, {}).get("online_players", {}) or {}
+    )
+    positions = (
+        _dz_stats().get("servers", {}).get(guild_id, {}).get("positions", {}) or {}
+    )
+
+    if not online_players:
+        embed = discord.Embed(
+            title="🟢 DayZ Online Players",
+            description="No players are currently recorded as online.",
+            colour=discord.Colour.green(),
+            timestamp=datetime.now(timezone.utc),
+        )
+        embed.set_footer(text="Live roster from the DayZ admin-log tracker")
+        return await interaction.followup.send(embed=embed)
+
+    config = _dz_config(interaction.guild_id)
+    map_name = config.get("map_name", "Livonia")
+    entries = []
+    for guid, player in online_players.items():
+        if not isinstance(player, dict):
+            continue
+        name = discord.utils.escape_markdown(
+            str(player.get("name") or "Unknown player").strip()
+        )
+        position = positions.get(str(guid))
+        if not isinstance(position, dict):
+            position = player.get("position")
+        if isinstance(position, dict) and "x" in position and "z" in position:
+            try:
+                x = float(position["x"])
+                y = float(position.get("y", 0) or 0)
+                z = float(position["z"])
+                coords = f"X **{x:.1f}** · Y **{y:.1f}** · Z **{z:.1f}**"
+                map_url = _dz_map_url(map_name, position)
+                location = f"[{coords}]({map_url})" if map_url else coords
+            except (TypeError, ValueError):
+                location = "Location not available yet"
+        else:
+            location = "Location not available yet"
+        entries.append((name.casefold(), f"**{name}**\n{location}"))
+
+    entries.sort(key=lambda item: item[0])
+    embed = discord.Embed(
+        title=f"🟢 DayZ Online Players ({len(entries)})",
+        colour=discord.Colour.green(),
+        timestamp=datetime.now(timezone.utc),
+    )
+    if not entries:
+        embed.description = "No valid online player records are available."
+    else:
+        for index in range(0, len(entries), 5):
+            chunk = entries[index:index + 5]
+            embed.add_field(
+                name="Players" if index == 0 else "More players",
+                value="\n\n".join(item[1] for item in chunk)[:1024],
+                inline=False,
+            )
+    embed.set_footer(text="Locations are the latest coordinates recorded by the DayZ admin-log tracker.")
+    await interaction.followup.send(embed=embed)
 
 
 @tree.command(name="whereami", description="Show your linked DayZ character's exact XYZ position")
