@@ -64,6 +64,12 @@ def _position(x, z, y):
     return {"x": float(x), "z": float(z), "y": float(y)}
 
 
+def is_firework_placement(item):
+    """Recognize DayZ firework launcher placement names from ADM log text."""
+    value = re.sub(r"[^a-z0-9]", "", str(item or "").casefold())
+    return "firework" in value
+
+
 def parse_admin_log(raw):
     events = []
     positions = {}
@@ -92,6 +98,7 @@ def parse_admin_log(raw):
                 "id": _event_id(line), "type": "placement",
                 "player": group["name"], "player_guid": group["guid"],
                 "item": group["item"].strip(),
+                "is_firework": is_firework_placement(group["item"]),
                 "position": _position(group["x"], group["z"], group["y"]),
                 "raw": line,
             })
