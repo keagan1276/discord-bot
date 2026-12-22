@@ -1447,6 +1447,12 @@ async def server_restart(interaction: discord.Interaction):
 
 tree.add_command(server_group)
 
+
+@tree.command(name="dayz-online", description="Check whether the DayZ server is online and connected")
+async def dayz_online(interaction: discord.Interaction):
+    await server_status(interaction)
+
+
 @tree.command(name="whereami", description="Show your linked DayZ character's exact XYZ position")
 async def whereami(interaction: discord.Interaction, member: discord.Member = None):
     if interaction.guild is None:
