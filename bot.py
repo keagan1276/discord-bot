@@ -1566,7 +1566,7 @@ def _dz_update_damage_setting(config, setting_key, damage_enabled):
     query = urllib.parse.urlencode({
         "category": "config",
         "key": setting_key,
-        "value": "0" if damage_enabled else "1",
+        "value": "false" if damage_enabled else "true",
     })
     req = urllib.request.Request(
         f"{base}/services/{service_id}/gameservers/settings?{query}",
