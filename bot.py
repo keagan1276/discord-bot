@@ -1456,6 +1456,104 @@ async def server_restart(interaction: discord.Interaction):
 tree.add_command(server_group)
 
 
+def _dayz_nitrado_whitelist(config):
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not service_id.isdigit():
+        raise RuntimeError("Nitrado service ID is missing or invalid in the DayZ dashboard settings.")
+    return f"/services/{service_id}/gameservers/games/whitelist"
+
+
+def _dayz_whitelist_players(payload):
+    data = payload.get("data", payload) if isinstance(payload, dict) else {}
+    if not isinstance(data, dict):
+        raise RuntimeError("Nitrado returned an unexpected whitelist response.")
+    entries = data.get("whitelist")
+    if entries is None:
+        for key in ("whitelistlist", "players", "entries"):
+            if isinstance(data.get(key), list):
+                entries = data[key]
+                break
+    if not isinstance(entries, list):
+        raise RuntimeError("Nitrado responded, but its whitelist list was not in the expected format.")
+    players = []
+    for entry in entries:
+        value = entry.get("identifier") or entry.get("name") or entry.get("gamertag") if isinstance(entry, dict) else entry
+        value = str(value or "").strip()
+        if value:
+            players.append(value)
+    return sorted(set(players), key=str.casefold)
+
+
+async def _dayz_whitelist_change(interaction, gamertag, action):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
+    clean = str(gamertag).strip()
+    if not clean or len(clean) > 64 or any(ord(ch) < 32 for ch in clean):
+        return await interaction.response.send_message("Enter a valid Xbox gamertag (1–64 characters).", ephemeral=True)
+    config = _dz_config(interaction.guild_id)
+    endpoint = _dayz_nitrado_whitelist(config)
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        result = await asyncio.to_thread(
+            _dz_api, config, endpoint, "POST" if action == "add" else "DELETE",
+            {"identifier": clean},
+        )
+        status = result.get("status") if isinstance(result, dict) else None
+        if status != "success":
+            detail = result.get("message", "Nitrado did not confirm the whitelist change.") if isinstance(result, dict) else "Nitrado returned an unexpected response."
+            return await interaction.followup.send(f"❌ {detail}", ephemeral=True)
+        await interaction.followup.send(
+            f"✅ **{discord.utils.escape_markdown(clean)}** {'added to' if action == 'add' else 'removed from'} the Nitrado whitelist.",
+            ephemeral=True,
+        )
+    except Exception as error:
+        await interaction.followup.send(f"❌ Whitelist {action} failed: {str(error)[:700]}", ephemeral=True)
+
+
+@tree.command(name="whitelist-add", description="Admin only: add an Xbox gamertag to the Nitrado whitelist")
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(gamertag="Exact Xbox gamertag to allow")
+async def dayz_whitelist_add(interaction: discord.Interaction, gamertag: str):
+    await _dayz_whitelist_change(interaction, gamertag, "add")
+
+
+@tree.command(name="whitelist-remove", description="Admin only: remove an Xbox gamertag from the Nitrado whitelist")
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(gamertag="Exact Xbox gamertag to remove")
+async def dayz_whitelist_remove(interaction: discord.Interaction, gamertag: str):
+    await _dayz_whitelist_change(interaction, gamertag, "remove")
+
+
+@tree.command(name="whitelist", description="Admin only: show the current Nitrado Xbox whitelist")
+@app_commands.checks.has_permissions(administrator=True)
+async def dayz_whitelist_list(interaction: discord.Interaction):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
+    config = _dz_config(interaction.guild_id)
+    endpoint = _dayz_nitrado_whitelist(config)
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        payload = await asyncio.to_thread(_dz_api, config, endpoint)
+        players = _dayz_whitelist_players(payload)
+        if not players:
+            return await interaction.followup.send("The Nitrado whitelist is currently empty.", ephemeral=True)
+        lines = [f"• {discord.utils.escape_markdown(name)}" for name in players]
+        chunks = []
+        current = "**Nitrado Xbox whitelist** (" + str(len(players)) + ")\\n"
+        for line in lines:
+            if len(current) + len(line) + 1 > 1800:
+                chunks.append(current)
+                current = ""
+            current += line + "\\n"
+        chunks.append(current)
+        for chunk in chunks:
+            await interaction.followup.send(chunk, ephemeral=True)
+    except Exception as error:
+        await interaction.followup.send(f"❌ Could not read the Nitrado whitelist: {str(error)[:700]}", ephemeral=True)
+
+
+
+
 @tree.command(name="dayz-online", description="Show online DayZ players and their latest locations")
 async def dayz_online(interaction: discord.Interaction):
     if interaction.guild is None:
