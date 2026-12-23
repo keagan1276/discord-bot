@@ -1592,6 +1592,38 @@ def _dz_update_damage_setting(config, setting_key, damage_enabled):
     return result
 
 
+def _dz_update_gameplay_damage_setting(config, setting_key, damage_enabled):
+    """Update and verify a DayZ damage override in Nitrado cfggameplay.json."""
+    settings = config.get("json_rotator", {})
+    if not isinstance(settings, dict):
+        settings = {}
+    # Reuse the Nitrado file-browser path resolver used by the JSON shop/rotator.
+    config_path, _ = dayz_shop._resolve_remote_delivery_paths(config, settings)
+    raw = dayz_sources._api_download_file(config, config_path)
+    try:
+        gameplay = json.loads(raw)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError(f"Nitrado cfggameplay.json is not valid JSON: {exc}") from exc
+    if not isinstance(gameplay, dict):
+        raise RuntimeError("Nitrado cfggameplay.json must contain a JSON object.")
+    general = gameplay.get("GeneralData")
+    if not isinstance(general, dict):
+        raise RuntimeError("cfggameplay.json does not contain a GeneralData object; no file was changed.")
+    # DayZ stores the inverse flag: true means damage is disabled.
+    general[setting_key] = not bool(damage_enabled)
+    updated = json.dumps(gameplay, ensure_ascii=False, indent=2) + "\\n"
+    dayz_sources._api_write_file(config, config_path, updated)
+    saved = dayz_sources._api_download_file(config, config_path)
+    try:
+        verified = json.loads(saved)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError(f"Nitrado accepted the upload but the saved cfggameplay.json could not be read back: {exc}") from exc
+    saved_general = verified.get("GeneralData", {}) if isinstance(verified, dict) else {}
+    if not isinstance(saved_general, dict) or saved_general.get(setting_key) is not (not bool(damage_enabled)):
+        raise RuntimeError("Nitrado did not retain the requested GeneralData damage value.")
+    return config_path
+
+
 async def _dayz_set_damage(interaction, setting_key, label, enabled, restart):
     if interaction.guild is None:
         return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
@@ -1610,9 +1642,17 @@ async def _dayz_set_damage(interaction, setting_key, label, enabled, restart):
         if gameplay_flag is None:
             raise RuntimeError("Could not verify whether cfggameplay.json is enabled. No setting was changed.")
         if str(gameplay_flag).strip().casefold() in {"1", "true", "yes", "on"}:
-            raise RuntimeError("cfggameplay.json is enabled and overrides this setting. The GeneralData value in that file must be changed instead; I have not changed the server setting.")
-        await asyncio.to_thread(_dz_update_damage_setting, config, setting_key, bool(enabled))
-        message = f"✅ **{label} damage** set to **{'ON' if enabled else 'OFF'}** in Nitrado."
+            config_path = await asyncio.to_thread(
+                _dz_update_gameplay_damage_setting, config, setting_key, bool(enabled)
+            )
+            message = (
+                f"✅ **{label} damage** set to **{'ON' if enabled else 'OFF'}** "
+                f"in `GeneralData` in Nitrado's `cfggameplay.json` "
+                f"(`{config_path}`). The uploaded value was read back and verified."
+            )
+        else:
+            await asyncio.to_thread(_dz_update_damage_setting, config, setting_key, bool(enabled))
+            message = f"✅ **{label} damage** set to **{'ON' if enabled else 'OFF'}** in Nitrado."
         if restart:
             await asyncio.to_thread(_dz_restart_server, config)
             message += " Nitrado accepted the change and a server restart was requested."
