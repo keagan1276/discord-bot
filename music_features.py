@@ -381,7 +381,7 @@ def register_music_commands(bot):
                     ),
                     value=str(index),
                 )
-                for index, track in enumerate(tracks[:5])
+                for index, track in enumerate(tracks[:25])
             ]
             super().__init__(placeholder="Choose a song to add to the queue…", options=options)
 
@@ -425,8 +425,10 @@ def register_music_commands(bot):
             tracks = list(result or [])
             return "direct", tracks[:1]
 
-        # Search direct-streaming sources before YouTube. SoundCloud is enabled
-        # on this Lavalink node and does not depend on YouTube's challenged clients.
+        # Combine results from every configured source. Returning as soon as the
+        # first source responds hides songs that are only indexed elsewhere.
+        combined = []
+        seen = set()
         for source in ("scsearch", "jssearch", "ytsearch"):
             try:
                 result = await asyncio.wait_for(
@@ -434,14 +436,26 @@ def register_music_commands(bot):
                     timeout=SEARCH_TIMEOUT,
                 )
                 items = list(result.tracks) if isinstance(result, wavelink.Playlist) else list(result or [])
-                if items:
-                    log.info("Music search found %s results using %s", len(items), source)
-                    return "search", items[:5]
+                for track in items:
+                    identifier = getattr(track, "identifier", None)
+                    key = (str(identifier).casefold() if identifier else
+                           (_title(getattr(track, "title", "")).casefold(),
+                            _title(getattr(track, "author", "")).casefold()))
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    combined.append(track)
+                    if len(combined) >= 25:
+                        break
+                log.info("Music search found %s results using %s (combined total %s)",
+                         len(items), source, len(combined))
+                if len(combined) >= 25:
+                    break
             except asyncio.TimeoutError:
                 log.warning("Music search timed out using %s", source)
             except Exception:
                 log.exception("Music search failed using %s", source)
-        return "search", []
+        return "search", combined
 
     @bot.tree.command(name="join", description="Join the voice channel you're currently in")
     async def music_join(interaction: discord.Interaction):
