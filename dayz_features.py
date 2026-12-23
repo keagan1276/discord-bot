@@ -663,11 +663,11 @@ def register_dayz_commands(bot):
             await reply(interaction, "Radar not found.")
             return None
         if not _can_manage_radar_ignore(interaction, record, member):
-            await reply(interaction, "Only admins, or that radar's faction leader/co-leader managing their own faction members, can use this ignore list.")
+            await reply(interaction, "Only admins, the radar's assigned solo/duo players, or its faction leader/co-leader can use this ignore list.")
             return None
         return record
 
-    @zone_ignore.command(name="add", description="Add a faction member to a radar's ignore list")
+    @zone_ignore.command(name="add", description="Add a member to a radar's ignore list")
     async def zone_ignore_add_nested(interaction: discord.Interaction, name: str, member: discord.Member):
         if await _radar_ignore_record(interaction, name, member) is None:
             return
@@ -683,7 +683,7 @@ def register_dayz_commands(bot):
             return await reply(interaction, "Radar not found.")
         await reply(interaction, f"Added {member.mention} to **{name}**'s radar ignore list.")
 
-    @zone_ignore.command(name="remove", description="Remove a faction member from a radar's ignore list")
+    @zone_ignore.command(name="remove", description="Remove a member from a radar's ignore list")
     async def zone_ignore_remove_nested(interaction: discord.Interaction, name: str, member: discord.Member):
         if await _radar_ignore_record(interaction, name, member) is None:
             return
