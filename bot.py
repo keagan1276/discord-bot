@@ -1499,11 +1499,32 @@ def _dayz_whitelist_change_api(config, gamertag, action):
     updated = sorted(current_by_case.values(), key=str.casefold)
     settings_endpoint = endpoint + "/settings"
     value = "\r\n".join(updated)
-    result = _dz_api(config, settings_endpoint, "POST", {
+    token = str(config.get("nitrado_api_token", "")).strip()
+    base = str(config.get("nitrado_api_base", "https://api.nitrado.net")).rstrip("/")
+    query = urllib.parse.urlencode({
         "category": "general",
         "key": "whitelist",
         "value": value,
     })
+    req = urllib.request.Request(
+        f"{base}{settings_endpoint}?{query}",
+        data=None,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "User-Agent": "PiratesBot-DayZ/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            raw = response.read().decode("utf-8", errors="replace")
+            result = json.loads(raw) if raw.strip() else {}
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        raise RuntimeError(f"Nitrado API returned HTTP {exc.code}: {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Could not reach Nitrado: {exc.reason}") from exc
     if isinstance(result, dict) and str(result.get("status", "")).casefold() not in {"success", "ok"}:
         raise RuntimeError(str(result.get("message") or "Nitrado did not confirm the whitelist update.")[:300])
     verified = _dayz_whitelist_players(_dz_api(config, endpoint))
