@@ -1,0 +1,27 @@
+{% extends "dayz/base.html" %}
+{% block dayz_title %}Xbox Whitelist{% endblock %}
+{% block dayz_content %}
+<section class="integration-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+    <div><h2>🛡️ Xbox / Nitrado whitelist</h2><p>Changes are sent to the Nitrado gameserver API for the currently selected DayZ server profile.</p></div>
+    <div class="stat-card"><strong>{{ whitelist_total }}</strong><span>Whitelisted gamertags</span></div>
+  </div>
+  {% if whitelist_error %}<div class="alert warning" role="status">{{ whitelist_error }}</div>{% endif %}
+  <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:18px 0">
+    <label style="display:grid;gap:6px;min-width:min(100%,280px);flex:1">Xbox gamertag
+      <input name="gamertag" maxlength="64" required autocomplete="off" placeholder="Exact Xbox gamertag">
+    </label>
+    <button class="btn btn-primary" type="submit" name="action" value="add">Add to Nitrado whitelist</button>
+  </form>
+  {% if whitelist %}
+  <div class="table-wrap"><table class="data-table" id="whitelist-table"><thead><tr><th>Xbox gamertag</th><th>Action</th></tr></thead><tbody>
+    {% for gamertag in whitelist %}
+    <tr><td><strong>{{ gamertag }}</strong></td><td><form method="post" onsubmit="return confirm('Remove {{ gamertag|e }} from the Nitrado whitelist?')"><input type="hidden" name="gamertag" value="{{ gamertag }}"><button class="btn btn-danger" type="submit" name="action" value="remove">Remove</button></form></td></tr>
+    {% endfor %}
+  </tbody></table></div>
+  {% elif not whitelist_error %}
+    <p>The Nitrado API returned an empty whitelist.</p>
+  {% endif %}
+  <p class="integration-help">Nitrado must confirm each add or removal. Changes may require a server restart before they affect who can join. This page does not alter the banlist.</p>
+</section>
+{% endblock %}
