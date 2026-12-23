@@ -1078,23 +1078,32 @@ def _dz_servers():
     return servers if isinstance(servers, dict) else {}
 
 
-def _dz_api(config, path):
-    """Call the Nitrado API using the token saved for this Discord server."""
+def _dz_api(config, path, method="GET", params=None):
+    """Call Nitrado's API using the credentials saved for this DayZ server."""
     token = str(config.get("nitrado_api_token", "")).strip()
     if not token:
         raise RuntimeError("Nitrado API token is not configured.")
     base = str(config.get("nitrado_api_base", "https://api.nitrado.net")).rstrip("/")
-    request = urllib.request.Request(
-        f"{base}{path}",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/json",
-            "User-Agent": "PiratesBot-DayZ/1.0",
-        },
-    )
+    method = str(method or "GET").upper()
+    params = params or {}
+    url = f"{base}{path}"
+    body = None
+    if params and method == "GET":
+        url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+    elif params:
+        body = urllib.parse.urlencode(params).encode("utf-8")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "User-Agent": "PiratesBot-DayZ/1.0",
+    }
+    if body is not None:
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            return json.loads(response.read().decode("utf-8", errors="replace"))
+        with urllib.request.urlopen(req, timeout=20) as response:
+            raw = response.read().decode("utf-8", errors="replace")
+            return json.loads(raw) if raw.strip() else {}
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:500]
         raise RuntimeError(f"Nitrado API returned HTTP {exc.code}: {detail}") from exc
@@ -3554,6 +3563,101 @@ def dashboard_dayz_rotator_files(guild_id):
         return jsonify({"ok": True, "files": dayz_rotator.list_uploaded_json_files(guild_id)})
     except Exception as error:
         return jsonify({"ok": False, "error": str(error)[:500], "files": []}), 500
+
+
+@app.route("/api/dashboard/dayz/<guild_id>/factions", methods=["GET"])
+def dashboard_dayz_factions(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid Discord server"}), 400
+    state = dayz_features.guild_data(guild_id)
+    guild = bot.get_guild(int(guild_id))
+    result = []
+    for key, faction in (state.get("factions", {}) or {}).items():
+        if not isinstance(faction, dict):
+            continue
+        leader_id = str(faction.get("leader_id", ""))
+        co_leader_id = str(faction.get("co_leader_id") or "")
+        member_ids = list(dict.fromkeys(
+            [value for value in [leader_id, co_leader_id, *faction.get("members", [])] if str(value).isdigit()]
+        ))
+        members = []
+        for member_id in member_ids:
+            member = guild.get_member(int(member_id)) if guild else None
+            role = "Leader" if member_id == leader_id else ("Officer" if member_id == co_leader_id else "Member")
+            members.append({
+                "id": member_id,
+                "name": member.display_name if member else f"Discord user {member_id[-4:]}",
+                "username": str(member) if member else member_id,
+                "role": role,
+            })
+        result.append({
+            "key": str(key),
+            "name": str(faction.get("name") or key),
+            "flag": str(faction.get("flag") or ""),
+            "motto": str(faction.get("motto") or ""),
+            "leader_id": leader_id,
+            "co_leader_id": co_leader_id,
+            "members": members,
+            "member_count": len(member_ids),
+            "balance": int(faction.get("balance", 0) or 0),
+            "wins": len(faction.get("wins", []) or []),
+            "role_id": str(faction.get("role_id") or ""),
+        })
+    result.sort(key=lambda item: item["name"].casefold())
+    return jsonify({"ok": True, "factions": result, "total": len(result)})
+
+
+@app.route("/api/dashboard/dayz/<guild_id>/whitelist", methods=["GET", "POST"])
+def dashboard_dayz_whitelist(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid Discord server"}), 400
+    profile_id = str(request.args.get("dayz_server_id", "")).strip() or None
+    config = _dz_config(guild_id, profile_id)
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not service_id.isdigit():
+        return jsonify({"ok": False, "error": "Enter a valid Nitrado service ID in the selected DayZ connection."}), 400
+    endpoint = f"/services/{service_id}/gameservers/games/whitelist"
+    try:
+        if request.method == "GET":
+            payload = _dz_api(config, endpoint)
+            data = payload.get("data", payload) if isinstance(payload, dict) else payload
+            entries = None
+            if isinstance(data, list):
+                entries = data
+            elif isinstance(data, dict):
+                for key in ("whitelist", "whitelistlist", "players", "entries"):
+                    if isinstance(data.get(key), list):
+                        entries = data[key]
+                        break
+            if entries is None:
+                return jsonify({"ok": False, "error": "Nitrado responded, but its whitelist list was not in the expected format. No local list has been substituted."}), 502
+            players = []
+            for entry in entries:
+                if isinstance(entry, dict):
+                    name = str(entry.get("identifier") or entry.get("gamertag") or entry.get("name") or "").strip()
+                else:
+                    name = str(entry).strip()
+                if name:
+                    players.append(name)
+            return jsonify({"ok": True, "whitelist": sorted(set(players), key=str.casefold), "total": len(set(players))})
+        body = request.get_json(silent=True) or {}
+        action = str(body.get("action", "")).strip().lower()
+        gamertag = str(body.get("gamertag", "")).strip()
+        if action not in {"add", "remove"}:
+            return jsonify({"ok": False, "error": "Choose add or remove."}), 400
+        if not gamertag or len(gamertag) > 64 or any(ord(ch) < 32 for ch in gamertag):
+            return jsonify({"ok": False, "error": "Enter a valid Xbox gamertag (1–64 characters)."}), 400
+        result = _dz_api(config, endpoint, method="POST" if action == "add" else "DELETE", params={"identifier": gamertag})
+        if not isinstance(result, dict) or str(result.get("status", "")).casefold() != "success":
+            detail = result.get("message", "Nitrado did not confirm the whitelist change.") if isinstance(result, dict) else "Nitrado returned an unexpected response."
+            return jsonify({"ok": False, "error": str(detail)[:300]}), 502
+        return jsonify({"ok": True, "message": f"{gamertag} {'added to' if action == 'add' else 'removed from'} the Nitrado whitelist."})
+    except Exception as error:
+        return jsonify({"ok": False, "error": str(error)[:500]}), 502
 
 
 @app.route("/api/dashboard/dayz/<guild_id>/linked-accounts", methods=["GET"])
