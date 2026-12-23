@@ -400,7 +400,7 @@ async def process_zone_activity_event(bot, guild_id, event, map_name="Livonia"):
             continue
 
 async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
-    """Send embedded entry/exit alerts for each configured radar, honoring its ignore list."""
+    """Process newly observed ADM coordinates and alert on radar boundary crossings."""
     if not positions:
         return
     g = guild_data(guild_id)
@@ -418,7 +418,6 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
         channel = guild.get_channel(int(zone["channel_id"]))
         if not isinstance(channel, discord.TextChannel):
             continue
-        baseline = not zone.get("baseline_initialized", False)
         for guid, player in positions.items():
             if _radar_player_is_ignored(g, zone, player, guid):
                 continue
@@ -428,37 +427,31 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
             except (KeyError, TypeError, ValueError):
                 continue
             state_key = f"{key}:{guid}"
+            had_previous_sample = state_key in presence
             was_inside = bool(presence.get(state_key, False))
             presence[state_key] = inside
             changed = True
-            if baseline or inside == was_inside:
+
+            # First fresh sample inside a radar is reported rather than silently
+            # suppressed by a one-time baseline.
+            if inside == was_inside and (had_previous_sample or not inside):
                 continue
-            y = float(player.get("y", 0))
-            position = {"x": x, "y": y, "z": z}
-            entered = inside
+
+            position = {"x": x, "y": float(player.get("y", 0)), "z": z}
+            event_label = "Player entered radar zone" if inside else "Player left radar zone"
             embed = _radar_embed(
-                zone,
-                player.get("name", "Unknown player"),
-                "Player entered radar zone" if entered else "Player left radar zone",
-                position,
-                map_name,
-                discord.Colour.green() if entered else discord.Colour.orange(),
+                zone, player.get("name", "Unknown player"), event_label,
+                position, map_name,
+                discord.Colour.green() if inside else discord.Colour.orange(),
             )
             try:
                 await channel.send(embed=embed)
-            except discord.HTTPException:
-                continue
-        if baseline:
-            zone["baseline_initialized"] = True
-            changed = True
+            except discord.HTTPException as error:
+                print(f"DayZ radar alert failed for zone {zone.get('name', key)}: {error}")
 
     if changed:
         def save(current):
             current["zone_presence"] = presence
-            for key, zone in radars:
-                stored = current.get("zones", {}).get(key)
-                if stored is not None and zone.get("baseline_initialized"):
-                    stored["baseline_initialized"] = True
         _mutate(guild_id, save)
 
 def record_playtime(guild_id, event):
