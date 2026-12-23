@@ -113,6 +113,30 @@ def _faction_for(guild, user_id):
     return None, None
 
 
+def _can_manage_radar_ignore(interaction, zone, member=None):
+    """Admins manage any radar; faction leaders/co-leaders manage their own faction's radar."""
+    if _admin(interaction):
+        return True
+    if not interaction.guild or not zone or zone.get("type") != "radar":
+        return False
+    _key, faction = _faction_for(guild_data(interaction.guild_id), interaction.user.id)
+    if not faction or str(interaction.user.id) not in {
+        str(faction.get("leader_id")), str(faction.get("co_leader_id") or "")
+    }:
+        return False
+    if str(zone.get("faction_role_id") or "") != str(faction.get("role_id") or ""):
+        return False
+    if member is not None:
+        faction_members = {
+            str(faction.get("leader_id", "")),
+            str(faction.get("co_leader_id") or ""),
+            *[str(value) for value in faction.get("members", [])],
+        }
+        if str(member.id) not in faction_members:
+            return False
+    return True
+
+
 def _heatmap_point(kind, position, **details):
     if not isinstance(position, dict):
         return None
@@ -629,78 +653,93 @@ def register_dayz_commands(bot):
         suffix = " This is saved as a policy switch; automatic enforcement requires a verified placement event in the Nitrado log." if enabled else ""
         await reply(interaction, f"Automatic bans for **{name}** are {'ON' if enabled else 'OFF'}.{suffix}")
 
-    zone_ignore = app_commands.Group(name="ignore", description="Manage a zone's independent ignore list")
+    zone_ignore = app_commands.Group(name="ignore", description="Manage a radar's ignore list")
 
-    @zone_ignore.command(name="add", description="Add a member to this zone's ignore list")
+    async def _radar_ignore_record(interaction, name, member=None):
+        record = _zone(guild_data(interaction.guild_id), name)
+        if not record or record.get("type") != "radar":
+            await reply(interaction, "Radar not found.")
+            return None
+        if not _can_manage_radar_ignore(interaction, record, member):
+            await reply(interaction, "Only admins, or that radar's faction leader/co-leader managing their own faction members, can use this ignore list.")
+            return None
+        return record
+
+    @zone_ignore.command(name="add", description="Add a faction member to a radar's ignore list")
     async def zone_ignore_add_nested(interaction: discord.Interaction, name: str, member: discord.Member):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can manage zone exemptions.")
+        if await _radar_ignore_record(interaction, name, member) is None:
+            return
         def apply(g):
             z = _zone(g, name)
-            if not z: return False
-            if str(member.id) not in z.setdefault("ignore", []): z["ignore"].append(str(member.id))
+            if not z or z.get("type") != "radar": return False
+            ignored = [str(value) for value in z.setdefault("ignore", [])]
+            if str(member.id) not in ignored:
+                ignored.append(str(member.id))
+            z["ignore"] = ignored
             return True
         if not _mutate(interaction.guild_id, apply):
-            return await reply(interaction, "Zone not found.")
-        await reply(interaction, f"Added {member.mention} to **{name}**'s ignore list.")
+            return await reply(interaction, "Radar not found.")
+        await reply(interaction, f"Added {member.mention} to **{name}**'s radar ignore list.")
 
-    @zone_ignore.command(name="remove", description="Remove a member from this zone's ignore list")
+    @zone_ignore.command(name="remove", description="Remove a faction member from a radar's ignore list")
     async def zone_ignore_remove_nested(interaction: discord.Interaction, name: str, member: discord.Member):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can manage zone exemptions.")
+        if await _radar_ignore_record(interaction, name, member) is None:
+            return
         def apply(g):
             z = _zone(g, name)
-            if not z: return False
-            z["ignore"] = [v for v in z.get("ignore", []) if v != str(member.id)]
+            if not z or z.get("type") != "radar": return False
+            z["ignore"] = [str(value) for value in z.get("ignore", []) if str(value) != str(member.id)]
             return True
         if not _mutate(interaction.guild_id, apply):
-            return await reply(interaction, "Zone not found.")
-        await reply(interaction, f"Removed {member.mention} from **{name}**'s ignore list.")
+            return await reply(interaction, "Radar not found.")
+        await reply(interaction, f"Removed {member.mention} from **{name}**'s radar ignore list.")
 
-    @zone_ignore.command(name="list", description="View this zone's ignore list")
+    @zone_ignore.command(name="list", description="View a radar's ignore list")
     async def zone_ignore_list_nested(interaction: discord.Interaction, name: str):
-        z = _zone(guild_data(interaction.guild_id), name)
-        if not z:
-            return await reply(interaction, "Zone not found.")
+        z = await _radar_ignore_record(interaction, name)
+        if z is None:
+            return
         members = [f"<@{uid}>" for uid in z.get("ignore", [])]
-        await reply(interaction, f"**{z['name']} ignore list**\n" + ("\n".join(members) if members else "No ignored members."))
+        await reply(interaction, f"**{z['name']} radar ignore list**\\n" + ("\\n".join(members) if members else "No ignored members."))
 
     zone.add_command(zone_ignore)
 
-    @zone.command(name="ignore-add", description="Exempt a member from one zone")
+    @zone.command(name="ignore-add", description="Add a faction member to a radar's ignore list")
     async def zone_ignore_add(interaction: discord.Interaction, name: str, member: discord.Member):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can manage zone exemptions.")
+        if await _radar_ignore_record(interaction, name, member) is None:
+            return
         def apply(g):
             z = _zone(g, name)
-            if not z: return False
-            if str(member.id) not in z.setdefault("ignore", []):
-                z["ignore"].append(str(member.id))
+            if not z or z.get("type") != "radar": return False
+            ignored = [str(value) for value in z.setdefault("ignore", [])]
+            if str(member.id) not in ignored:
+                ignored.append(str(member.id))
+            z["ignore"] = ignored
             return True
         if not _mutate(interaction.guild_id, apply):
-            return await reply(interaction, "Zone not found.")
-        await reply(interaction, f"Added {member.mention} to **{name}**'s ignore list.")
+            return await reply(interaction, "Radar not found.")
+        await reply(interaction, f"Added {member.mention} to **{name}**'s radar ignore list.")
 
-    @zone.command(name="ignore-remove", description="Remove a member from one zone's ignore list")
+    @zone.command(name="ignore-remove", description="Remove a faction member from a radar's ignore list")
     async def zone_ignore_remove(interaction: discord.Interaction, name: str, member: discord.Member):
-        if not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can manage zone exemptions.")
+        if await _radar_ignore_record(interaction, name, member) is None:
+            return
         def apply(g):
             z = _zone(g, name)
-            if not z: return False
-            z["ignore"] = [v for v in z.setdefault("ignore", []) if v != str(member.id)]
+            if not z or z.get("type") != "radar": return False
+            z["ignore"] = [str(value) for value in z.get("ignore", []) if str(value) != str(member.id)]
             return True
         if not _mutate(interaction.guild_id, apply):
-            return await reply(interaction, "Zone not found.")
-        await reply(interaction, f"Removed {member.mention} from **{name}**'s ignore list.")
+            return await reply(interaction, "Radar not found.")
+        await reply(interaction, f"Removed {member.mention} from **{name}**'s radar ignore list.")
 
-    @zone.command(name="ignore-list", description="View a zone's ignore list")
+    @zone.command(name="ignore-list", description="View a radar's ignore list")
     async def zone_ignore_list(interaction: discord.Interaction, name: str):
-        z = _zone(guild_data(interaction.guild_id), name)
-        if not z:
-            return await reply(interaction, "Zone not found.")
+        z = await _radar_ignore_record(interaction, name)
+        if z is None:
+            return
         members = [f"<@{uid}>" for uid in z.get("ignore", [])]
-        await reply(interaction, f"**{z['name']} ignore list**\n" + ("\n".join(members) if members else "No ignored members."))
+        await reply(interaction, f"**{z['name']} radar ignore list**\\n" + ("\\n".join(members) if members else "No ignored members."))
 
     # Simple radar setup: one radar, one channel, one audience.
     @radar.command(name="create", description="Create a private faction, admin, or public radar")
