@@ -4454,7 +4454,7 @@ def dayz_whitelist():
     profile_id = str(settings.get("dayz_server_id", "")).strip()
     api_path = f"/api/dashboard/dayz/{gid}/whitelist"
     if profile_id:
-        api_path += "?" + urllib.parse.urlencode({"dayz_server_id": profile_id})
+        api_path += "?" + urlencode({"dayz_server_id": profile_id})
     if request.method == "POST":
         result = bot_api_post(api_path, {
             "action": request.form.get("action", ""),
