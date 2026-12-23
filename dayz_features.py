@@ -792,6 +792,7 @@ def register_dayz_commands(bot):
                 "visibility": audience.value,
                 "faction_role_id": str(faction_role.id) if audience.value == "faction" else None,
                 "ignore": [],
+                "ban_rules": {"build": False, "place": False, "logout": False, "entry": False},
                 "baseline_initialized": False,
             }
             g.setdefault("zone_presence", {})
@@ -803,6 +804,38 @@ def register_dayz_commands(bot):
             f"Radius: **{radius}m**. It detects all players, regardless of faction."
         )
 
+    @radar.command(name="ban", description="Toggle a ban rule for an admin-only radar")
+    @app_commands.choices(event=[
+        app_commands.Choice(name="Ban on build", value="build"),
+        app_commands.Choice(name="Ban on place", value="place"),
+        app_commands.Choice(name="Ban on logout", value="logout"),
+        app_commands.Choice(name="Ban on entry", value="entry"),
+    ])
+    @app_commands.describe(name="Name of the admin-only radar", event="Which event should trigger the ban rule", enabled="Turn this rule ON or OFF")
+    async def radar_ban(interaction: discord.Interaction, name: str, event: app_commands.Choice[str], enabled: bool):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can change radar ban settings.")
+        key = name.strip().casefold()
+        def apply(g):
+            zone_record = g.get("zones", {}).get(key)
+            if not zone_record or zone_record.get("type") != "radar":
+                return "not_found"
+            if zone_record.get("visibility") != "admin":
+                return "admin_only"
+            rules = zone_record.setdefault("ban_rules", {})
+            for rule in ("build", "place", "logout", "entry"):
+                rules.setdefault(rule, False)
+            rules[event.value] = bool(enabled)
+            return dict(rules)
+        result = _mutate(interaction.guild_id, apply)
+        if result == "not_found":
+            return await reply(interaction, "Admin radar not found.")
+        if result == "admin_only":
+            return await reply(interaction, "Ban rules can only be configured on an Admins-only radar.")
+        labels = (("build", "Build"), ("place", "Place"), ("logout", "Logout"), ("entry", "Entry"))
+        states = " | ".join(label + ": " + ("ON" if result.get(rule) else "OFF") for rule, label in labels)
+        status = "ON" if enabled else "OFF"
+        await reply(interaction, "Saved " + event.name + " as " + status + " for " + name + ".\n" + states + "\nSafety: this stores the rule only. It does not submit an Xbox ban to Nitrado; automatic enforcement remains disabled until the console ban-list API and player identity are verified.")
     @radar.command(name="list", description="List all configured radars")
     async def radar_list(interaction: discord.Interaction):
         records = [
