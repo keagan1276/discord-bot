@@ -6591,13 +6591,33 @@ async def create_dashboard_ticket(interaction: discord.Interaction, option_index
             manage_channels=True, manage_messages=True,
         )
 
-    staff_role_id = str(option.get("staff_role_id") or ticket_data.get("staff_role_id") or "").strip()
-    staff_role = guild.get_role(int(staff_role_id)) if staff_role_id.isdigit() else None
-    if staff_role is not None:
-        overwrites[staff_role] = discord.PermissionOverwrite(
-            view_channel=True, send_messages=True, read_message_history=True,
-            manage_messages=True,
-        )
+    # Support multiple ticket staff roles while remaining compatible with
+    # older dashboard configurations that saved a single staff_role_id.
+    configured_staff_role_ids = []
+    for source in (ticket_data, option):
+        role_ids = source.get("staff_role_ids", [])
+        if isinstance(role_ids, (str, int)):
+            role_ids = [role_ids]
+        if isinstance(role_ids, (list, tuple, set)):
+            configured_staff_role_ids.extend(role_ids)
+        legacy_role_id = source.get("staff_role_id")
+        if legacy_role_id:
+            configured_staff_role_ids.append(legacy_role_id)
+
+    staff_roles = []
+    seen_staff_role_ids = set()
+    for raw_role_id in configured_staff_role_ids:
+        role_id = str(raw_role_id or "").strip()
+        if not role_id.isdigit() or role_id in seen_staff_role_ids:
+            continue
+        seen_staff_role_ids.add(role_id)
+        role = guild.get_role(int(role_id))
+        if role is not None:
+            staff_roles.append(role)
+            overwrites[role] = discord.PermissionOverwrite(
+                view_channel=True, send_messages=True, read_message_history=True,
+                manage_messages=True,
+            )
 
     prefix = clean_ticket_channel_name(option.get("channel_prefix") or option.get("name") or "ticket")
     channel_name = clean_ticket_channel_name(f"{prefix}-{user.display_name}")
@@ -6624,8 +6644,7 @@ async def create_dashboard_ticket(interaction: discord.Interaction, option_index
     embed.set_footer(text="Use the button below when the ticket is resolved.")
 
     mentions = [user.mention]
-    if staff_role is not None:
-        mentions.append(staff_role.mention)
+    mentions.extend(role.mention for role in staff_roles)
     await channel.send(content=" ".join(mentions), embed=embed, view=CloseTicketView())
     await interaction.response.send_message(
         f"✅ Your ticket was created: {channel.mention}", ephemeral=True
