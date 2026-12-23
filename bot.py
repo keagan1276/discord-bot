@@ -1456,25 +1456,27 @@ async def server_restart(interaction: discord.Interaction):
 tree.add_command(server_group)
 
 
-def _dayz_nitrado_whitelist(config):
+def _dayz_nitrado_settings(config):
     service_id = str(config.get("nitrado_service_id", "")).strip()
     if not service_id.isdigit():
         raise RuntimeError("Nitrado service ID is missing or invalid in the DayZ dashboard settings.")
-    return f"/services/{service_id}/gameservers/games/whitelist"
+    return f"/services/{service_id}/gameservers"
 
 
 def _dayz_whitelist_players(payload):
     data = payload.get("data", payload) if isinstance(payload, dict) else {}
-    if not isinstance(data, dict):
-        raise RuntimeError("Nitrado returned an unexpected whitelist response.")
-    entries = data.get("whitelist")
-    if entries is None:
-        for key in ("whitelistlist", "players", "entries"):
-            if isinstance(data.get(key), list):
-                entries = data[key]
-                break
-    if not isinstance(entries, list):
-        raise RuntimeError("Nitrado responded, but its whitelist list was not in the expected format.")
+    game_server = data.get("gameserver", {}) if isinstance(data, dict) else {}
+    settings = game_server.get("settings", {}) if isinstance(game_server, dict) else {}
+    general = settings.get("general", {}) if isinstance(settings, dict) else {}
+    raw = general.get("whitelist") if isinstance(general, dict) else None
+    if raw is None and isinstance(data, dict):
+        raw = data.get("whitelist")
+    if isinstance(raw, list):
+        entries = raw
+    elif isinstance(raw, str):
+        entries = raw.replace("\\r\\n", "\\n").replace("\\r", "\\n").split("\\n")
+    else:
+        raise RuntimeError("Nitrado did not return the General > Whitelisted Players setting.")
     players = []
     for entry in entries:
         value = entry.get("identifier") or entry.get("name") or entry.get("gamertag") if isinstance(entry, dict) else entry
@@ -1482,6 +1484,33 @@ def _dayz_whitelist_players(payload):
         if value:
             players.append(value)
     return sorted(set(players), key=str.casefold)
+
+
+def _dayz_whitelist_change_api(config, gamertag, action):
+    endpoint = _dayz_nitrado_settings(config)
+    current_payload = _dz_api(config, endpoint)
+    current = _dayz_whitelist_players(current_payload)
+    current_by_case = {name.casefold(): name for name in current}
+    key = gamertag.casefold()
+    if action == "add":
+        current_by_case[key] = gamertag
+    else:
+        current_by_case.pop(key, None)
+    updated = sorted(current_by_case.values(), key=str.casefold)
+    settings_endpoint = endpoint + "/settings"
+    value = "\\r\\n".join(updated)
+    result = _dz_api(config, settings_endpoint, "POST", {
+        "category": "general",
+        "key": "whitelist",
+        "value": value,
+    })
+    if isinstance(result, dict) and str(result.get("status", "")).casefold() not in {"success", "ok"}:
+        raise RuntimeError(str(result.get("message") or "Nitrado did not confirm the whitelist update.")[:300])
+    verified = _dayz_whitelist_players(_dz_api(config, endpoint))
+    verified_by_case = {name.casefold() for name in verified}
+    if (key in verified_by_case) != (action == "add"):
+        raise RuntimeError("Nitrado accepted the request but the saved whitelist could not be verified.")
+    return verified
 
 
 async def _dayz_whitelist_change(interaction, gamertag, action):
@@ -1494,14 +1523,7 @@ async def _dayz_whitelist_change(interaction, gamertag, action):
     endpoint = _dayz_nitrado_whitelist(config)
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
-        result = await asyncio.to_thread(
-            _dz_api, config, endpoint, "POST" if action == "add" else "DELETE",
-            {"identifier": clean},
-        )
-        status = result.get("status") if isinstance(result, dict) else None
-        if status != "success":
-            detail = result.get("message", "Nitrado did not confirm the whitelist change.") if isinstance(result, dict) else "Nitrado returned an unexpected response."
-            return await interaction.followup.send(f"❌ {detail}", ephemeral=True)
+        await asyncio.to_thread(_dayz_whitelist_change_api, config, clean, action)
         await interaction.followup.send(
             f"✅ **{discord.utils.escape_markdown(clean)}** {'added to' if action == 'add' else 'removed from'} the Nitrado whitelist.",
             ephemeral=True,
@@ -1530,7 +1552,7 @@ async def dayz_whitelist_list(interaction: discord.Interaction):
     if interaction.guild is None:
         return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
     config = _dz_config(interaction.guild_id)
-    endpoint = _dayz_nitrado_whitelist(config)
+    endpoint = _dayz_nitrado_settings(config)
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
         payload = await asyncio.to_thread(_dz_api, config, endpoint)
@@ -3818,30 +3840,12 @@ def dashboard_dayz_whitelist(guild_id):
     service_id = str(config.get("nitrado_service_id", "")).strip()
     if not service_id.isdigit():
         return jsonify({"ok": False, "error": "Enter a valid Nitrado service ID in the selected DayZ connection."}), 400
-    endpoint = f"/services/{service_id}/gameservers/games/whitelist"
+    endpoint = f"/services/{service_id}/gameservers"
     try:
         if request.method == "GET":
             payload = _dz_api(config, endpoint)
-            data = payload.get("data", payload) if isinstance(payload, dict) else payload
-            entries = None
-            if isinstance(data, list):
-                entries = data
-            elif isinstance(data, dict):
-                for key in ("whitelist", "whitelistlist", "players", "entries"):
-                    if isinstance(data.get(key), list):
-                        entries = data[key]
-                        break
-            if entries is None:
-                return jsonify({"ok": False, "error": "Nitrado responded, but its whitelist list was not in the expected format. No local list has been substituted."}), 502
-            players = []
-            for entry in entries:
-                if isinstance(entry, dict):
-                    name = str(entry.get("identifier") or entry.get("gamertag") or entry.get("name") or "").strip()
-                else:
-                    name = str(entry).strip()
-                if name:
-                    players.append(name)
-            return jsonify({"ok": True, "whitelist": sorted(set(players), key=str.casefold), "total": len(set(players))})
+            players = _dayz_whitelist_players(payload)
+            return jsonify({"ok": True, "whitelist": players, "total": len(players)})
         body = request.get_json(silent=True) or {}
         action = str(body.get("action", "")).strip().lower()
         gamertag = str(body.get("gamertag", "")).strip()
@@ -3849,11 +3853,8 @@ def dashboard_dayz_whitelist(guild_id):
             return jsonify({"ok": False, "error": "Choose add or remove."}), 400
         if not gamertag or len(gamertag) > 64 or any(ord(ch) < 32 for ch in gamertag):
             return jsonify({"ok": False, "error": "Enter a valid Xbox gamertag (1–64 characters)."}), 400
-        result = _dz_api(config, endpoint, method="POST" if action == "add" else "DELETE", params={"identifier": gamertag})
-        if not isinstance(result, dict) or str(result.get("status", "")).casefold() != "success":
-            detail = result.get("message", "Nitrado did not confirm the whitelist change.") if isinstance(result, dict) else "Nitrado returned an unexpected response."
-            return jsonify({"ok": False, "error": str(detail)[:300]}), 502
-        return jsonify({"ok": True, "message": f"{gamertag} {'added to' if action == 'add' else 'removed from'} the Nitrado whitelist."})
+        updated = _dayz_whitelist_change_api(config, gamertag, action)
+        return jsonify({"ok": True, "whitelist": updated, "total": len(updated), "message": f"{gamertag} {'added to' if action == 'add' else 'removed from'} the Nitrado whitelist."})
     except Exception as error:
         return jsonify({"ok": False, "error": str(error)[:500]}), 502
 
