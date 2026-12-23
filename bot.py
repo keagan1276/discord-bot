@@ -7848,6 +7848,56 @@ class TicketDropdownView(discord.ui.View):
         self.add_item(TicketDropdown(self.guild_id))
 
 
+async def build_ticket_transcript(channel: discord.TextChannel) -> bytes:
+    """Build a readable plain-text transcript before a ticket is closed."""
+    lines = [
+        f"Ticket transcript: #{channel.name}",
+        f"Server: {channel.guild.name} ({channel.guild.id})",
+        f"Channel ID: {channel.id}",
+        f"Generated: {discord.utils.utcnow().isoformat()}",
+        "=" * 72,
+        "",
+    ]
+    async for message in channel.history(limit=None, oldest_first=True):
+        timestamp = message.created_at.strftime("%Y-%m-%d %H:%M:%S UTC")
+        author = f"{message.author} ({message.author.id})"
+        lines.append(f"[{timestamp}] {author}")
+        if message.content:
+            lines.append(message.content)
+        for attachment in message.attachments:
+            lines.append(f"Attachment: {attachment.filename} — {attachment.url}")
+        for embed in message.embeds:
+            if embed.title:
+                lines.append(f"Embed title: {embed.title}")
+            if embed.description:
+                lines.append(f"Embed description: {embed.description}")
+        if message.stickers:
+            lines.append("Stickers: " + ", ".join(sticker.name for sticker in message.stickers))
+        lines.append("")
+    return "\n".join(lines).encode("utf-8", errors="replace")
+
+
+@bot.tree.command(
+    name="ticket-transcript-channel",
+    description="Choose where closed ticket transcripts are sent."
+)
+@app_commands.describe(channel="Channel that will receive ticket transcripts")
+@app_commands.checks.has_permissions(manage_guild=True)
+@app_commands.guild_only()
+async def ticket_transcript_channel_command(
+    interaction: discord.Interaction,
+    channel: discord.TextChannel
+):
+    data = load_ticket_settings(interaction.guild_id)
+    settings = data.setdefault("settings", {})
+    settings["transcript_channel_id"] = str(channel.id)
+    save_ticket_settings(data, interaction.guild_id)
+    await interaction.response.send_message(
+        f"✅ Closed ticket transcripts will be sent to {channel.mention}.",
+        ephemeral=True,
+    )
+
+
 class CloseTicketButton(discord.ui.Button):
     def __init__(self):
         super().__init__(
@@ -7899,6 +7949,34 @@ class CloseTicketButton(discord.ui.Button):
             "delete_after_close",
             True
         )
+
+        # Deliver a transcript before the ticket channel is deleted or locked.
+        transcript_channel_id = str(settings.get("transcript_channel_id", "")).strip()
+        if transcript_channel_id:
+            transcript_channel = interaction.guild.get_channel(int(transcript_channel_id)) if transcript_channel_id.isdigit() else None
+            if isinstance(transcript_channel, discord.TextChannel):
+                try:
+                    transcript_bytes = await build_ticket_transcript(channel)
+                    transcript_file = discord.File(
+                        io.BytesIO(transcript_bytes),
+                        filename=f"{clean_ticket_channel_name(channel.name)}-transcript.txt",
+                    )
+                    await transcript_channel.send(
+                        content=f"📄 Transcript for **#{channel.name}** — opened by <@{channel.topic.rsplit(':', 1)[-1]}>. Closed by {interaction.user.mention}.",
+                        file=transcript_file,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                except Exception as error:
+                    print(f"Ticket transcript delivery failed for channel {channel.id}: {error}")
+                    await interaction.followup.send(
+                        "⚠️ The ticket is closing, but I couldn't send its transcript. Check my permissions in the transcript channel.",
+                        ephemeral=True,
+                    )
+            else:
+                await interaction.followup.send(
+                    "⚠️ The configured transcript channel no longer exists. Set it again with /ticket-transcript-channel.",
+                    ephemeral=True,
+                )
 
         await interaction.response.send_message(
             close_message
