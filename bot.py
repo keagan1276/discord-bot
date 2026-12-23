@@ -41,7 +41,7 @@ import dayz_adm_archive
 import dayz_sources
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
-from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_death as dayz_record_death, record_activity_positions as dayz_record_activity_positions, leaderboard_data as dayz_leaderboard_data, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, process_zone_player_event as dayz_process_zone_player_event, guild_data as dayz_guild_data
+from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_death as dayz_record_death, record_activity_positions as dayz_record_activity_positions, leaderboard_data as dayz_leaderboard_data, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, process_zone_player_event as dayz_process_zone_player_event, process_zone_activity_event as dayz_process_zone_activity_event, guild_data as dayz_guild_data
 
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
@@ -2760,6 +2760,10 @@ async def dayz_log_loop():
                         dayz_record_playtime(gid, event)
                         # Preserve the last parsed position after disconnect for member-shop delivery.
                     else:
+                        if event["type"] in {"build", "placement"}:
+                            await dayz_process_zone_activity_event(
+                                bot, gid, event, config.get("map_name", "Livonia")
+                            )
                         await _dz_post(config, event, stats, gid)
                         if event["type"] in {"kill", "death", "pve_death"}:
                             _dz_update_stats(stats, gid, event)
