@@ -119,6 +119,8 @@ def _can_manage_radar_ignore(interaction, zone, member=None):
         return True
     if not interaction.guild or not zone or zone.get("type") != "radar":
         return False
+    if zone.get("visibility") == "players":
+        return str(interaction.user.id) in {str(value) for value in zone.get("player_ids", [])}
     _key, faction = _faction_for(guild_data(interaction.guild_id), interaction.user.id)
     if not faction or str(interaction.user.id) not in {
         str(faction.get("leader_id")), str(faction.get("co_leader_id") or "")
@@ -747,6 +749,7 @@ def register_dayz_commands(bot):
         app_commands.Choice(name="Faction only", value="faction"),
         app_commands.Choice(name="Admins only", value="admin"),
         app_commands.Choice(name="Everyone", value="public"),
+        app_commands.Choice(name="Solo / Duo players", value="players"),
     ])
     @app_commands.describe(
         name="A unique radar name",
@@ -756,6 +759,8 @@ def register_dayz_commands(bot):
         channel="Dedicated Discord channel for this radar",
         audience="Who can view this radar channel",
         faction_role="Required for faction-only radars",
+        player_one="First player for a solo/duo radar",
+        player_two="Optional second player for a duo radar",
     )
     async def radar_create(
         interaction: discord.Interaction,
@@ -766,6 +771,8 @@ def register_dayz_commands(bot):
         channel: discord.TextChannel,
         audience: app_commands.Choice[str],
         faction_role: discord.Role = None,
+        player_one: discord.Member = None,
+        player_two: discord.Member = None,
     ):
         if not _admin(interaction):
             return await reply(interaction, "Only Discord admins can create radars.")
@@ -774,6 +781,9 @@ def register_dayz_commands(bot):
             return await reply(interaction, "Enter a name up to 40 characters and valid DayZ X/Z coordinates.")
         if audience.value == "faction" and faction_role is None:
             return await reply(interaction, "Choose the faction's Discord role for a faction-only radar.")
+        if audience.value == "players" and player_one is None:
+            return await reply(interaction, "Choose at least one player for a solo/duo radar.")
+        player_ids = list(dict.fromkeys(str(m.id) for m in (player_one, player_two) if m is not None))
         if _zone(guild_data(interaction.guild_id), name):
             return await reply(interaction, "That name is already in use. Choose another radar name.")
 
@@ -786,9 +796,11 @@ def register_dayz_commands(bot):
                 if audience.value == "public":
                     # Public radar channels must not retain stale explicit denies.
                     await channel.set_permissions(target, overwrite=None)
-                elif target != faction_role:
-                    # Faction/admin channels must not retain stale grants from
-                    # previous radar roles or individual members.
+                elif target != faction_role and not (
+                    audience.value == "players" and isinstance(target, discord.Member)
+                    and str(target.id) in player_ids
+                ):
+                    # Private channels must not retain stale grants from earlier setups.
                     await channel.set_permissions(
                         target, view_channel=False, read_message_history=False, send_messages=False
                     )
@@ -805,6 +817,12 @@ def register_dayz_commands(bot):
                     )
                 else:
                     await channel.set_permissions(faction_role, overwrite=None)
+            if audience.value == "players":
+                for selected in (player_one, player_two):
+                    if selected is not None:
+                        await channel.set_permissions(
+                            selected, view_channel=True, read_message_history=True, send_messages=False
+                        )
             if interaction.guild.me:
                 await channel.set_permissions(
                     interaction.guild.me, view_channel=True, read_message_history=True, send_messages=True
@@ -823,13 +841,14 @@ def register_dayz_commands(bot):
                 "channel_id": str(channel.id),
                 "visibility": audience.value,
                 "faction_role_id": str(faction_role.id) if audience.value == "faction" else None,
+                "player_ids": player_ids if audience.value == "players" else [],
                 "ignore": [],
                 "ban_rules": {"build": False, "place": False, "logout": False, "entry": False},
                 "baseline_initialized": False,
             }
             g.setdefault("zone_presence", {})
         _mutate(interaction.guild_id, apply)
-        audience_text = faction_role.mention if audience.value == "faction" else audience.name
+        audience_text = faction_role.mention if audience.value == "faction" else (", ".join(m.mention for m in (player_one, player_two) if m is not None) if audience.value == "players" else audience.name)
         await reply(
             interaction,
             f"Created **{name}** in {channel.mention}. Audience: {audience_text}. "
@@ -892,7 +911,8 @@ def register_dayz_commands(bot):
             audience = (
                 f"Faction role <@&{zone.get('faction_role_id')}>"
                 if zone.get("visibility") == "faction" and zone.get("faction_role_id")
-                else {"admin": "Admins", "public": "Everyone"}.get(zone.get("visibility"), "Admins")
+                else (", ".join(f"<@{uid}>" for uid in zone.get("player_ids", [])) if zone.get("visibility") == "players"
+                      else {"admin": "Admins", "public": "Everyone"}.get(zone.get("visibility"), "Admins"))
             )
             lines.append(
                 f"**{zone.get('name', 'Unnamed')}** · {audience} · {zone.get('radius', 0)}m · "
