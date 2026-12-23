@@ -4436,14 +4436,42 @@ def member_shop_checkout(guild_id):
     return jsonify(result), (200 if result.get("ok") else 400)
 
 
-@app.route("/integrations/dayz/factions",methods=["GET","POST"])
+@app.route("/integrations/dayz/factions")
 def dayz_factions():
-    gid,s=require_dayz_guild();factions=s.setdefault("factions",[]);roles=bot_api_get(f"/api/guild/{gid}/roles") or []
-    if request.method=="POST":
-        if request.form.get("action")=="add":factions.append({"id":secrets.token_urlsafe(8),"name":request.form.get("name","").strip(),"leader":request.form.get("leader","").strip(),"members":[x.strip() for x in request.form.get("members","").splitlines() if x.strip()],"role_id":request.form.get("role_id","").strip(),"color":request.form.get("color","991111").replace("#","")})
-        elif request.form.get("action")=="delete":s["factions"]=[f for f in factions if f.get("id")!=request.form.get("faction_id","")]
-        save_dayz_settings(s);return redirect(url_for("dayz_factions"))
-    return render_template("dayz/factions.html",dayz=s,factions=s.get("factions",[]),roles=roles,dayz_tab="factions")
+    gid, settings = require_dayz_guild()
+    data = bot_api_get(f"/api/dashboard/dayz/{gid}/factions") or {}
+    factions = data.get("factions", []) if isinstance(data, dict) else []
+    error = "" if isinstance(data, dict) and data.get("ok") else (data.get("error", "Faction records are unavailable.") if isinstance(data, dict) else "Faction records are unavailable.")
+    return render_template(
+        "dayz/factions.html", dayz=settings, factions=factions,
+        faction_error=error, faction_total=len(factions), dayz_tab="factions"
+    )
+
+
+@app.route("/integrations/dayz/whitelist", methods=["GET", "POST"])
+def dayz_whitelist():
+    gid, settings = require_dayz_guild()
+    profile_id = str(settings.get("dayz_server_id", "")).strip()
+    api_path = f"/api/dashboard/dayz/{gid}/whitelist"
+    if profile_id:
+        api_path += "?" + urllib.parse.urlencode({"dayz_server_id": profile_id})
+    if request.method == "POST":
+        result = bot_api_post(api_path, {
+            "action": request.form.get("action", ""),
+            "gamertag": request.form.get("gamertag", ""),
+        }) or {}
+        if result.get("ok"):
+            flash(result.get("message", "Nitrado whitelist updated."), "success")
+        else:
+            flash(result.get("error", "Nitrado did not confirm the whitelist change."), "warning")
+        return redirect(url_for("dayz_whitelist"))
+    data = bot_api_get(api_path) or {}
+    whitelist = data.get("whitelist", []) if isinstance(data, dict) else []
+    error = "" if isinstance(data, dict) and data.get("ok") else (data.get("error", "Could not load the Nitrado whitelist.") if isinstance(data, dict) else "Could not load the Nitrado whitelist.")
+    return render_template(
+        "dayz/whitelist.html", dayz=settings, whitelist=whitelist,
+        whitelist_error=error, whitelist_total=len(whitelist), dayz_tab="whitelist"
+    )
 
 @app.route("/integrations/dayz/map")
 def dayz_map():
