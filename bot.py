@@ -7950,6 +7950,8 @@ class CloseTicketButton(discord.ui.Button):
             True
         )
 
+        await interaction.response.send_message(close_message)
+
         # Deliver a transcript before the ticket channel is deleted or locked.
         transcript_channel_id = str(settings.get("transcript_channel_id", "")).strip()
         if transcript_channel_id:
@@ -7977,10 +7979,6 @@ class CloseTicketButton(discord.ui.Button):
                     "⚠️ The configured transcript channel no longer exists. Set it again with /ticket-transcript-channel.",
                     ephemeral=True,
                 )
-
-        await interaction.response.send_message(
-            close_message
-        )
 
         if delete_after_close:
             await asyncio.sleep(3)
