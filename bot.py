@@ -1087,14 +1087,18 @@ def _dz_api(config, path, method="GET", params=None):
     method = str(method or "GET").upper()
     params = params or {}
     url = f"{base}{path}"
-    if params:
-        url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+    body = None
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
         "User-Agent": "PiratesBot-DayZ/1.0",
     }
-    req = urllib.request.Request(url, headers=headers, method=method)
+    if params and method == "GET":
+        url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+    elif params:
+        body = json.dumps(params).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=20) as response:
             raw = response.read().decode("utf-8", errors="replace")
