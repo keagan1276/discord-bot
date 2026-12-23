@@ -1619,7 +1619,7 @@ def _dz_update_gameplay_damage_setting(config, setting_key, damage_enabled):
     except (TypeError, ValueError) as exc:
         raise RuntimeError(f"Nitrado accepted the upload but the saved cfggameplay.json could not be read back: {exc}") from exc
     saved_general = verified.get("GeneralData", {}) if isinstance(verified, dict) else {}
-    if not isinstance(saved_general, dict) or saved_general.get(setting_key) is not (not bool(damage_enabled)):
+    if not isinstance(saved_general, dict) or saved_general.get(setting_key) != (not bool(damage_enabled)):
         raise RuntimeError("Nitrado did not retain the requested GeneralData damage value.")
     return config_path
 
