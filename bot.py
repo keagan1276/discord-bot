@@ -2462,7 +2462,7 @@ async def dayz_log_loop():
                             server_state["last_rental_nitrado_restart_marker"] = marker
                             if not server_state.get("pending_rental_reset_id"):
                                 server_state["pending_rental_reset_id"] = "nitrado-status:" + str(marker)
-                                server_state["pending_rental_finalize_at"] = now + 180
+                                server_state["pending_rental_finalize_at"] = now
                             print(
                                 f"DayZ rental reset detected from Nitrado status for guild {gid}; "
                                 "expiry will run after the server settles."
@@ -2659,7 +2659,7 @@ async def dayz_log_loop():
                             # status transition already queued rental finalization.
                             if not server_state.get("pending_rental_reset_id"):
                                 server_state["pending_rental_reset_id"] = secrets.token_hex(8)
-                                server_state["pending_rental_finalize_at"] = time.time() + 180
+                                server_state["pending_rental_finalize_at"] = time.time()
                             rotator_settings = config.get("json_rotator", {})
                             if isinstance(rotator_settings, dict) and rotator_settings.get("enabled"):
                                 rotator_state = server_state.setdefault("json_rotator", {})
@@ -2966,7 +2966,7 @@ async def dayz_log_loop():
                     if rental_result.get("expired"):
                         print(f"DayZ event rentals expired after reset for guild {gid}: {rental_result['expired']}")
                 except Exception as rental_error:
-                    server_state["pending_rental_finalize_at"] = now + 60
+                    server_state["pending_rental_finalize_at"] = now + 10
                     server_state["rental_delivery_error"] = str(rental_error)[:500]
                     changed = True
                     try:
