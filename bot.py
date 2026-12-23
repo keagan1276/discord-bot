@@ -2794,7 +2794,6 @@ async def dayz_log_loop():
                     stat_changed = True
                     if filename == latest_filename:
                         dayz_record_activity_positions(gid, positions)
-                        await dayz_process_zone_positions(bot, gid, positions, config.get("map_name", "Livonia"))
                     bounty_channel_id = config.get("bounty_alert_channel_id") or config.get("bounty_channel")
                     bounty_channel_obj = _find_guild_text_channel(gid, bounty_channel_id) if bounty_channel_id else None
                     if bounty_channel_obj:
@@ -2924,7 +2923,13 @@ async def dayz_log_loop():
                         ).setdefault("positions", {}).clear()
                         stat_changed = True
 
-                new_events, _ = _dz_parse("\n".join(new_lines))
+                new_events, new_positions = _dz_parse("\n".join(new_lines))
+                # Use only coordinates from newly appended ADM records for radar
+                # crossings; historical coordinates must not masquerade as live.
+                if filename == latest_filename and new_positions:
+                    await dayz_process_zone_positions(
+                        bot, gid, new_positions, config.get("map_name", "Livonia")
+                    )
                 print(
                     "DayZ ADM processing: "
                     f"file={filename}; total_lines={len(lines)}; "
