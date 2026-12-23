@@ -1474,7 +1474,7 @@ def _dayz_whitelist_players(payload):
     if isinstance(raw, list):
         entries = raw
     elif isinstance(raw, str):
-        entries = raw.replace("\\r\\n", "\\n").replace("\\r", "\\n").split("\\n")
+        entries = raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     else:
         raise RuntimeError("Nitrado did not return the General > Whitelisted Players setting.")
     players = []
@@ -1498,7 +1498,7 @@ def _dayz_whitelist_change_api(config, gamertag, action):
         current_by_case.pop(key, None)
     updated = sorted(current_by_case.values(), key=str.casefold)
     settings_endpoint = endpoint + "/settings"
-    value = "\\r\\n".join(updated)
+    value = "\r\n".join(updated)
     result = _dz_api(config, settings_endpoint, "POST", {
         "category": "general",
         "key": "whitelist",
@@ -1520,7 +1520,7 @@ async def _dayz_whitelist_change(interaction, gamertag, action):
     if not clean or len(clean) > 64 or any(ord(ch) < 32 for ch in clean):
         return await interaction.response.send_message("Enter a valid Xbox gamertag (1–64 characters).", ephemeral=True)
     config = _dz_config(interaction.guild_id)
-    endpoint = _dayz_nitrado_whitelist(config)
+    endpoint = _dayz_nitrado_settings(config)
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
         await asyncio.to_thread(_dayz_whitelist_change_api, config, clean, action)
