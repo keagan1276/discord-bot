@@ -356,6 +356,49 @@ async def process_zone_player_event(bot, guild_id, event, map_name="Livonia"):
             continue
 
 
+async def process_zone_activity_event(bot, guild_id, event, map_name="Livonia"):
+    """Send build and placement alerts only to radar zones containing the event."""
+    if event.get("type") not in {"build", "placement"}:
+        return
+    guild = bot.get_guild(int(guild_id))
+    if guild is None:
+        return
+    position = event.get("position")
+    if not isinstance(position, dict):
+        return
+    try:
+        x, z = float(position["x"]), float(position["z"])
+    except (KeyError, TypeError, ValueError):
+        return
+    g = guild_data(guild_id)
+    player = {"name": event.get("player", ""), "guid": event.get("player_guid", "")}
+    action = str(event.get("action", "")).strip().casefold()
+    item = discord.utils.escape_markdown(str(event.get("item", "Unknown item"))[:160])
+    if event.get("type") == "placement":
+        label = f"Placed item: {item}"
+    else:
+        labels = {"built": "Built", "dismantled": "Dismantled", "destroyed": "Destroyed", "raised": "Raised", "lowered": "Lowered"}
+        label = f"{labels.get(action, action.title() or 'Build activity')}: {item}"
+    for zone in g.get("zones", {}).values():
+        if zone.get("type") != "radar" or not zone.get("channel_id"):
+            continue
+        if _radar_player_is_ignored(g, zone, player):
+            continue
+        try:
+            inside = math.hypot(x - float(zone["x"]), z - float(zone["z"])) <= float(zone["radius"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not inside:
+            continue
+        channel = guild.get_channel(int(zone["channel_id"]))
+        if not isinstance(channel, discord.TextChannel):
+            continue
+        embed = _radar_embed(zone, event.get("player", "Unknown player"), label, position, map_name, discord.Colour.orange())
+        try:
+            await channel.send(embed=embed)
+        except discord.HTTPException:
+            continue
+
 async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
     """Send embedded entry/exit alerts for each configured radar, honoring its ignore list."""
     if not positions:
