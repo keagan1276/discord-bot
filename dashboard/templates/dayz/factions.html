@@ -1,14 +1,37 @@
 {% extends "dayz/base.html" %}
+{% block dayz_title %}Player Factions{% endblock %}
 {% block dayz_content %}
 <section class="integration-panel">
-  <h2>⚔️ Player-led DayZ factions</h2>
-  <p>Players create and manage their own factions in Discord. Each DayZ identity can belong to one faction at a time. A player must submit /dz link, then an administrator must verify the gamertag and GUID against a recent Nitrado PlayerList snapshot with /dz linkapprove @member before private locations are enabled.</p>
-  <div class="dayz-list-row"><div><strong>Link and verify player identity</strong><small>Player: /dz link • Administrator: /dz linkapprove @member or /dz linkreject @member</small></div></div>
-  <div class="dayz-list-row"><div><strong>Create a faction</strong><small>/dz faction create</small></div></div>
-  <div class="dayz-list-row"><div><strong>Invite a linked player / accept invite</strong><small>/dz faction invite • /dz faction accept</small></div></div>
-  <div class="dayz-list-row"><div><strong>Roster and roles</strong><small>/dz faction info • /dz faction officer • /dz faction transfer • /dz faction kick</small></div></div>
-  <div class="dayz-list-row"><div><strong>Leave or disband</strong><small>/dz faction leave • /dz faction disband</small></div></div>
-  <div class="dayz-list-row"><div><strong>Private faction locations</strong><small>/dz faction map — ephemeral reply visible only to the requesting player</small></div></div>
-  <p class="integration-help">Faction location lists are restricted to the caller's own faction. Alliances do not grant visibility. Server administrators retain an all-player location view through the admin-only /dz playerlocations command and can audit factions with /dz factionadmin list and disband them with /dz factionadmin disband.</p>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+    <div><h2>⚔️ Player-created factions</h2><p>Live faction records from the DayZ Discord bot. This page is the administrator-wide view; players still only see their own faction locations.</p></div>
+    <div class="stat-card"><strong>{{ faction_total }}</strong><span>Active factions</span></div>
+  </div>
+  {% if faction_error %}<div class="alert warning" role="status">{{ faction_error }}</div>{% endif %}
+  {% if factions %}
+    {% for faction in factions %}
+    <article class="integration-panel" style="margin:16px 0;padding:18px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <h3 style="margin:0 0 6px">{{ faction.flag }} {{ faction.name }}</h3>
+          {% if faction.motto %}<p style="margin:0 0 8px">{{ faction.motto }}</p>{% endif %}
+          <small class="integration-help">Faction key: {{ faction.key }}</small>
+        </div>
+        <div class="stat-card"><strong>{{ faction.member_count }}</strong><span>Members</span></div>
+      </div>
+      <div class="dayz-list-row"><div><strong>Leader</strong><small>{{ (faction.members|selectattr('role','equalto','Leader')|map(attribute='name')|first) or 'Unknown' }} · Discord ID {{ faction.leader_id }}</small></div></div>
+      {% if faction.co_leader_id %}<div class="dayz-list-row"><div><strong>Officer</strong><small>{{ (faction.members|selectattr('role','equalto','Officer')|map(attribute='name')|first) or 'Unknown' }} · Discord ID {{ faction.co_leader_id }}</small></div></div>{% endif %}
+      <div style="margin-top:12px"><strong>Roster</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          {% for member in faction.members %}
+          <span class="status-pill">{{ member.name }} · {{ member.role }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      <p class="integration-help" style="margin-top:12px">Faction bank: {{ "{:,}".format(faction.balance) }} coins · Event wins: {{ faction.wins }}</p>
+    </article>
+    {% endfor %}
+  {% elif not faction_error %}
+    <p>No player-created factions have been created yet.</p>
+  {% endif %}
 </section>
 {% endblock %}
