@@ -719,7 +719,6 @@ def register_dayz_commands(bot):
     @app_commands.describe(
         name="A unique radar name",
         x="DayZ map X coordinate",
-        y="DayZ map Y coordinate",
         z="DayZ map Z coordinate",
         radius="Detection radius in metres",
         channel="Dedicated Discord channel for this radar",
@@ -730,7 +729,6 @@ def register_dayz_commands(bot):
         interaction: discord.Interaction,
         name: str,
         x: float,
-        y: float,
         z: float,
         radius: app_commands.Range[int, 25, 10000],
         channel: discord.TextChannel,
@@ -788,7 +786,7 @@ def register_dayz_commands(bot):
             g.setdefault("zones", {})[key] = {
                 "name": name.strip(),
                 "type": "radar",
-                "x": float(x), "y": float(y), "z": float(z),
+                "x": float(x), "y": 0.0, "z": float(z),
                 "radius": int(radius),
                 "channel_id": str(channel.id),
                 "visibility": audience.value,
