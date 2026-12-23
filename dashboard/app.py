@@ -4439,7 +4439,7 @@ def member_shop_checkout(guild_id):
 @app.route("/integrations/dayz/factions")
 def dayz_factions():
     gid, settings = require_dayz_guild()
-    data = bot_api_get(f"/api/dashboard/dayz/{gid}/factions") or {}
+    data = _bot_api_request("GET", f"/api/dashboard/dayz/{gid}/factions", timeout=10) or {}
     factions = data.get("factions", []) if isinstance(data, dict) else []
     error = "" if isinstance(data, dict) and data.get("ok") else (data.get("error", "Faction records are unavailable.") if isinstance(data, dict) else "Faction records are unavailable.")
     return render_template(
@@ -4465,7 +4465,7 @@ def dayz_whitelist():
         else:
             flash(result.get("error", "Nitrado did not confirm the whitelist change."), "warning")
         return redirect(url_for("dayz_whitelist"))
-    data = bot_api_get(api_path) or {}
+    data = _bot_api_request("GET", api_path, timeout=15) or {}
     whitelist = data.get("whitelist", []) if isinstance(data, dict) else []
     error = "" if isinstance(data, dict) and data.get("ok") else (data.get("error", "Could not load the Nitrado whitelist.") if isinstance(data, dict) else "Could not load the Nitrado whitelist.")
     return render_template(
