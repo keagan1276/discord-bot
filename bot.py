@@ -1554,6 +1554,97 @@ async def dayz_whitelist_list(interaction: discord.Interaction):
 
 
 
+def _dz_update_damage_setting(config, setting_key, damage_enabled):
+    service_id = str(config.get("nitrado_service_id", "")).strip()
+    if not service_id.isdigit():
+        raise RuntimeError("Nitrado service ID is missing or invalid.")
+    token = str(config.get("nitrado_api_token", "")).strip()
+    if not token:
+        raise RuntimeError("Nitrado API token is not configured.")
+    base = str(config.get("nitrado_api_base", "https://api.nitrado.net")).rstrip("/")
+    # Nitrado's settings endpoint accepts category/key/value as query parameters on POST.
+    query = urllib.parse.urlencode({
+        "category": "config",
+        "key": setting_key,
+        "value": "0" if damage_enabled else "1",
+    })
+    req = urllib.request.Request(
+        f"{base}/services/{service_id}/gameservers/settings?{query}",
+        data=None,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "User-Agent": "PiratesBot-DayZ/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            raw = response.read().decode("utf-8", errors="replace")
+            result = json.loads(raw) if raw.strip() else {}
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        raise RuntimeError(f"Nitrado API returned HTTP {exc.code}: {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Could not reach Nitrado: {exc.reason}") from exc
+    if not isinstance(result, dict) or result.get("status") != "success":
+        raise RuntimeError(str(result.get("message", "Nitrado did not confirm the setting change."))[:500] if isinstance(result, dict) else "Nitrado returned an unexpected response.")
+    return result
+
+
+async def _dayz_set_damage(interaction, setting_key, label, enabled, restart):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
+    config = _dz_config(interaction.guild_id)
+    if not str(config.get("nitrado_api_token", "")).strip() or not str(config.get("nitrado_service_id", "")).strip().isdigit():
+        return await interaction.response.send_message("Nitrado is not fully configured. Check the DayZ integration settings.", ephemeral=True)
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        # When cfggameplay.json is enabled, its GeneralData values override these server settings.
+        snapshot = await asyncio.to_thread(_dz_api, config, f"/services/{str(config['nitrado_service_id']).strip()}/gameservers")
+        data = snapshot.get("data", {}) if isinstance(snapshot, dict) else {}
+        gameserver = data.get("gameserver", {}) if isinstance(data, dict) else {}
+        settings = gameserver.get("settings", {}) if isinstance(gameserver, dict) else {}
+        cfg = settings.get("config", {}) if isinstance(settings, dict) else {}
+        gameplay_flag = cfg.get("enableCfgGameplayFile") if isinstance(cfg, dict) else None
+        if gameplay_flag is None:
+            raise RuntimeError("Could not verify whether cfggameplay.json is enabled. No setting was changed.")
+        if str(gameplay_flag).strip().casefold() in {"1", "true", "yes", "on"}:
+            raise RuntimeError("cfggameplay.json is enabled and overrides this setting. The GeneralData value in that file must be changed instead; I have not changed the server setting.")
+        await asyncio.to_thread(_dz_update_damage_setting, config, setting_key, bool(enabled))
+        message = f"✅ **{label} damage** set to **{'ON' if enabled else 'OFF'}** in Nitrado."
+        if restart:
+            await asyncio.to_thread(_dz_restart_server, config)
+            message += " Nitrado accepted the change and a server restart was requested."
+        else:
+            message += " Restart the server for the change to take effect."
+        await interaction.followup.send(message, ephemeral=True)
+    except Exception as error:
+        await interaction.followup.send(f"❌ Could not change {label.lower()} damage: {str(error)[:700]}", ephemeral=True)
+
+
+@tree.command(name="base-damage", description="Admin only: turn DayZ base damage on or off")
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.choices(state=[
+    app_commands.Choice(name="On", value="on"),
+    app_commands.Choice(name="Off", value="off"),
+])
+@app_commands.describe(state="Whether fences and watchtowers can take damage", restart="Restart the server after saving the setting")
+async def dayz_base_damage(interaction: discord.Interaction, state: app_commands.Choice[str], restart: bool = False):
+    await _dayz_set_damage(interaction, "disableBaseDamage", "Base", state.value == "on", restart)
+
+
+@tree.command(name="container-damage", description="Admin only: turn DayZ container damage on or off")
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.choices(state=[
+    app_commands.Choice(name="On", value="on"),
+    app_commands.Choice(name="Off", value="off"),
+])
+@app_commands.describe(state="Whether tents, barrels and crates can take damage", restart="Restart the server after saving the setting")
+async def dayz_container_damage(interaction: discord.Interaction, state: app_commands.Choice[str], restart: bool = False):
+    await _dayz_set_damage(interaction, "disableContainerDamage", "Container", state.value == "on", restart)
+
+
 @tree.command(name="dayz-online", description="Show online DayZ players and their latest locations")
 async def dayz_online(interaction: discord.Interaction):
     if interaction.guild is None:
