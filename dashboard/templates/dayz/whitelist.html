@@ -16,7 +16,7 @@
   {% if whitelist %}
   <div class="table-wrap"><table class="data-table" id="whitelist-table"><thead><tr><th>Xbox gamertag</th><th>Action</th></tr></thead><tbody>
     {% for gamertag in whitelist %}
-    <tr><td><strong>{{ gamertag }}</strong></td><td><form method="post" onsubmit="return confirm('Remove {{ gamertag|e }} from the Nitrado whitelist?')"><input type="hidden" name="gamertag" value="{{ gamertag }}"><button class="btn btn-danger" type="submit" name="action" value="remove">Remove</button></form></td></tr>
+    <tr><td><strong>{{ gamertag }}</strong></td><td><form method="post" onsubmit="return confirm('Remove this gamertag from the Nitrado whitelist?')"><input type="hidden" name="gamertag" value="{{ gamertag }}"><button class="btn btn-danger" type="submit" name="action" value="remove">Remove</button></form></td></tr>
     {% endfor %}
   </tbody></table></div>
   {% elif not whitelist_error %}
