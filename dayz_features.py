@@ -932,11 +932,11 @@ def register_dayz_commands(bot):
         if len(hex_colour) != 6 or any(char not in "0123456789abcdefABCDEF" for char in hex_colour):
             return await reply(interaction, "Enter a valid hex colour code, such as #FF5733.")
         faction_colour = discord.Colour(int(hex_colour, 16))
-        faction_leader = leader or interaction.user
-        if leader and leader.id != interaction.user.id and not _admin(interaction):
-            return await reply(interaction, "Only Discord admins can assign another member as the faction leader.")
-        if _faction_for(guild_data(interaction.guild_id), interaction.user.id)[0]:
-            return await reply(interaction, "You already belong to a faction.")
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can create factions and assign their leaders.")
+        if leader is None:
+            return await reply(interaction, "Select a leader for the new faction.")
+        faction_leader = leader
         if _faction_for(guild_data(interaction.guild_id), faction_leader.id)[0]:
             return await reply(interaction, "The selected leader already belongs to a faction.")
         if key in guild_data(interaction.guild_id).get("factions", {}):
@@ -978,8 +978,8 @@ def register_dayz_commands(bot):
             return await reply(interaction, "I couldn't create the faction radar channel. Check my Manage Channels permission.")
 
         def apply(g):
-            if _faction_for(g, interaction.user.id)[0]:
-                return "You already belong to a faction."
+            if _faction_for(g, faction_leader.id)[0]:
+                return "The selected leader already belongs to a faction."
             if key in g.setdefault("factions", {}):
                 return "That faction name already exists."
             g["factions"][key] = {
