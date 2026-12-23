@@ -804,6 +804,16 @@ def register_dayz_commands(bot):
             f"Radius: **{radius}m**. It detects all players, regardless of faction."
         )
 
+    async def radar_ban_autocomplete(interaction: discord.Interaction, current: str):
+        guild = guild_data(interaction.guild_id) if interaction.guild_id else {}
+        query = current.casefold().strip()
+        matches = [
+            app_commands.Choice(name=str(zone.get("name", key))[:100], value=key)
+            for key, zone in guild.get("zones", {}).items()
+            if zone.get("type") == "radar" and zone.get("visibility") == "admin"
+            and query in str(zone.get("name", key)).casefold()
+        ]
+        return matches[:25]
     @radar.command(name="ban", description="Toggle a ban rule for an admin-only radar")
     @app_commands.choices(event=[
         app_commands.Choice(name="Ban on build", value="build"),
@@ -811,7 +821,8 @@ def register_dayz_commands(bot):
         app_commands.Choice(name="Ban on logout", value="logout"),
         app_commands.Choice(name="Ban on entry", value="entry"),
     ])
-    @app_commands.describe(name="Name of the admin-only radar", event="Which event should trigger the ban rule", enabled="Turn this rule ON or OFF")
+    @app_commands.describe(name="Choose the admin-only radar to configure", event="Which event should trigger the ban rule", enabled="Turn this rule ON or OFF")
+    @app_commands.autocomplete(name=radar_ban_autocomplete)
     async def radar_ban(interaction: discord.Interaction, name: str, event: app_commands.Choice[str], enabled: bool):
         if not _admin(interaction):
             return await reply(interaction, "Only Discord admins can change radar ban settings.")
