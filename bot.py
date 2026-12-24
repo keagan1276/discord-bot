@@ -2179,7 +2179,6 @@ async def _dz_post(config, event, stats=None, guild_id=None):
         elif event.get("ammo"): details.append(f"Damage source: {event['ammo']}")
         if event.get("distance") is not None: details.append(f"Distance: {float(event['distance']):.1f}m")
         embed.description = " • ".join(details)[:4000]
-        add_location("Victim location — open iZurvive", event.get("position"))
     embed.set_footer(text=str(config.get("server_name", "DayZ Server"))[:2048])
     await ch.send(embed=embed)
 
