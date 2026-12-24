@@ -8094,6 +8094,11 @@ async def build_ticket_transcript(channel: discord.TextChannel) -> bytes:
                 lines.append(f"Embed title: {embed.title}")
             if embed.description:
                 lines.append(f"Embed description: {embed.description}")
+            for field in embed.fields:
+                lines.append(f"Embed field: {field.name}")
+                lines.append(field.value)
+            if embed.footer and embed.footer.text:
+                lines.append(f"Embed footer: {embed.footer.text}")
         if message.stickers:
             lines.append("Stickers: " + ", ".join(sticker.name for sticker in message.stickers))
         lines.append("")
