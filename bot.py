@@ -6616,10 +6616,22 @@ async def create_dashboard_ticket(interaction: discord.Interaction, option_index
     # Support multiple ticket staff roles while remaining compatible with
     # older dashboard configurations that saved a single staff_role_id.
     configured_staff_role_ids = []
-    for source in (ticket_data, option):
+    # Dashboard versions may store staff roles at the ticket root, inside
+    # ticket settings, or per ticket option. Read all supported locations.
+    role_sources = [
+        ticket_data,
+        ticket_data.get("settings", {}),
+        option,
+        option.get("settings", {}),
+    ]
+    for source in role_sources:
+        if not isinstance(source, dict):
+            continue
         role_ids = source.get("staff_role_ids", [])
         if isinstance(role_ids, (str, int)):
             role_ids = [role_ids]
+        elif isinstance(role_ids, str):
+            role_ids = [part.strip() for part in role_ids.split(",") if part.strip()]
         if isinstance(role_ids, (list, tuple, set)):
             configured_staff_role_ids.extend(role_ids)
         legacy_role_id = source.get("staff_role_id")
