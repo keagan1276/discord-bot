@@ -2,6 +2,13 @@
 {% block dayz_content %}
 <style>
 .dayz-shop-admin{display:grid;gap:18px}.dayz-shop-admin [hidden]{display:none!important}
+.dayz-shop-admin .dayz-shop-tutorial{display:grid;gap:16px;padding:22px;border:1px solid rgba(201,157,83,.35);border-radius:18px;background:linear-gradient(145deg,rgba(36,29,21,.94),rgba(14,22,30,.98));box-shadow:0 14px 36px rgba(0,0,0,.18)}
+.dayz-shop-admin .dayz-shop-tutorial-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.dayz-shop-admin .dayz-shop-tutorial-heading h2{font-size:clamp(21px,2.5vw,28px);margin:5px 0}
+.dayz-shop-admin .dayz-shop-tutorial-heading p{margin:0;opacity:.78}
+.dayz-shop-admin .dayz-shop-tutorial-tag{flex:0 0 auto;padding:7px 10px;border:1px solid rgba(224,183,111,.35);border-radius:999px;color:#e8c27c;font-size:11px;font-weight:800;letter-spacing:.08em}
+.dayz-shop-admin .dayz-shop-tutorial-video{display:block;width:100%;max-height:560px;aspect-ratio:16/9;object-fit:contain;background:#05080b;border:1px solid rgba(255,255,255,.1);border-radius:13px}
+
 .dayz-shop-admin .dayz-shop-admin-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.8fr);gap:22px;align-items:center;padding:24px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:linear-gradient(135deg,rgba(30,55,68,.9),rgba(17,27,38,.96))}
 .dayz-shop-admin .dayz-shop-admin-hero h2{font-size:clamp(24px,3vw,32px);margin:5px 0}
 .dayz-shop-admin .dayz-shop-admin-hero p{max-width:680px;opacity:.78}
@@ -23,10 +30,24 @@
 .dayz-shop-admin input[type=search]{width:min(100%,420px);padding:10px 12px;margin:8px 0 12px}
 .dayz-shop-admin .dayz-shop-empty{padding:20px;border:1px dashed rgba(255,255,255,.2);border-radius:12px;opacity:.7}
 .dayz-shop-admin .is-open{color:#69d9a7}.dayz-shop-admin .is-closed{color:#e7a36b}
-@media(max-width:760px){.dayz-shop-admin .dayz-shop-admin-hero{grid-template-columns:1fr}.dayz-shop-admin .dayz-shop-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.dayz-shop-admin .dayz-list-row{align-items:flex-start;flex-direction:column}.dayz-shop-admin .dayz-shop-section-heading{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.dayz-shop-admin .dayz-shop-tutorial-heading{flex-direction:column}.dayz-shop-admin .dayz-shop-admin-hero{grid-template-columns:1fr}.dayz-shop-admin .dayz-shop-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.dayz-shop-admin .dayz-list-row{align-items:flex-start;flex-direction:column}.dayz-shop-admin .dayz-shop-section-heading{align-items:flex-start;flex-direction:column}}
 </style>
 
 <div class="dayz-shop-admin">
+<section class="dayz-shop-tutorial" aria-labelledby="shop-tutorial-title">
+  <div class="dayz-shop-tutorial-heading">
+    <div>
+      <div class="dayz-shop-kicker">ONLINE SHOP · VIDEO GUIDE</div>
+      <h2 id="shop-tutorial-title">HELLBOUND Online Trader Admin Tutorial</h2>
+      <p>Watch the walkthrough to learn how to manage your online trader shop, listings and orders.</p>
+    </div>
+    <span class="dayz-shop-tutorial-tag">ADMIN TUTORIAL</span>
+  </div>
+  <video class="dayz-shop-tutorial-video" controls preload="metadata" playsinline aria-label="HELLBOUND Online Trader Admin Tutorial">
+    <source src="https://d2ol7oe51mr4n9.cloudfront.net/user_3Nd6XqlUre42F0g0XRZq67aayEU/44a5a85e-5b6f-430a-9e4f-717f27169cbc.mp4" type="video/mp4">
+    Your browser does not support embedded video. <a href="https://d2ol7oe51mr4n9.cloudfront.net/user_3Nd6XqlUre42F0g0XRZq67aayEU/44a5a85e-5b6f-430a-9e4f-717f27169cbc.mp4" target="_blank" rel="noopener">Open the tutorial video</a>.
+  </video>
+</section>
 <section class="dayz-shop-admin-hero">
   <div>
     <div class="dayz-shop-kicker">DayZ · Admin workspace</div>
