@@ -2603,7 +2603,15 @@ def _dz_heatmap_image(guild_id, config):
 async def dayz_feed_loop():
     root = _dz_state()
     now = time.time()
-    for guild_id, config in _dz_servers().items():
+    # Dashboard-managed DayZ connections live in dayz_profiles.json, not
+    # necessarily in the legacy dayz.json server map. Include both stores and
+    # resolve each community's currently selected profile before processing feeds.
+    legacy_servers = _dz_servers()
+    profile_root = _dz_read(DAYZ_PROFILES_FILE, {"guilds": {}})
+    profile_guilds = profile_root.get("guilds", {}) if isinstance(profile_root, dict) else {}
+    guild_ids = set(legacy_servers) | set(profile_guilds if isinstance(profile_guilds, dict) else {})
+    for guild_id in guild_ids:
+        config = _dz_config(guild_id)
         if not isinstance(config, dict) or not config.get("enabled"):
             continue
         settings = root.setdefault("servers", {}).setdefault(str(guild_id), {})
