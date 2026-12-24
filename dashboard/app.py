@@ -4264,6 +4264,24 @@ def dayz_shop():
     )
 
 
+@app.route("/member-stats", methods=["GET"])
+@login_required
+def member_stats_page():
+    user_id = str((current_user() or {}).get("id", "")).strip()
+    if not user_id.isdigit():
+        abort(403)
+    response = bot_api_get(f"/api/member/stats/{user_id}")
+    if not isinstance(response, dict) or not response.get("ok"):
+        abort(503, "Your statistics are temporarily unavailable. Please try again shortly.")
+    return render_template(
+        "member_stats.html",
+        stats=response.get("global"),
+        servers=response.get("servers", []),
+        linked=bool(response.get("linked")),
+        discord_user=current_user(),
+    )
+
+
 @app.route("/member-shop", methods=["GET"])
 @login_required
 def member_shop_directory():
