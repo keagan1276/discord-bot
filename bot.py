@@ -2610,6 +2610,7 @@ async def dayz_feed_loop():
         for feed_key, enabled_key, channel_key, interval_key in (
             ("leaderboard", "leaderboard_enabled", "leaderboard_channel", "leaderboard_interval"),
             ("heatmap", "heatmap_feed_enabled", "heatmap_feed_channel", "heatmap_interval"),
+            ("server_status", "server_status_feed_enabled", "server_status_feed_channel", "server_status_feed_interval"),
         ):
             if not config.get(enabled_key) or not str(config.get(channel_key, "")).isdigit():
                 continue
@@ -2623,6 +2624,26 @@ async def dayz_feed_loop():
             try:
                 if feed_key == "leaderboard":
                     embed = _dz_leaderboard_embed(guild_id, config)
+                    await _dz_upsert_feed(guild_id, config[channel_key], feed_key, embed)
+                elif feed_key == "server_status":
+                    try:
+                        snapshot = await asyncio.to_thread(_dz_nitrado_status_snapshot, config)
+                        status = str(snapshot.get("status") or "unknown").strip().lower()
+                        raw_status = str(snapshot.get("raw_status") or status).strip()
+                        is_active = status in {"started", "running", "online", "active"}
+                        status_label = "🟢 ACTIVE" if is_active else ("🔴 OFFLINE" if status in {"stopped", "offline", "suspended"} else f"🟡 {raw_status.upper() or 'UNKNOWN'}")
+                    except Exception as status_error:
+                        status_label = "⚪ STATUS UNAVAILABLE"
+                        status = "unknown"
+                        print(f"DayZ status feed unavailable for guild {guild_id}: {status_error}")
+                    online = _dz_state().get("servers", {}).get(str(guild_id), {}).get("online_players", {}) or {}
+                    embed = discord.Embed(
+                        title=f"🖥️ {str(config.get('server_name') or 'DayZ Server')[:240]}",
+                        description=f"**Server status:** {status_label}\n**Players online:** {len(online)}",
+                        colour=discord.Colour.green() if status_label.startswith("🟢") else discord.Colour.red() if status_label.startswith("🔴") else discord.Colour.orange(),
+                        timestamp=datetime.now(timezone.utc),
+                    )
+                    embed.set_footer(text=f"{config.get('map_name', 'DayZ')} • Live server status")
                     await _dz_upsert_feed(guild_id, config[channel_key], feed_key, embed)
                 else:
                     image_buffer, counts = _dz_heatmap_image(guild_id, config)
