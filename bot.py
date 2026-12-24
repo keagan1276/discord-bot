@@ -7982,7 +7982,19 @@ class TraderReceiptModal(discord.ui.Modal):
                 f"**{discord.utils.escape_markdown(name)}** × {quantity}\n"
                 f"{self.currency} {unit_price:,.2f} each — **{self.currency} {line_total:,.2f}**"
             )
-        embed.add_field(name="Items sold", value="\n".join(receipt_lines)[:1024], inline=False)
+        field_lines = []
+        field_number = 1
+        current_value = ""
+        for receipt_line in receipt_lines:
+            candidate = f"{current_value}\n\n{receipt_line}" if current_value else receipt_line
+            if len(candidate) > 1000:
+                embed.add_field(name=f"Items sold ({field_number})", value=current_value, inline=False)
+                field_number += 1
+                current_value = receipt_line
+            else:
+                current_value = candidate
+        if current_value:
+            embed.add_field(name=f"Items sold ({field_number})", value=current_value, inline=False)
         embed.add_field(name="Total paid", value=f"**{self.currency} {grand_total:,.2f}**", inline=False)
         embed.set_footer(text=f"Receipt issued by {interaction.user} · Ticket #{interaction.channel.name}")
 
@@ -8020,7 +8032,17 @@ async def trader_receipt_command(
         return
 
     ticket_data = load_ticket_settings(interaction.guild_id)
-    role_sources = [ticket_data, ticket_data.get("settings", {})]
+    topic_parts = channel.topic.split(":")
+    option = {}
+    if len(topic_parts) >= 3 and topic_parts[1].isdigit():
+        options = ticket_data.get("options", [])
+        option_index = int(topic_parts[1])
+        if 0 <= option_index < len(options) and isinstance(options[option_index], dict):
+            option = options[option_index]
+    role_sources = [
+        ticket_data, ticket_data.get("settings", {}),
+        option, option.get("settings", {}),
+    ]
     configured_role_ids = set()
     for source in role_sources:
         if not isinstance(source, dict):
