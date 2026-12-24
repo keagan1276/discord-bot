@@ -9,6 +9,7 @@ import time
 import os
 import shutil
 from math import floor
+from decimal import Decimal, InvalidOperation
 
 # Set before importing DayZ modules so they share the same persistent directory.
 os.environ.setdefault(
@@ -7916,6 +7917,160 @@ class TicketDropdownView(discord.ui.View):
         self.add_item(TicketDropdown(self.guild_id))
 
 
+
+class TraderReceiptModal(discord.ui.Modal):
+    def __init__(self, currency: str):
+        super().__init__(title="Create sale receipt")
+        self.currency = str(currency or "Coins").strip()[:20] or "Coins"
+        self.items = discord.ui.TextInput(
+            label="Items sold — one item per line",
+            placeholder="M4-A1 | 2 | 15000\nAmmo Box | 1 | 2500",
+            style=discord.TextStyle.paragraph,
+            required=True,
+            max_length=1800,
+        )
+        self.add_item(self.items)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        parsed_items = []
+        grand_total = Decimal("0")
+        lines = [line.strip() for line in str(self.items.value).splitlines() if line.strip()]
+        if not lines or len(lines) > 15:
+            await interaction.response.send_message(
+                "❌ Enter between 1 and 15 item lines.", ephemeral=True
+            )
+            return
+
+        for line_number, line in enumerate(lines, start=1):
+            parts = [part.strip() for part in line.rsplit("|", 2)]
+            if len(parts) != 3 or not parts[0]:
+                await interaction.response.send_message(
+                    f"❌ Line {line_number} must use: Item name | quantity | unit price.",
+                    ephemeral=True,
+                )
+                return
+            try:
+                quantity = int(parts[1])
+                unit_price = Decimal(parts[2].replace(",", "").replace("£", "").replace("$", "").strip())
+            except (ValueError, InvalidOperation):
+                await interaction.response.send_message(
+                    f"❌ Line {line_number} has an invalid quantity or price.", ephemeral=True
+                )
+                return
+            if quantity < 1 or quantity > 100000 or not unit_price.is_finite() or unit_price < 0:
+                await interaction.response.send_message(
+                    f"❌ Line {line_number}: quantity must be positive and price cannot be negative.",
+                    ephemeral=True,
+                )
+                return
+            line_total = (unit_price * quantity).quantize(Decimal("0.01"))
+            grand_total += line_total
+            parsed_items.append((parts[0][:100], quantity, unit_price, line_total))
+
+        embed = discord.Embed(
+            title="🧾 Sale receipt",
+            description=(
+                f"**Ticket:** {interaction.channel.mention}\n"
+                f"**Trader:** {interaction.user.mention}\n"
+                f"**Date:** {discord.utils.utcnow().strftime('%d %b %Y · %H:%M UTC')}"
+            ),
+            colour=discord.Colour.gold(),
+        )
+        receipt_lines = []
+        for name, quantity, unit_price, line_total in parsed_items:
+            receipt_lines.append(
+                f"**{discord.utils.escape_markdown(name)}** × {quantity}\n"
+                f"{self.currency} {unit_price:,.2f} each — **{self.currency} {line_total:,.2f}**"
+            )
+        field_lines = []
+        field_number = 1
+        current_value = ""
+        for receipt_line in receipt_lines:
+            candidate = f"{current_value}\n\n{receipt_line}" if current_value else receipt_line
+            if len(candidate) > 1000:
+                embed.add_field(name=f"Items sold ({field_number})", value=current_value, inline=False)
+                field_number += 1
+                current_value = receipt_line
+            else:
+                current_value = candidate
+        if current_value:
+            embed.add_field(name=f"Items sold ({field_number})", value=current_value, inline=False)
+        embed.add_field(name="Total paid", value=f"**{self.currency} {grand_total:,.2f}**", inline=False)
+        embed.set_footer(text=f"Receipt issued by {interaction.user} · Ticket #{interaction.channel.name}")
+
+        try:
+            await interaction.channel.send(
+                embed=embed,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except discord.Forbidden:
+            await interaction.response.send_message(
+                "❌ I cannot post the receipt here. Check my Send Messages and Embed Links permissions.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.send_message("✅ Receipt posted in this ticket.", ephemeral=True)
+
+
+@bot.tree.command(
+    name="receipt",
+    description="Create an itemised sale receipt in the current ticket."
+)
+@app_commands.describe(currency="Currency label shown on the receipt (e.g. Coins, $, £)")
+@app_commands.guild_only()
+async def trader_receipt_command(
+    interaction: discord.Interaction,
+    currency: str = "Coins",
+):
+    channel = interaction.channel
+    if not isinstance(channel, discord.TextChannel) or not (
+        channel.topic and channel.topic.startswith("pirates-ticket:")
+    ):
+        await interaction.response.send_message(
+            "❌ Use /receipt inside an open Pirates Bot ticket.", ephemeral=True
+        )
+        return
+
+    ticket_data = load_ticket_settings(interaction.guild_id)
+    topic_parts = channel.topic.split(":")
+    option = {}
+    if len(topic_parts) >= 3 and topic_parts[1].isdigit():
+        options = ticket_data.get("options", [])
+        option_index = int(topic_parts[1])
+        if 0 <= option_index < len(options) and isinstance(options[option_index], dict):
+            option = options[option_index]
+    role_sources = [
+        ticket_data, ticket_data.get("settings", {}),
+        option, option.get("settings", {}),
+    ]
+    configured_role_ids = set()
+    for source in role_sources:
+        if not isinstance(source, dict):
+            continue
+        raw_ids = source.get("staff_role_ids", [])
+        if isinstance(raw_ids, str):
+            raw_ids = [part.strip() for part in raw_ids.split(",") if part.strip()]
+        elif isinstance(raw_ids, int):
+            raw_ids = [raw_ids]
+        if isinstance(raw_ids, (list, tuple, set)):
+            configured_role_ids.update(str(value).strip() for value in raw_ids if str(value).strip())
+        legacy_id = source.get("staff_role_id")
+        if legacy_id:
+            configured_role_ids.add(str(legacy_id).strip())
+
+    member_roles = {str(role.id) for role in getattr(interaction.user, "roles", [])}
+    is_ticket_staff = bool(member_roles.intersection(configured_role_ids))
+    is_manager = interaction.user.guild_permissions.manage_guild
+    if not (is_ticket_staff or is_manager):
+        await interaction.response.send_message(
+            "❌ Only the ticket's configured staff/trader roles can issue receipts.",
+            ephemeral=True,
+        )
+        return
+
+    await interaction.response.send_modal(TraderReceiptModal(currency))
+
+
 async def build_ticket_transcript(channel: discord.TextChannel) -> bytes:
     """Build a readable plain-text transcript before a ticket is closed."""
     lines = [
@@ -7939,6 +8094,11 @@ async def build_ticket_transcript(channel: discord.TextChannel) -> bytes:
                 lines.append(f"Embed title: {embed.title}")
             if embed.description:
                 lines.append(f"Embed description: {embed.description}")
+            for field in embed.fields:
+                lines.append(f"Embed field: {field.name}")
+                lines.append(field.value)
+            if embed.footer and embed.footer.text:
+                lines.append(f"Embed footer: {embed.footer.text}")
         if message.stickers:
             lines.append("Stickers: " + ", ".join(sticker.name for sticker in message.stickers))
         lines.append("")
