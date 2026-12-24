@@ -75,7 +75,7 @@ def init():
 
 def link_player(discord_user_id, platform_id, platform="xbox"):
     platform = str(platform or "xbox").strip().lower()
-    platform_id = str(platform_id or "").strip()
+    platform_id = str(platform_id or "").strip().casefold()
     discord_user_id = str(discord_user_id or "").strip()
     if platform not in {"xbox"}:
         raise ValueError("Only Xbox platform IDs are supported for this DayZ link.")
@@ -141,7 +141,7 @@ def record_event(server_id, guild_id, server_name, event):
             return False
 
         def ensure_player(platform_id, name):
-            platform_id = str(platform_id or "").strip()
+            platform_id = str(platform_id or "").strip().casefold()
             if not platform_id or platform_id.casefold() in {"unknown", "none", "null"}:
                 return None
             db.execute(
@@ -202,7 +202,7 @@ def record_event(server_id, guild_id, server_name, event):
 
 def seed_legacy_snapshot(server_id, guild_id, server_name, platform_id, gamertag, record):
     """Import a player's already-tracked per-server totals once, without replaying old events."""
-    platform_id = str(platform_id or "").strip()
+    platform_id = str(platform_id or "").strip().casefold()
     if not platform_id:
         return False
     now = time.time()
@@ -246,13 +246,17 @@ def _format(rows):
         result["longest_kill"] = max(result["longest_kill"], float(row["longest_kill"] or 0))
         for weapon, count in json.loads(row["weapons_json"] or "{}").items():
             result["weapons"][weapon] = result["weapons"].get(weapon, 0) + int(count or 0)
+        server_weapons = json.loads(row["weapons_json"] or "{}")
+        most = min(server_weapons, key=lambda k: (-server_weapons[k], k.casefold())) if server_weapons else "No data"
+        least = min(server_weapons, key=lambda k: (server_weapons[k], k.casefold())) if server_weapons else "No data"
         result["servers"].append({"server_id": row["server_id"], "guild_id": row["guild_id"],
                                   "server_name": row["server_name"], "game": row["game"],
                                   "kills": int(row["kills"] or 0), "pvp_deaths": int(row["pvp_deaths"] or 0),
                                   "pve_deaths": int(row["pve_deaths"] or 0),
                                   "best_streak": int(row["best_streak"] or 0),
                                   "headshots": int(row["headshots"] or 0),
-                                  "longest_kill": float(row["longest_kill"] or 0)})
+                                  "longest_kill": float(row["longest_kill"] or 0),
+                                  "most_used_gun": most, "least_used_gun": least})
     counts = result["weapons"]
     result["most_used_gun"] = min(counts, key=lambda k: (-counts[k], k.casefold())) if counts else "No data"
     result["least_used_gun"] = min(counts, key=lambda k: (counts[k], k.casefold())) if counts else "No data"
