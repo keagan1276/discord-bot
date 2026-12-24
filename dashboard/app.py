@@ -3525,7 +3525,7 @@ def rules():
 
 
 # =================== DAYZ DASHBOARD ===================
-DAYZ_DEFAULTS={"enabled":False,"guild_id":"","server_name":"My DayZ Server","platform":"xbox","map_name":"Chernarus","map_size":15360,"nitrado_api_base":"https://api.nitrado.net","nitrado_service_id":"","nitrado_api_token":"","ftp_host":"","ftp_port":21,"ftp_username":"","ftp_password":"","admin_log_path":"","poll_interval":60,"killfeed_channel":"","deathfeed_channel":"","pvefeed_channel":"","player_activity_channel":"","bounty_channel":"","leaderboard_enabled":False,"leaderboard_channel":"","leaderboard_interval":5,"leaderboard_title":"DayZ Server Leaderboard","heatmap_feed_enabled":False,"heatmap_feed_channel":"","heatmap_interval":5,"killfeed_title":"☠️ DayZ Killfeed","deathfeed_title":"💀 DayZ Deathfeed","embed_color":"991111","show_weapon":True,"show_distance":True,"show_location":True,"pay_per_kill_enabled":False,"pay_per_kill":25,"minimum_bounty":100,"maximum_bounty":10000,"maximum_active_bounty":30000,"auto_bounty_enabled":False,"auto_bounty_killstreak":5,"auto_bounty_amount":250,"auto_bounty_increment":100,"auto_bounty_max":5000,"factions":[]}
+DAYZ_DEFAULTS={"enabled":False,"guild_id":"","server_name":"My DayZ Server","platform":"xbox","map_name":"Chernarus","map_size":15360,"nitrado_api_base":"https://api.nitrado.net","nitrado_service_id":"","nitrado_api_token":"","ftp_host":"","ftp_port":21,"ftp_username":"","ftp_password":"","admin_log_path":"","poll_interval":60,"killfeed_channel":"","deathfeed_channel":"","pvefeed_channel":"","player_activity_channel":"","bounty_channel":"","leaderboard_enabled":False,"leaderboard_channel":"","leaderboard_interval":5,"leaderboard_title":"DayZ Server Leaderboard","heatmap_feed_enabled":False,"heatmap_feed_channel":"","heatmap_interval":5,"server_status_feed_enabled":False,"server_status_feed_channel":"","server_status_feed_interval":1,"killfeed_title":"☠️ DayZ Killfeed","deathfeed_title":"💀 DayZ Deathfeed","embed_color":"991111","show_weapon":True,"show_distance":True,"show_location":True,"pay_per_kill_enabled":False,"pay_per_kill":25,"minimum_bounty":100,"maximum_bounty":10000,"maximum_active_bounty":30000,"auto_bounty_enabled":False,"auto_bounty_killstreak":5,"auto_bounty_amount":250,"auto_bounty_increment":100,"auto_bounty_max":5000,"factions":[]}
 
 def load_dayz_settings():
     gid=str(session.get("selected_guild_id",""))
@@ -3860,6 +3860,10 @@ def dayz_feeds():
         s["leaderboard_channel"]=request.form.get("leaderboard_channel","").strip()
         s["heatmap_feed_enabled"]="heatmap_feed_enabled" in request.form
         s["heatmap_feed_channel"]=request.form.get("heatmap_feed_channel","").strip()
+        s["server_status_feed_enabled"]="server_status_feed_enabled" in request.form
+        s["server_status_feed_channel"]=request.form.get("server_status_feed_channel","").strip()
+        try:s["server_status_feed_interval"]=max(1,min(60,int(request.form.get("server_status_feed_interval",1) or 1)))
+        except ValueError:s["server_status_feed_interval"]=1
         for key in ("leaderboard_interval","heatmap_interval"):
             try:s[key]=max(1,min(1440,int(request.form.get(key,5) or 5)))
             except ValueError:s[key]=5
