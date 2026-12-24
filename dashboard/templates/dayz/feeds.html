@@ -14,4 +14,11 @@
 <label>Heat map channel<select name="heatmap_feed_channel"><option value="">Choose channel</option>{% for c in channels %}<option value="{{ c.id }}" {% if dayz.heatmap_feed_channel|string==c.id|string %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}</select></label>
 <label>Refresh interval (minutes)<input type="number" name="heatmap_interval" min="1" max="1440" value="{{ dayz.heatmap_interval or 5 }}"></label>
 </section>
+<section class="integration-panel">
+<h2>🟢 Automatic Server Status &amp; Player Count</h2>
+<p class="integration-help">Keeps one message updated in your chosen Discord channel. It shows your DayZ server name, whether Nitrado reports it as active or offline, and the number of players currently recorded online by the ADM log tracker. Refreshes automatically.</p>
+<label class="toggle-row"><input type="checkbox" name="server_status_feed_enabled" {% if dayz.server_status_feed_enabled %}checked{% endif %}><span>Enable automatic server status feed</span></label>
+<label>Status feed channel<select name="server_status_feed_channel"><option value="">Choose channel</option>{% for c in channels %}<option value="{{ c.id }}" {% if dayz.server_status_feed_channel|string==c.id|string %}selected{% endif %}>#{{ c.name }}</option>{% endfor %}</select></label>
+<label>Refresh interval (minutes)<input type="number" name="server_status_feed_interval" min="1" max="60" value="{{ dayz.server_status_feed_interval or 1 }}"></label>
+</section>
 <div class="integration-actions"><button>Save feeds</button></div></form>{% endblock %}
