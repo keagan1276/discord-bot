@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pirate's Bot · Player Statistics</title>
+<style>
+:root{color-scheme:dark;--gold:#e8bd70;--muted:#b8ad9b;--panel:#171311;--line:#61451f}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#35130e,#0b0908 60%);color:#f5ead6;font:15px system-ui}.wrap{max-width:1120px;margin:28px auto;padding:18px}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.back{color:var(--gold);text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:9px 13px}.brand{margin:22px 0;color:var(--gold);letter-spacing:.14em;font-weight:900}.brand small{display:block;color:var(--muted);letter-spacing:normal;font-weight:400;margin-top:5px}h1{font-size:clamp(26px,5vw,40px);margin:8px 0}h2{color:var(--gold);margin:0 0 16px}.muted{color:var(--muted)}.panel{background:linear-gradient(145deg,#211813,#110f0e);border:1px solid var(--line);border-radius:15px;padding:20px;margin:18px 0;box-shadow:0 12px 35px #0007}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:11px}.stat{background:#0e0c0b;border:1px solid #443323;border-radius:11px;padding:13px;min-width:0}.stat span{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;color:#ffe0a3;font-size:21px;margin-top:5px;overflow-wrap:anywhere}.server-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}.server{background:#100e0d;border:1px solid #49351f;border-radius:12px;padding:16px}.server h3{color:#f2c878;margin:0 0 12px}.server .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.server .stat strong{font-size:17px}.notice{padding:16px;border:1px solid #8a5b28;border-radius:12px;background:#24170d;color:#f5d7a2}.empty{padding:16px;color:var(--muted);border:1px dashed #57452d;border-radius:10px}@media(max-width:520px){.wrap{padding:12px}.panel{padding:14px}.server-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><a class="back" href="/member-shop">← Member Portal</a><span class="muted">{{ discord_user.username or discord_user.id }}</span></div>
+<div class="brand">☠ PIRATE'S BOT <small>Player statistics · One identity across every connected server</small></div>
+<h1>Player Statistics</h1>
+{% if not linked %}
+<div class="notice">Your Xbox/game ID is not linked yet. In a connected Discord server, run <strong>/link-xbox</strong> and enter the exact player ID shown as <strong>id=</strong> in the DayZ ADM log. Once linked, this page will show your server and global statistics.</div>
+{% else %}
+<section class="panel">
+<h2>🌐 Global Stats · Every Connected Server</h2>
+{% if stats %}
+<div class="grid">
+<div class="stat"><span>Total Kills</span><strong>{{ stats.kills }}</strong></div>
+<div class="stat"><span>PvP Deaths</span><strong>{{ stats.pvp_deaths }}</strong></div>
+<div class="stat"><span>PvE Deaths</span><strong>{{ stats.pve_deaths }}</strong></div>
+<div class="stat"><span>Highest Killstreak</span><strong>{{ stats.best_streak }}</strong></div>
+<div class="stat"><span>Most Used Gun</span><strong>{{ stats.most_used_gun }}</strong></div>
+<div class="stat"><span>Least Used Gun</span><strong>{{ stats.least_used_gun }}</strong></div>
+<div class="stat"><span>Headshots</span><strong>{{ stats.headshots }}</strong></div>
+<div class="stat"><span>Longest Kill</span><strong>{{ '%.1f'|format(stats.longest_kill) }} m</strong></div>
+</div>
+{% else %}<div class="empty">No events recorded for your linked ID yet.</div>{% endif %}
+</section>
+<section class="panel">
+<h2>🏴 Server Stats · Individual Server Records</h2>
+{% if servers %}
+<div class="server-grid">{% for server in servers %}
+<article class="server"><h3>{{ server.server_name }}</h3>
+<div class="grid">
+<div class="stat"><span>Total Kills</span><strong>{{ server.kills }}</strong></div>
+<div class="stat"><span>PvP Deaths</span><strong>{{ server.pvp_deaths }}</strong></div>
+<div class="stat"><span>PvE Deaths</span><strong>{{ server.pve_deaths }}</strong></div>
+<div class="stat"><span>Highest Killstreak</span><strong>{{ server.best_streak }}</strong></div>
+<div class="stat"><span>Most Used Gun</span><strong>{{ server.most_used_gun }}</strong></div>
+<div class="stat"><span>Least Used Gun</span><strong>{{ server.least_used_gun }}</strong></div>
+<div class="stat"><span>Headshots</span><strong>{{ server.headshots }}</strong></div>
+<div class="stat"><span>Longest Kill</span><strong>{{ '%.1f'|format(server.longest_kill) }} m</strong></div>
+</div></article>
+{% endfor %}</div>
+{% else %}<div class="empty">No per-server statistics have been recorded for your linked ID yet.</div>{% endif %}
+</section>
+{% endif %}
+</main></body></html>
