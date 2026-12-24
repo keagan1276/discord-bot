@@ -39,6 +39,10 @@ import dayz_rentals
 import dayz_profiles
 import dayz_adm_archive
 import dayz_sources
+
+import global_stats
+
+global_stats.init()
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
 from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_death as dayz_record_death, record_activity_positions as dayz_record_activity_positions, leaderboard_data as dayz_leaderboard_data, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, process_zone_player_event as dayz_process_zone_player_event, process_zone_activity_event as dayz_process_zone_activity_event, guild_data as dayz_guild_data
@@ -326,6 +330,18 @@ def api_command_permissions(guild_id):
     guilds[str(guild_id)] = guild_settings
     save_json(COMMAND_PERMISSIONS_FILE, root)
     return jsonify({"ok": True, "saved": len(cleaned)})
+
+
+@app.route("/api/member/stats/<int:user_id>")
+def api_member_global_stats(user_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    return jsonify({
+        "ok": True,
+        "global": global_stats.get_global_stats(user_id),
+        "servers": global_stats.list_player_servers(user_id),
+        "linked": bool(global_stats.identity_for_discord(user_id)),
+    })
 
 
 @app.route("/api/guilds")
@@ -1227,69 +1243,74 @@ async def dayz_leaderboard_command(
     await interaction.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="stats", description="View DayZ player statistics")
-@app_commands.describe(player="Another player (Discord admins only)")
-async def dayz_stats_command(interaction: discord.Interaction, player: discord.Member = None):
+def _stats_server_id(guild_id, config):
+    return str(config.get("nitrado_service_id") or config.get("id") or f"guild:{guild_id}")
+
+
+def _stats_server_name(guild_id, config):
+    guild = bot.get_guild(int(guild_id)) if str(guild_id).isdigit() else None
+    return str(config.get("server_name") or (guild.name if guild else "DayZ Server"))[:120]
+
+
+def _stats_embed(user, stats, title):
+    embed = discord.Embed(title=title, colour=discord.Colour.blurple(), timestamp=datetime.now(timezone.utc))
+    embed.set_thumbnail(url=user.display_avatar.url)
+    embed.add_field(name="Total Kills", value=f"**{stats['kills']:,}**", inline=True)
+    embed.add_field(name="PvP Deaths", value=f"**{stats['pvp_deaths']:,}**", inline=True)
+    embed.add_field(name="PvE Deaths", value=f"**{stats['pve_deaths']:,}**", inline=True)
+    embed.add_field(name="Highest Killstreak", value=f"**{stats['best_streak']:,}**", inline=True)
+    embed.add_field(name="Most Used Gun", value=str(stats["most_used_gun"])[:100], inline=True)
+    embed.add_field(name="Least Used Gun", value=str(stats["least_used_gun"])[:100], inline=True)
+    embed.add_field(name="Headshots", value=f"**{stats['headshots']:,}**", inline=True)
+    embed.add_field(name="Longest Kill Distance", value=f"**{stats['longest_kill']:.1f} m**", inline=True)
+    return embed
+
+
+@bot.tree.command(name="link-xbox", description="Link your Xbox ID to match stats across Pirate Bot servers")
+@app_commands.describe(xbox_id="Stable Xbox XUID / player ID shown as id= in the DayZ ADM log")
+async def link_xbox_command(interaction: discord.Interaction, xbox_id: str):
+    try:
+        global_stats.link_player(interaction.user.id, xbox_id, "xbox")
+        legacy = _dz_stats().get("servers", {})
+        for guild_id, server_data in legacy.items():
+            players = (server_data or {}).get("players", {}) if isinstance(server_data, dict) else {}
+            for gamertag, record in players.items():
+                if not isinstance(record, dict) or str(record.get("guid", "")).casefold() != str(xbox_id).strip().casefold():
+                    continue
+                config = _dz_config(guild_id)
+                global_stats.seed_legacy_snapshot(_stats_server_id(guild_id, config), guild_id, _stats_server_name(guild_id, config), xbox_id, gamertag, record)
+        await interaction.response.send_message("Your Xbox/game ID is linked. Historical totals were imported where existing ADM records contained this exact ID.", ephemeral=True)
+    except ValueError as error:
+        await interaction.response.send_message(f"Unable to link ID: {error}", ephemeral=True)
+
+
+@bot.tree.command(name="stats", description="View your personal statistics for this DayZ server")
+async def dayz_stats_command(interaction: discord.Interaction):
     if interaction.guild is None:
-        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
-    target = player or interaction.user
-    if player is not None and player.id != interaction.user.id and not interaction.user.guild_permissions.administrator:
-        return await interaction.response.send_message("Only Discord admins can view another member's stats.", ephemeral=True)
+        return await interaction.response.send_message("Use this command in a connected DayZ Discord server.", ephemeral=True)
+    config = _dz_config(interaction.guild_id)
+    stats = global_stats.get_server_stats(interaction.user.id, _stats_server_id(interaction.guild_id, config))
+    if not stats:
+        message = "Link your Xbox/game ID first with /link-xbox." if not global_stats.identity_for_discord(interaction.user.id) else "No statistics have been recorded for you on this server yet."
+        return await interaction.response.send_message(message, ephemeral=True)
+    await interaction.response.send_message(embed=_stats_embed(interaction.user, stats, f"📊 Server Stats — {_stats_server_name(interaction.guild_id, config)}"), ephemeral=True)
 
-    feature_guild = dayz_features.guild_data(interaction.guild_id)
-    links = feature_guild.get("player_links", {})
-    linked_names = [
-        name for name, discord_id in links.items()
-        if str(discord_id) == str(target.id)
-    ]
-    if not linked_names:
-        return await interaction.response.send_message(
-            f"{target.mention} has no linked DayZ gamertag yet. Ask a faction leader to use **/faction link-player** first.",
-            ephemeral=True,
-        )
 
-    server = _dz_stats().get("servers", {}).get(str(interaction.guild_id), {})
-    players = server.get("players", {})
-    records = [
-        record for name, record in players.items()
-        if name.casefold() in {value.casefold() for value in linked_names}
-    ]
-    if not records:
-        return await interaction.response.send_message(
-            f"No DayZ statistics have been recorded for {target.mention} yet. Stats begin updating as new admin-log events arrive.",
-            ephemeral=True,
-        )
+global_stats_group = app_commands.Group(name="global", description="Pirate's Bot cross-server commands")
 
-    total = lambda key: sum(int(record.get(key, 0) or 0) for record in records)
-    kills = total("kills")
-    deaths = total("deaths")
-    pve_deaths = total("pve_deaths")
-    current_streak = max((int(record.get("streak", 0) or 0) for record in records), default=0)
-    best_streak = max((int(record.get("best_streak", 0) or 0) for record in records), default=0)
-    longest_kill = max((float(record.get("longest_kill", 0) or 0) for record in records), default=0.0)
-    weapon_counts = {}
-    for record in records:
-        for weapon, count in (record.get("weapons", {}) or {}).items():
-            weapon_counts[str(weapon)] = weapon_counts.get(str(weapon), 0) + int(count or 0)
-    most_used = min(weapon_counts, key=lambda weapon: (-weapon_counts[weapon], weapon)) if weapon_counts else "No data"
-    least_used = min(weapon_counts, key=lambda weapon: (weapon_counts[weapon], weapon)) if weapon_counts else "No data"
-    embed = discord.Embed(
-        title=f"📊 DayZ Statistics — {target.display_name}",
-        colour=discord.Colour.blurple(),
-        timestamp=datetime.now(timezone.utc),
-    )
-    embed.set_thumbnail(url=target.display_avatar.url)
-    embed.add_field(name="PvP Kills", value=f"**{kills}**", inline=True)
-    embed.add_field(name="PvP Deaths", value=f"**{deaths}**", inline=True)
-    embed.add_field(name="PvE Deaths", value=f"**{pve_deaths}**", inline=True)
-    embed.add_field(name="Current Killstreak", value=f"**{current_streak}**", inline=True)
-    embed.add_field(name="Highest Killstreak", value=f"**{best_streak}**", inline=True)
-    embed.add_field(name="Longest Kill", value=f"**{longest_kill:.1f} m**", inline=True)
-    embed.add_field(name="Most Used Weapon", value=f"{most_used} ({weapon_counts.get(most_used, 0) if weapon_counts else 0})", inline=True)
-    embed.add_field(name="Least Used Weapon", value=f"{least_used} ({weapon_counts.get(least_used, 0) if weapon_counts else 0})", inline=True)
-    embed.add_field(name="Headshots", value="Not currently identifiable from the server log events being tracked.", inline=False)
-    embed.set_footer(text="Stats are based on recorded DayZ admin-log events.")
-    await interaction.response.send_message(embed=embed)
+
+@global_stats_group.command(name="stats", description="View your combined statistics across every connected Pirate Bot server")
+async def global_stats_command(interaction: discord.Interaction):
+    stats = global_stats.get_global_stats(interaction.user.id)
+    if not stats:
+        message = "Link your Xbox/game ID first with /link-xbox." if not global_stats.identity_for_discord(interaction.user.id) else "No statistics have been recorded for your linked ID on any connected server yet."
+        return await interaction.response.send_message(message, ephemeral=True)
+    embed = _stats_embed(interaction.user, stats, "🌐 Global Stats — All Pirate Bot Servers")
+    embed.set_footer(text=f"Combined across {len(stats['servers'])} tracked server(s).")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
+bot.tree.add_command(global_stats_group)
 
 def _dz_state():
     r=_dz_read(DAYZ_STATE_FILE,{"servers":{}}); r.setdefault("servers",{}); return r
@@ -3047,6 +3068,11 @@ async def dayz_log_loop():
                         await _dz_post(config, event, stats, gid)
                         if event["type"] in {"kill", "death", "pve_death"}:
                             _dz_update_stats(stats, gid, event)
+                            if event["type"] in {"kill", "pve_death"}:
+                                global_stats.record_event(
+                                    _stats_server_id(gid, config), gid,
+                                    _stats_server_name(gid, config), event,
+                                )
                         if event["type"] == "kill":
                             dayz_record_kill(gid, event)
                             await _dz_economy(gid, config, event)
