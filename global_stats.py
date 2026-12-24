@@ -4,6 +4,7 @@ import os
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 
 DATA_DIR = os.environ.get("DAYZ_DATA_DIR") or os.path.join(os.path.dirname(__file__), "dayz_data")
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -14,13 +15,23 @@ _LOCK = threading.RLock()
 def _connect():
     conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
 
+@contextmanager
+def _db():
+    conn = _connect()
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+
 def init():
-    with _LOCK, _connect() as db:
+    with _LOCK, _db() as db:
         db.executescript("""
         CREATE TABLE IF NOT EXISTS identities (
             platform TEXT NOT NULL,
@@ -105,7 +116,7 @@ def link_player(discord_user_id, platform_id, platform="xbox"):
 
 
 def identity_for_discord(discord_user_id, platform="xbox"):
-    with _connect() as db:
+    with _db() as db:
         row = db.execute(
             "SELECT platform_id FROM identities WHERE discord_user_id=? AND platform=?",
             (str(discord_user_id), str(platform)),
