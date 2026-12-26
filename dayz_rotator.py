@@ -634,6 +634,97 @@ class _OrderedRandom:
         return None
 
 
+
+def delete_group_files(config, state, group_id):
+    """Immediately detach and delete only the active Nitrado JSON files for one event group."""
+    import copy
+    import dayz_shop
+
+    group_id = str(group_id or "").strip()
+    if not group_id:
+        raise ValueError("An event group ID is required.")
+    safe_group_id = re.sub(r"[^a-zA-Z0-9_-]+", "_", group_id).strip("_")[:24] or "group"
+    prefix = f"dpp_rotator_{safe_group_id}_"
+    settings = config.get("json_rotator", {})
+    config_path, remote_custom_directory = dayz_shop._resolve_remote_delivery_paths(config, settings)
+
+    gameplay_raw = dayz_sources._api_download_file(config, config_path)
+    gameplay = validate_json_text(gameplay_raw, "cfggameplay.json")
+    container = _spawner_container(gameplay)
+    entries = container.get("objectSpawnersArr", [])
+    if not isinstance(entries, list):
+        raise ValueError("cfggameplay.json objectSpawnersArr must be an array.")
+
+    # Only remove paths whose generated filename carries this group's unique ID.
+    referenced = [
+        str(item) for item in entries
+        if posixpath.basename(str(item).replace("\\", "/")).startswith(prefix)
+        and posixpath.basename(str(item).replace("\\", "/")).lower().endswith(".json")
+    ]
+    next_gameplay = copy.deepcopy(gameplay)
+    next_container = _spawner_container(next_gameplay)
+    next_container["objectSpawnersArr"] = [
+        item for item in entries if str(item) not in set(referenced)
+    ]
+    if referenced:
+        updated_text = json.dumps(next_gameplay, indent=4, ensure_ascii=False) + "\n"
+        dayz_sources._api_write_file(config, config_path, updated_text)
+        verified = validate_json_text(
+            dayz_sources._api_download_file(config, config_path), "cfggameplay.json"
+        )
+        verified_entries = _spawner_container(verified).get("objectSpawnersArr", [])
+        if any(str(item) in set(referenced) for item in verified_entries):
+            raise RuntimeError("Nitrado did not remove the deleted event's spawn references.")
+
+    paths = set(referenced)
+    for path in (state or {}).get("managed_paths", []):
+        normalized = str(path).replace("\\", "/")
+        name = posixpath.basename(normalized)
+        if name.startswith(prefix) and name.lower().endswith(".json"):
+            paths.add(normalized)
+
+    # Discover orphaned files from an earlier state save, but only in the rotator's
+    # configured custom folder and only with this group's unique filename prefix.
+    listing = dayz_sources._api_list_files(config, remote_custom_directory)
+    for entry in listing:
+        remote_path = dayz_sources._entry_remote_path(entry, remote_custom_directory)
+        if not remote_path:
+            continue
+        if posixpath.normpath(posixpath.dirname(remote_path)) != posixpath.normpath(remote_custom_directory):
+            continue
+        name = posixpath.basename(remote_path)
+        if name.startswith(prefix) and name.lower().endswith(".json"):
+            paths.add("custom/" + name)
+
+    remaining_cleanup = []
+    for path in sorted(paths):
+        name = posixpath.basename(path.replace("\\", "/"))
+        if not name.startswith(prefix) or not name.lower().endswith(".json"):
+            continue
+        try:
+            dayz_sources._api_delete_file(config, posixpath.join(remote_custom_directory, name))
+        except Exception as exc:
+            remaining_cleanup.append(f"custom/{name}: {str(exc)[:180]}")
+
+    state["managed_paths"] = [
+        path for path in (state or {}).get("managed_paths", [])
+        if not posixpath.basename(str(path).replace("\\", "/")).startswith(prefix)
+    ]
+    state["cleanup_pending_paths"] = list(dict.fromkeys(
+        list(state.get("cleanup_pending_paths", [])) + remaining_cleanup
+    ))
+    state.get("group_states", {}).pop(group_id, None)
+    state["pending_rotation"] = False
+    state.pop("pending_rotation_at", None)
+    return {
+        "ok": True,
+        "group_id": group_id,
+        "removed_references": len(referenced),
+        "deleted_files": len(paths) - len(remaining_cleanup),
+        "cleanup_pending": remaining_cleanup,
+    }
+
+
 def cleanup_pending_files(config, state):
     """Retry deletion of old rotator files that Nitrado could not remove earlier."""
     pending = list((state or {}).get("cleanup_pending_paths", []))
