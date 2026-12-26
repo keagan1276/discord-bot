@@ -337,6 +337,7 @@ def api_command_permissions(guild_id):
 def api_member_global_stats(user_id):
     if not dashboard_authorized():
         return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    _sync_legacy_global_stats(user_id)
     return jsonify({
         "ok": True,
         "global": global_stats.get_global_stats(user_id),
@@ -1253,6 +1254,29 @@ def _stats_server_name(guild_id, config):
     return str(config.get("server_name") or (guild.name if guild else "DayZ Server"))[:120]
 
 
+def _sync_legacy_global_stats(discord_user_id):
+    """Backfill legacy per-server totals for accounts linked before global stats existed."""
+    platform_id = global_stats.identity_for_discord(discord_user_id)
+    if not platform_id:
+        return 0
+    imported = 0
+    legacy_servers = _dz_stats().get("servers", {}) or {}
+    for guild_id, server_data in legacy_servers.items():
+        players = (server_data or {}).get("players", {}) if isinstance(server_data, dict) else {}
+        for gamertag, record in players.items():
+            if not isinstance(record, dict):
+                continue
+            if str(record.get("guid", "")).strip().casefold() != str(platform_id).strip().casefold():
+                continue
+            config = _dz_config(guild_id)
+            if global_stats.seed_legacy_snapshot(
+                _stats_server_id(guild_id, config), guild_id,
+                _stats_server_name(guild_id, config), platform_id, gamertag, record
+            ):
+                imported += 1
+    return imported
+
+
 def _stats_embed(user, stats, title):
     embed = discord.Embed(title=title, colour=discord.Colour.blurple(), timestamp=datetime.now(timezone.utc))
     embed.set_thumbnail(url=user.display_avatar.url)
@@ -1287,6 +1311,7 @@ async def link_xbox_command(interaction: discord.Interaction, xbox_id: str):
 
 @bot.tree.command(name="stats", description="View your personal statistics for this DayZ server")
 async def dayz_stats_command(interaction: discord.Interaction):
+    _sync_legacy_global_stats(interaction.user.id)
     if interaction.guild is None:
         return await interaction.response.send_message("Use this command in a connected DayZ Discord server.", ephemeral=True)
     config = _dz_config(interaction.guild_id)
@@ -1302,6 +1327,7 @@ global_stats_group = app_commands.Group(name="global", description="Pirate's Bot
 
 @global_stats_group.command(name="stats", description="View your combined statistics across every connected Pirate Bot server")
 async def global_stats_command(interaction: discord.Interaction):
+    _sync_legacy_global_stats(interaction.user.id)
     stats = global_stats.get_global_stats(interaction.user.id)
     if not stats:
         message = "Link your Xbox/game ID first with /link-xbox." if not global_stats.identity_for_discord(interaction.user.id) else "No statistics have been recorded for your linked ID on any connected server yet."
