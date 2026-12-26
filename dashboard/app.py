@@ -3833,10 +3833,39 @@ def dayz_rotator():
             return redirect(url_for("dayz_rotator"))
 
         if action == "delete_group":
-            group_id = request.form.get("group_id", "")
-            rotator["groups"] = [item for item in rotator.get("groups", []) if str(item.get("id")) != group_id]
+            group_id = request.form.get("group_id", "").strip()
+            if not group_id:
+                flash("The event group could not be identified.", "warning")
+                return redirect(url_for("dayz_rotator"))
+            deletion = _bot_api_request(
+                "POST", f"/api/dashboard/dayz/{gid}/rotator/delete-group",
+                payload={
+                    "group_id": group_id,
+                    "dayz_server_id": str(settings.get("id") or settings.get("dayz_server_id") or ""),
+                },
+                timeout=60,
+            )
+            if not deletion or not deletion.get("ok"):
+                flash(
+                    "The event was not removed because Nitrado cleanup could not be verified: "
+                    + str((deletion or {}).get("error") or "Bot API unavailable"),
+                    "warning",
+                )
+                return redirect(url_for("dayz_rotator"))
+            rotator["groups"] = [
+                item for item in rotator.get("groups", [])
+                if str(item.get("id")) != group_id
+            ]
             settings["json_rotator"] = rotator
-            save_dayz_settings(settings)
+            save_result = save_dayz_settings(settings)
+            if not save_result or not save_result.get("ok"):
+                flash(
+                    "Nitrado spawn files were removed, but the dashboard settings did not confirm saving. "
+                    + str((save_result or {}).get("error") or ""),
+                    "warning",
+                )
+            else:
+                flash("Event deleted: its active Nitrado spawn references and rotator JSON files were removed.", "success")
             return redirect(url_for("dayz_rotator"))
 
     return render_template(
