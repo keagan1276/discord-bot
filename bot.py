@@ -3862,6 +3862,31 @@ def dashboard_dayz_shop_order(guild_id, order_id):
         return jsonify({"ok": False, "error": str(error)}), 400
 
 
+@app.route("/api/dashboard/dayz/<guild_id>/rotator/delete-group", methods=["POST"])
+def dashboard_dayz_rotator_delete_group(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    payload = request.get_json(silent=True) or {}
+    group_id = str(payload.get("group_id", "")).strip()
+    profile_id = str(payload.get("dayz_server_id", "")).strip() or None
+    if not group_id:
+        return jsonify({"ok": False, "error": "Event group ID is required."}), 400
+    try:
+        config = _dz_config(guild_id, profile_id)
+        if not config:
+            raise ValueError("The selected DayZ server profile could not be found.")
+        root_state = _dz_state()
+        server_state = root_state.setdefault("servers", {}).setdefault(str(guild_id), {})
+        rotator_state = server_state.setdefault("json_rotator", {})
+        result = dayz_rotator.delete_group_files(config, rotator_state, group_id)
+        _write_config(DAYZ_STATE_FILE, root_state)
+        return jsonify(result)
+    except Exception as error:
+        return jsonify({"ok": False, "error": str(error)[:500]}), 500
+
+
 @app.route("/api/dashboard/dayz/<guild_id>/rotator/files", methods=["GET", "POST"])
 def dashboard_dayz_rotator_files(guild_id):
     if not dashboard_authorized():
