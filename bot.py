@@ -2463,12 +2463,12 @@ async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: 
     target_name = gamertag.strip()
     if not target_name or len(target_name) > 64:
         return await interaction.response.send_message("Enter a valid DayZ gamertag (1–64 characters).", ephemeral=True)
+    # Bounties target an in-game gamertag; the target does not need a linked Discord account.
+    # If the target happens to be linked, still prevent members bountying themselves.
     links = dayz_guild_data(interaction.guild_id).get("player_links", {})
-    target_owner = links.get(target_name.casefold())
-    if not target_owner:
-        return await interaction.response.send_message("That gamertag is not linked. The target must link their character with /link-player first.", ephemeral=True)
-    if str(target_owner) == str(interaction.user.id):
-        return await interaction.response.send_message("You cannot place a bounty on your own linked character.", ephemeral=True)
+    target_owner = next((owner for name, owner in links.items() if str(name).casefold() == target_name.casefold()), None)
+    if target_owner and str(target_owner) == str(interaction.user.id):
+        return await interaction.response.send_message("You cannot place a bounty on your own character.", ephemeral=True)
     settings = _dz_config(interaction.guild_id)
     minimum = max(1, int(settings.get("minimum_bounty", 100) or 100))
     maximum = max(minimum, int(settings.get("maximum_bounty", 10000) or 10000))
@@ -2488,7 +2488,7 @@ async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: 
     record = {
         "id": bounty_id,
         "target_gamertag": target_name,
-        "target_discord_id": str(target_owner),
+        "target_discord_id": str(target_owner) if target_owner else "",
         "placed_by": str(interaction.user.id),
         "amount": int(amount),
         "status": "active",
@@ -3994,12 +3994,11 @@ def member_dayz_bounties(guild_id):
         return jsonify({"ok": False, "error": "Enter a valid bounty amount."}), 400
     if not target_name or len(target_name) > 64 or amount <= 0:
         return jsonify({"ok": False, "error": "Enter a valid linked gamertag and reward amount."}), 400
+    # The bounty target is identified by their exact in-game gamertag, not a linked Discord account.
     links = dayz_guild_data(guild_id).get("player_links", {})
     target_owner = next((owner for name, owner in links.items() if str(name).casefold() == target_name.casefold()), None)
-    if not target_owner:
-        return jsonify({"ok": False, "error": "That gamertag is not linked. The target must use /link-player first."}), 400
-    if str(target_owner) == user_id:
-        return jsonify({"ok": False, "error": "You cannot place a bounty on your own linked character."}), 400
+    if target_owner and str(target_owner) == user_id:
+        return jsonify({"ok": False, "error": "You cannot place a bounty on your own character."}), 400
     settings = _dz_config(guild_id)
     minimum = max(1, int(settings.get("minimum_bounty", 100) or 100))
     maximum = max(minimum, int(settings.get("maximum_bounty", 10000) or 10000))
@@ -4013,7 +4012,7 @@ def member_dayz_bounties(guild_id):
     if not _dz_take_money(guild_id, user_id, amount):
         return jsonify({"ok": False, "error": "Not enough coins in your wallet to fund this bounty."}), 400
     record = {"id": secrets.token_hex(4).upper(), "target_gamertag": target_name,
-        "target_discord_id": str(target_owner), "placed_by": user_id, "amount": amount,
+        "target_discord_id": str(target_owner) if target_owner else "", "placed_by": user_id, "amount": amount,
         "status": "active", "created_at": time.time()}
     items.append(record)
     try:
