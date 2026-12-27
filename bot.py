@@ -1756,8 +1756,8 @@ async def dayz_checkserver(interaction: discord.Interaction):
         embed = discord.Embed(
             title="🔎 Hellbound DayZ — Nitrado File Check",
             description=(
-                f"Scanned **{report.get('scanned_count', 0)}** live JSON/config files.\n"
-                f"✅ Passed JSON: **{report.get('passed_count', 0)}**  "
+                f"Scanned **{report.get('scanned_count', 0)}** live DayZ files (JSON, XML and CFG).\n"
+                f"✅ Valid JSON/XML: **{report.get('passed_count', 0)}**  "
                 f"❌ Invalid JSON: **{report.get('failed_count', 0)}**\n"
                 f"⚠️ Warnings: **{len(warnings)}**  "
                 f"🚨 Errors: **{len(errors)}**"
