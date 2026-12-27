@@ -2508,6 +2508,15 @@ async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: 
     )
 
 
+# Alias requested by Hellbound staff: /add-bounty
+add_bounty_command = app_commands.Command(
+    name="add-bounty",
+    description="Place a cash bounty on any DayZ gamertag",
+    callback=bounty_place.callback,
+)
+tree.add_command(add_bounty_command)
+
+
 @tree.command(name="bounty-payoff", description="Pay double the total value to clear all bounties on your character")
 async def bounty_payoff(interaction: discord.Interaction):
     if interaction.guild is None:
@@ -2540,6 +2549,30 @@ async def bounty_payoff(interaction: discord.Interaction):
         + "Combined bounty value: **$" + format(total, ",") + "**\n"
         + "Payoff (double): **$" + format(cost, ",") + "**"
     )
+
+
+@tree.command(name="bounty-limits", description="Admin: set the minimum and maximum bounty amount")
+@app_commands.checks.has_permissions(manage_guild=True)
+@app_commands.guild_only()
+@app_commands.describe(minimum="Minimum coins required to place a bounty", maximum="Maximum coins allowed for one bounty")
+async def bounty_limits(interaction: discord.Interaction, minimum: app_commands.Range[int, 1, 2000000000], maximum: app_commands.Range[int, 1, 2000000000]):
+    if minimum > maximum:
+        return await interaction.response.send_message("Minimum cannot be greater than maximum.", ephemeral=True)
+    settings = _dz_config(interaction.guild_id)
+    settings["minimum_bounty"] = int(minimum)
+    settings["maximum_bounty"] = int(maximum)
+    settings["maximum_active_bounty"] = max(int(settings.get("maximum_active_bounty", maximum * 3) or maximum * 3), maximum)
+    _write_config(DAYZ_FILE, _read_config(DAYZ_FILE, {"servers": {}}))
+    await interaction.response.send_message(f"☠️ Bounty limits updated. Minimum: **{minimum:,}** coins. Maximum per bounty: **{maximum:,}** coins.", ephemeral=True)
+
+
+# Friendly alias requested: /pay-off-bounty
+pay_off_bounty_command = app_commands.Command(
+    name="pay-off-bounty",
+    description="Pay double the total value to clear bounties on your linked character",
+    callback=bounty_payoff.callback,
+)
+tree.add_command(pay_off_bounty_command)
 
 
 @tree.command(name="bounty-channel", description="Admin: choose where live bounty location alerts are posted")
