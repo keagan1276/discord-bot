@@ -3149,38 +3149,6 @@ async def dayz_log_loop():
                     stat_changed = True
                     if filename == latest_filename:
                         dayz_record_activity_positions(gid, positions)
-                    bounty_channel_id = config.get("bounty_alert_channel_id") or config.get("bounty_channel")
-                    bounty_channel_obj = _find_guild_text_channel(gid, bounty_channel_id) if bounty_channel_id else None
-                    if bounty_channel_obj:
-                        bounty_root = _dz_bounties()
-                        bounty_items = bounty_root.get("guilds", {}).get(str(gid), {}).get("items", [])
-                        bounty_changed = False
-                        for logged_player in positions.values():
-                            player_name = str(logged_player.get("name", "")).strip()
-                            if not player_name:
-                                continue
-                            wanted = [item for item in bounty_items if item.get("status") == "active" and str(item.get("target_gamertag", "")).casefold() == player_name.casefold()]
-                            if not wanted:
-                                continue
-                            current_pos = {"x": round(float(logged_player["x"]), 1), "z": round(float(logged_player["z"]), 1), "y": round(float(logged_player.get("y", 0) or 0), 1)}
-                            total_for_target = sum(max(0, int(item.get("amount", 0) or 0)) for item in wanted)
-                            if all(bounty.get("last_alerted_position") == current_pos for bounty in wanted):
-                                continue
-                            alert = (
-                                "🚨 **BOUNTY LOCATION — " + discord.utils.escape_markdown(player_name) + "**\n"
-                                + "Active bounty: **$" + format(total_for_target, ",") + "**\n"
-                                + "Latest logged position: **X " + str(current_pos["x"]) + ", Z " + str(current_pos["z"]) + ", Y " + str(current_pos["y"]) + "**"
-                            )
-                            try:
-                                await bounty_channel_obj.send(alert, allowed_mentions=discord.AllowedMentions.none())
-                                for bounty in wanted:
-                                    bounty["last_alerted_position"] = current_pos
-                                    bounty["last_alerted_at"] = time.time()
-                                bounty_changed = True
-                            except discord.HTTPException as alert_error:
-                                print("DayZ bounty location alert failed for " + player_name + ": " + str(alert_error))
-                        if bounty_changed:
-                            _write_config(DAYZ_BOUNTIES_FILE, bounty_root)
 
                 # Rebuild the roster once from the latest session file when
                 # the bot first starts, without replaying historical feeds.
@@ -3279,6 +3247,80 @@ async def dayz_log_loop():
                         stat_changed = True
 
                 new_events, new_positions = _dz_parse("\n".join(new_lines))
+
+                # Bounty locations use only newly appended ADM position records.
+                # Maintain one bot message per target and edit it no more than once
+                # every two minutes; never replay the historical positions in a file.
+                if filename == latest_filename and new_positions:
+                    bounty_channel_id = config.get("bounty_alert_channel_id") or config.get("bounty_channel")
+                    bounty_channel_obj = _find_guild_text_channel(gid, bounty_channel_id) if bounty_channel_id else None
+                    if bounty_channel_obj:
+                        bounty_root = _dz_bounties()
+                        bounty_items = bounty_root.get("guilds", {}).get(str(gid), {}).get("items", [])
+                        bounty_changed = False
+                        map_key = str(config.get("map_name", "Chernarus")).casefold()
+                        if "livonia" in map_key or "enoch" in map_key:
+                            izurvive_base = "https://www.izurvive.com/livonia/"
+                        elif "sakhal" in map_key:
+                            izurvive_base = "https://www.izurvive.com/sakhal/"
+                        else:
+                            izurvive_base = "https://www.izurvive.com/"
+                        for logged_player in new_positions.values():
+                            player_name = str(logged_player.get("name", "")).strip()
+                            if not player_name:
+                                continue
+                            wanted = [item for item in bounty_items
+                                      if item.get("status") == "active"
+                                      and str(item.get("target_gamertag", "")).casefold() == player_name.casefold()]
+                            if not wanted:
+                                continue
+                            current_pos = {
+                                "x": round(float(logged_player["x"]), 1),
+                                "z": round(float(logged_player["z"]), 1),
+                                "y": round(float(logged_player.get("y", 0) or 0), 1),
+                            }
+                            latest_bounty = max(wanted, key=lambda item: float(item.get("created_at", 0) or 0))
+                            now = time.time()
+                            last_posted = float(latest_bounty.get("location_last_posted_at", 0) or 0)
+                            if now - last_posted < 120:
+                                continue
+                            total_for_target = sum(max(0, int(item.get("amount", 0) or 0)) for item in wanted)
+                            safe_name = discord.utils.escape_markdown(player_name)
+                            map_url = izurvive_base + "#location=" + str(current_pos["x"]) + ";" + str(current_pos["z"]) + ";5"
+                            alert = (
+                                "🚨 **BOUNTY LOCATION — " + safe_name + "**\n"
+                                + "Active bounty: **$" + format(total_for_target, ",") + "**\n"
+                                + "Latest logged position: **X " + str(current_pos["x"]) + ", Z " + str(current_pos["z"]) + ", Y " + str(current_pos["y"]) + "**\n"
+                                + "🗺️ [Open on iZurvive](" + map_url + ")\n"
+                                + "*Updated <t:" + str(int(now)) + ":R>*"
+                            )
+                            message = None
+                            message_id = latest_bounty.get("location_message_id")
+                            if message_id:
+                                try:
+                                    message = await bounty_channel_obj.fetch_message(int(message_id))
+                                except (discord.NotFound, discord.Forbidden, discord.HTTPException, ValueError):
+                                    message = None
+                            try:
+                                if message is None:
+                                    message = await bounty_channel_obj.send(
+                                        alert, allowed_mentions=discord.AllowedMentions.none()
+                                    )
+                                else:
+                                    await message.edit(
+                                        content=alert, allowed_mentions=discord.AllowedMentions.none()
+                                    )
+                                for bounty in wanted:
+                                    bounty["location_message_id"] = str(message.id)
+                                    bounty["location_channel_id"] = str(bounty_channel_obj.id)
+                                    bounty["location_last_posted_at"] = now
+                                    bounty["last_alerted_position"] = current_pos
+                                bounty_changed = True
+                            except discord.HTTPException as alert_error:
+                                print("DayZ bounty location update failed for " + player_name + ": " + str(alert_error))
+                        if bounty_changed:
+                            _write_config(DAYZ_BOUNTIES_FILE, bounty_root)
+
                 # Use only coordinates from newly appended ADM records for radar
                 # crossings; historical coordinates must not masquerade as live.
                 if filename == latest_filename and new_positions:
