@@ -1327,24 +1327,6 @@ def _stats_embed(user, stats, title):
     return embed
 
 
-@bot.tree.command(name="link-xbox", description="Link your Xbox ID to match stats across Pirate Bot servers")
-@app_commands.describe(xbox_id="Stable Xbox XUID / player ID shown as id= in the DayZ ADM log")
-async def link_xbox_command(interaction: discord.Interaction, xbox_id: str):
-    try:
-        global_stats.link_player(interaction.user.id, xbox_id, "xbox")
-        legacy = _dz_stats().get("servers", {})
-        for guild_id, server_data in legacy.items():
-            players = (server_data or {}).get("players", {}) if isinstance(server_data, dict) else {}
-            for gamertag, record in players.items():
-                if not isinstance(record, dict) or str(record.get("guid", "")).casefold() != str(xbox_id).strip().casefold():
-                    continue
-                config = _dz_config(guild_id)
-                global_stats.seed_legacy_snapshot(_stats_server_id(guild_id, config), guild_id, _stats_server_name(guild_id, config), xbox_id, gamertag, record)
-        await interaction.response.send_message("Your Xbox/game ID is linked. Historical totals were imported where existing ADM records contained this exact ID.", ephemeral=True)
-    except ValueError as error:
-        await interaction.response.send_message(f"Unable to link ID: {error}", ephemeral=True)
-
-
 def _legacy_linked_stats(guild_id, discord_user_id):
     """Read the established /link-player gamertag links and legacy ADM totals."""
     links = dayz_features.guild_data(guild_id).get("player_links", {}) or {}
@@ -1385,25 +1367,21 @@ def _legacy_linked_stats(guild_id, discord_user_id):
 @bot.tree.command(name="stats", description="View your personal statistics for this DayZ server")
 async def dayz_stats_command(interaction: discord.Interaction):
     if interaction.guild is None:
-        return await interaction.response.send_message("Use this command in a connected DayZ Discord server.", ephemeral=True)
-    _sync_legacy_global_stats(interaction.user.id)
-    config = _dz_config(interaction.guild_id)
-    stats = global_stats.get_server_stats(interaction.user.id, _stats_server_id(interaction.guild_id, config))
-    if not stats:
-        # Existing players are linked by gamertag through /link-player. Keep
-        # that established identity path working instead of requiring a
-        # second, unrelated /link-xbox registration.
-        stats = _legacy_linked_stats(interaction.guild_id, interaction.user.id)
+        return await interaction.response.send_message("Use this command in your connected DayZ Discord server.", ephemeral=True)
+    stats = _legacy_linked_stats(interaction.guild_id, interaction.user.id)
     if not stats:
         links = dayz_features.guild_data(interaction.guild_id).get("player_links", {}) or {}
-        is_linked_by_name = any(str(owner_id) == str(interaction.user.id) for owner_id in links.values())
-        has_xbox_link = bool(global_stats.identity_for_discord(interaction.user.id))
-        if not is_linked_by_name and not has_xbox_link:
-            message = "Link your DayZ gamertag first with /link-player."
-        else:
-            message = "No recorded stats were found for your linked player yet. New kills and deaths will be tracked automatically."
+        linked = any(str(owner_id) == str(interaction.user.id) for owner_id in links.values())
+        message = (
+            "Your /link-player gamertag is linked, but no stats have been recorded for it yet."
+            if linked else
+            "Link your DayZ gamertag first with /link-player."
+        )
         return await interaction.response.send_message(message, ephemeral=True)
-    await interaction.response.send_message(embed=_stats_embed(interaction.user, stats, f"📊 Server Stats — {_stats_server_name(interaction.guild_id, config)}"), ephemeral=True)
+    await interaction.response.send_message(
+        embed=_stats_embed(interaction.user, stats, f"📊 Server Stats — {_stats_server_name(interaction.guild_id, _dz_config(interaction.guild_id))}"),
+        ephemeral=True,
+    )
 
 
 global_stats_group = app_commands.Group(name="global", description="Pirate's Bot cross-server commands")
@@ -1411,13 +1389,35 @@ global_stats_group = app_commands.Group(name="global", description="Pirate's Bot
 
 @global_stats_group.command(name="stats", description="View your combined statistics across every connected Pirate Bot server")
 async def global_stats_command(interaction: discord.Interaction):
-    _sync_legacy_global_stats(interaction.user.id)
-    stats = global_stats.get_global_stats(interaction.user.id)
-    if not stats:
-        message = "Link your Xbox/game ID first with /link-xbox." if not global_stats.identity_for_discord(interaction.user.id) else "No statistics have been recorded for your linked ID on any connected server yet."
-        return await interaction.response.send_message(message, ephemeral=True)
-    embed = _stats_embed(interaction.user, stats, "🌐 Global Stats — All Pirate Bot Servers")
-    embed.set_footer(text=f"Combined across {len(stats['servers'])} tracked server(s).")
+    # Global stats use the same per-server /link-player gamertag links.
+    totals = {"kills": 0, "pvp_deaths": 0, "pve_deaths": 0, "best_streak": 0,
+              "headshots": 0, "longest_kill": 0.0, "most_used_gun": "No data",
+              "least_used_gun": "No data"}
+    weapons = {}
+    matched_servers = 0
+    for guild in bot.guilds:
+        player_stats = _legacy_linked_stats(guild.id, interaction.user.id)
+        if not player_stats:
+            continue
+        matched_servers += 1
+        for key in ("kills", "pvp_deaths", "pve_deaths", "headshots"):
+            totals[key] += int(player_stats.get(key, 0) or 0)
+        totals["best_streak"] = max(totals["best_streak"], int(player_stats.get("best_streak", 0) or 0))
+        totals["longest_kill"] = max(totals["longest_kill"], float(player_stats.get("longest_kill", 0) or 0))
+        links = dayz_features.guild_data(guild.id).get("player_links", {}) or {}
+        names = {str(name).casefold() for name, owner in links.items() if str(owner) == str(interaction.user.id)}
+        records = (_dz_stats().get("servers", {}).get(str(guild.id), {}).get("players", {}) or {})
+        for name, record in records.items():
+            if str(name).casefold() in names and isinstance(record, dict):
+                for weapon, count in (record.get("weapons", {}) or {}).items():
+                    weapons[weapon] = weapons.get(weapon, 0) + int(count or 0)
+    if not matched_servers:
+        return await interaction.response.send_message("Link your DayZ gamertag in each server with /link-player first.", ephemeral=True)
+    if weapons:
+        totals["most_used_gun"] = min(weapons, key=lambda key: (-weapons[key], str(key).casefold()))
+        totals["least_used_gun"] = min(weapons, key=lambda key: (weapons[key], str(key).casefold()))
+    embed = _stats_embed(interaction.user, totals, "🌐 Global Stats — Linked DayZ Gamertags")
+    embed.set_footer(text=f"Combined across {matched_servers} linked server(s).")
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
