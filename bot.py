@@ -3150,7 +3150,8 @@ async def dayz_log_loop():
                             await dayz_process_zone_activity_event(
                                 bot, gid, event, config.get("map_name", "Livonia")
                             )
-                        await _dz_post(config, event, stats, gid)
+                        # Persist statistics before attempting Discord feed delivery.
+                        # A missing/forbidden feed channel must never discard a valid ADM event.
                         if event["type"] in {"kill", "death", "pve_death"}:
                             _dz_update_stats(stats, gid, event)
                             if event["type"] in {"kill", "pve_death"}:
@@ -3158,6 +3159,13 @@ async def dayz_log_loop():
                                     _stats_server_id(gid, config), gid,
                                     _stats_server_name(gid, config), event,
                                 )
+                        try:
+                            await _dz_post(config, event, stats, gid)
+                        except Exception as feed_error:
+                            print(
+                                f"DayZ {event['type']} feed delivery failed for guild {gid}; "
+                                f"statistics and event processing will continue: {feed_error}"
+                            )
                         if event["type"] == "kill":
                             dayz_record_kill(gid, event)
                             await _dz_economy(gid, config, event)
