@@ -6,3 +6,4 @@ paramiko>=3.4,<4
 qrcode[pil]>=7.4,<9
 PyNaCl>=1.5
 wavelink>=3.5,<4
+rcon>=2.3.8,<3
