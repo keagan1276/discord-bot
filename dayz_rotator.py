@@ -627,6 +627,165 @@ def execute_rotation(config, state, guild_id=None):
     }
 
 
+
+
+def audit_nitrado_files(config):
+    """Read-only audit of DayZ mission JSON/config files on the live Nitrado server."""
+    import re
+
+    settings = config.get("json_rotator", {}) if isinstance(config, dict) else {}
+    if not isinstance(settings, dict):
+        settings = {}
+    custom_dir = safe_remote_path(
+        settings.get("custom_directory", "dayzxb_missions/dayzOffline.enoch/custom")
+    )
+    discovered = list_json_files(config, custom_dir)
+    absolute_custom = next(
+        (str(item.get("path")) for item in discovered
+         if isinstance(item, dict) and str(item.get("path", "")).startswith("/")),
+        "",
+    )
+    if not absolute_custom:
+        raise RuntimeError(
+            "Nitrado connection worked, but the configured DayZ custom folder could not be resolved. "
+            "Check JSON Rotator > Custom Directory in the dashboard."
+        )
+
+    remote_custom_dir = posixpath.dirname(absolute_custom)
+    marker = "/dayzxb_missions/"
+    if marker not in remote_custom_dir:
+        raise RuntimeError("Nitrado returned a custom folder outside the expected DayZ mission directory.")
+    server_root = remote_custom_dir.split(marker, 1)[0]
+    config_relative = safe_remote_path(
+        settings.get("config_file", "dayzxb/config/cfggameplay.json")
+    )
+    gameplay_path = posixpath.join(server_root, config_relative)
+
+    directories = [server_root, remote_custom_dir, posixpath.dirname(gameplay_path)]
+    try:
+        bookmarks = dayz_sources._api_file_bookmarks(config)
+    except Exception:
+        bookmarks = []
+    for bookmark in bookmarks:
+        if isinstance(bookmark, str):
+            path = bookmark
+        elif isinstance(bookmark, dict):
+            path = bookmark.get("path") or bookmark.get("directory") or bookmark.get("dir")
+        else:
+            path = ""
+        path = str(path or "").strip().replace("\\", "/").rstrip("/")
+        if path and (path.startswith(server_root + "/") or path == server_root):
+            directories.append(path)
+    directories = list(dict.fromkeys(directories))
+
+    found = {}
+    scan_errors = []
+    for directory in directories:
+        for pattern in ("*.json", "*.cfg"):
+            try:
+                entries = dayz_sources._api_search_files(config, directory, pattern)
+            except Exception as exc:
+                scan_errors.append(f"{directory} ({pattern}): {str(exc)[:160]}")
+                continue
+            for entry in entries:
+                path = dayz_sources._entry_remote_path(entry, directory)
+                if not path:
+                    continue
+                lower = path.casefold()
+                if lower.endswith(".json") or lower.endswith(".cfg"):
+                    found[path] = path
+
+    # Explicitly include known config paths even if Nitrado's recursive search omits them.
+    found[gameplay_path] = gameplay_path
+    server_cfg_candidates = [
+        posixpath.join(server_root, "dayzxb", "serverDZ.cfg"),
+        posixpath.join(server_root, "serverDZ.cfg"),
+    ]
+    for path in server_cfg_candidates:
+        found.setdefault(path, path)
+
+    results = []
+    issues = []
+    contents = {}
+    for path in sorted(found, key=str.casefold):
+        name = posixpath.basename(path)
+        try:
+            raw = dayz_sources._api_download_file(config, path)
+            contents[path] = raw
+        except Exception as exc:
+            # Missing guessed config paths are warnings; discovered file failures are errors.
+            if path in {gameplay_path, *server_cfg_candidates}:
+                issues.append({"severity": "warning", "file": name, "detail": f"Could not read this expected config path: {str(exc)[:180]}"})
+            else:
+                issues.append({"severity": "error", "file": name, "detail": f"Could not download file: {str(exc)[:180]}"})
+            continue
+
+        if name.casefold().endswith(".json"):
+            try:
+                parsed = json.loads(raw)
+                if not isinstance(parsed, (dict, list)):
+                    issues.append({"severity": "warning", "file": name, "detail": "Valid JSON, but the top-level value is not an object or array."})
+                results.append({"file": name, "path": path, "status": "passed", "kind": "JSON"})
+            except json.JSONDecodeError as exc:
+                issues.append({"severity": "error", "file": name, "detail": f"Invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"})
+                results.append({"file": name, "path": path, "status": "failed", "kind": "JSON"})
+        elif name.casefold().endswith(".cfg"):
+            results.append({"file": name, "path": path, "status": "read", "kind": "CFG"})
+
+    gameplay_raw = contents.get(gameplay_path)
+    if gameplay_raw is not None:
+        try:
+            gameplay = json.loads(gameplay_raw)
+            if not isinstance(gameplay, dict):
+                raise ValueError("Top-level JSON value must be an object.")
+            worlds = gameplay.get("WorldsData")
+            if not isinstance(worlds, dict):
+                issues.append({"severity": "error", "file": posixpath.basename(gameplay_path), "detail": "Missing or invalid WorldsData object."})
+            else:
+                spawners = worlds.get("objectSpawnersArr", [])
+                if not isinstance(spawners, list):
+                    issues.append({"severity": "error", "file": posixpath.basename(gameplay_path), "detail": "WorldsData.objectSpawnersArr must be an array."})
+                else:
+                    known_names = {
+                        posixpath.basename(path).casefold()
+                        for path in contents
+                    }
+                    for reference in spawners:
+                        ref = str(reference).replace("\\", "/")
+                        if not ref.lower().endswith(".json"):
+                            issues.append({"severity": "warning", "file": posixpath.basename(gameplay_path), "detail": f"Spawner reference is not a JSON file: {ref[:120]}"})
+                        elif posixpath.basename(ref).casefold() not in known_names:
+                            issues.append({"severity": "warning", "file": posixpath.basename(gameplay_path), "detail": f"Spawner file was not found in the scanned folders: {ref[:140]}"})
+        except Exception as exc:
+            issues.append({"severity": "error", "file": posixpath.basename(gameplay_path), "detail": f"Gameplay config validation failed: {str(exc)[:180]}"})
+
+    server_cfg = next((raw for path, raw in contents.items()
+                       if posixpath.basename(path).casefold() == "serverdz.cfg"), None)
+    base_damage = "not found"
+    if server_cfg is not None:
+        matches = re.findall(r"(?im)^\s*disableBaseDamage\s*=\s*([01])\s*;", server_cfg)
+        if matches:
+            base_damage = "disabled" if matches[-1] == "1" else "enabled"
+            if len(matches) > 1:
+                issues.append({"severity": "warning", "file": "serverDZ.cfg", "detail": "disableBaseDamage is set more than once; the last matching value was reported."})
+        else:
+            issues.append({"severity": "warning", "file": "serverDZ.cfg", "detail": "disableBaseDamage was not found in the scanned serverDZ.cfg."})
+    else:
+        issues.append({"severity": "warning", "file": "serverDZ.cfg", "detail": "serverDZ.cfg was not found in the scanned Nitrado folders."})
+
+    return {
+        "scanned_count": len(results),
+        "passed_count": sum(1 for item in results if item["status"] == "passed"),
+        "failed_count": sum(1 for item in results if item["status"] == "failed"),
+        "issues": issues[:40],
+        "files": results[:80],
+        "scan_warnings": scan_errors[:8],
+        "base_damage": base_damage,
+        "gameplay_path": gameplay_path,
+        "read_only": True,
+    }
+
+
 class _OrderedRandom:
     """Random-compatible helper that keeps the initial pool in its saved order."""
     @staticmethod
