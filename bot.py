@@ -2455,7 +2455,7 @@ async def _dz_economy(gid, config, event):
         _write_config(DAYZ_BOUNTIES_FILE, root)
 
 
-@tree.command(name="bounty", description="Place a cash bounty on a linked DayZ player")
+@tree.command(name="bounty", description="Place a cash bounty on any DayZ gamertag")
 @app_commands.describe(gamertag="Exact gamertag of the linked DayZ player", amount="Cash to put into the bounty")
 async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: app_commands.Range[int, 1, 2000000000]):
     if interaction.guild is None:
@@ -2504,7 +2504,7 @@ async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: 
         f"☠️ **Bounty #{bounty_id} placed**\n"
         f"Target: **{discord.utils.escape_markdown(target_name)}**\n"
         f"Reward: **${amount:,}**\n"
-        "The reward is paid automatically to the linked hunter when the killfeed confirms the elimination."
+        "The reward is paid automatically to an eligible hunter when the killfeed confirms the elimination."
     )
 
 
