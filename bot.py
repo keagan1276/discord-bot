@@ -1741,6 +1741,64 @@ async def dayz_container_damage(interaction: discord.Interaction, state: app_com
     await _dayz_set_damage(interaction, "disableContainerDamage", "Container", state.value == "on", restart)
 
 
+@tree.command(name="checkserver", description="Admin only: scan live Nitrado DayZ files for configuration errors")
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.guild_only()
+async def dayz_checkserver(interaction: discord.Interaction):
+    """Run a read-only audit against the live Nitrado file server."""
+    config = _dz_config(interaction.guild_id)
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        report = await asyncio.to_thread(dayz_rotator.audit_nitrado_files, config)
+        errors = [item for item in report.get("issues", []) if item.get("severity") == "error"]
+        warnings = [item for item in report.get("issues", []) if item.get("severity") == "warning"]
+        colour = discord.Colour.red() if errors else (discord.Colour.orange() if warnings else discord.Colour.green())
+        embed = discord.Embed(
+            title="🔎 Hellbound DayZ — Nitrado File Check",
+            description=(
+                f"Scanned **{report.get('scanned_count', 0)}** live JSON/config files.\n"
+                f"✅ Passed JSON: **{report.get('passed_count', 0)}**  "
+                f"❌ Invalid JSON: **{report.get('failed_count', 0)}**\n"
+                f"⚠️ Warnings: **{len(warnings)}**  "
+                f"🚨 Errors: **{len(errors)}**"
+            ),
+            colour=colour,
+            timestamp=datetime.now(timezone.utc),
+        )
+        embed.add_field(
+            name="Base damage setting",
+            value=f"disableBaseDamage: **{report.get('base_damage', 'not checked')}**",
+            inline=False,
+        )
+        if errors or warnings:
+            lines = []
+            for item in (errors + warnings)[:12]:
+                icon = "❌" if item.get("severity") == "error" else "⚠️"
+                lines.append(
+                    f"{icon} **{discord.utils.escape_markdown(str(item.get('file', 'Unknown'))[:80])}** — "
+                    f"{discord.utils.escape_markdown(str(item.get('detail', 'No details'))[:220])}"
+                )
+            embed.add_field(name="Findings", value="\n".join(lines)[:1024], inline=False)
+            if len(errors) + len(warnings) > 12:
+                embed.add_field(name="More findings", value=f"{len(errors) + len(warnings) - 12} additional finding(s) omitted from this summary.", inline=False)
+        else:
+            embed.add_field(name="Findings", value="No JSON or configuration issues were detected in the scanned files.", inline=False)
+        scan_warnings = report.get("scan_warnings", [])
+        if scan_warnings:
+            embed.add_field(
+                name="Folders not fully scanned",
+                value="\n".join(f"• {discord.utils.escape_markdown(str(item)[:180])}" for item in scan_warnings[:3])[:1024],
+                inline=False,
+            )
+        embed.set_footer(text="Read-only scan — no Nitrado files were changed.")
+        await interaction.followup.send(embed=embed, ephemeral=True)
+    except Exception as error:
+        await interaction.followup.send(
+            f"❌ **Nitrado file check could not complete.**\n{discord.utils.escape_markdown(str(error)[:900])}",
+            ephemeral=True,
+        )
+
+
 @tree.command(name="dayz-online", description="Show online DayZ players and their latest locations")
 async def dayz_online(interaction: discord.Interaction):
     if interaction.guild is None:
