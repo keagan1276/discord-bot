@@ -2598,6 +2598,15 @@ async def bounty_channel(interaction: discord.Interaction, channel: discord.Text
     await interaction.response.send_message("☠️ Live bounty location alerts will be posted in " + channel.mention + ".", ephemeral=True)
 
 
+# Explicitly named alias for the dedicated bounty-location feed channel.
+bounty_location_channel_command = app_commands.Command(
+    name="bounty-location-channel",
+    description="Admin: set the separate channel for live bounty location alerts",
+    callback=bounty_channel.callback,
+)
+tree.add_command(bounty_location_channel_command)
+
+
 @tree.command(name="bounties", description="View active DayZ player bounties")
 async def bounty_list(interaction: discord.Interaction):
     if interaction.guild is None:
