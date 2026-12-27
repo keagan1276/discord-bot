@@ -14,7 +14,7 @@ from pathlib import Path
 
 _LOCK = threading.RLock()
 LEGACY_PROFILE_ID = "legacy-default"
-SECRET_FIELDS = ("nitrado_api_token", "ftp_password")
+SECRET_FIELDS = ("nitrado_api_token", "ftp_password", "battleye_rcon_password")
 
 
 def _read(path):
