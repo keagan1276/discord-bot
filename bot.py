@@ -1277,6 +1277,42 @@ def _sync_legacy_global_stats(discord_user_id):
     return imported
 
 
+def _backfill_global_stats_from_adm(guild_id, config, live_logs):
+    """Replay retained ADM history into the idempotent global stats database."""
+    server_id = _stats_server_id(guild_id, config)
+    server_name = _stats_server_name(guild_id, config)
+    profile_id = config.get("id") or "legacy-default"
+    sources = {}
+    for filename, raw in live_logs:
+        sources[os.path.basename(str(filename))] = str(raw or "")
+
+    archived = dayz_adm_archive.list_archived_logs(
+        DAYZ_DATA_DIR, guild_id, profile_id
+    )
+    for metadata in archived:
+        filename = str(metadata.get("filename") or "")
+        path = dayz_adm_archive.archived_file_path(
+            DAYZ_DATA_DIR, guild_id, profile_id, filename
+        )
+        if not path or filename in sources:
+            continue
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            sources[filename] = handle.read()
+
+    parsed_events = 0
+    recorded_events = 0
+    for filename, raw in sources.items():
+        events, _positions = _dz_parse(raw)
+        for event in events:
+            if event.get("type") not in {"kill", "pve_death"}:
+                continue
+            parsed_events += 1
+            if global_stats.record_event(server_id, guild_id, server_name, event):
+                recorded_events += 1
+
+    return len(sources), parsed_events, recorded_events
+
+
 def _stats_embed(user, stats, title):
     embed = discord.Embed(title=title, colour=discord.Colour.blurple(), timestamp=datetime.now(timezone.utc))
     embed.set_thumbnail(url=user.display_avatar.url)
@@ -2905,6 +2941,31 @@ async def dayz_log_loop():
                     )
             except Exception as archive_error:
                 print(f"DayZ ADM archive write failed for guild {gid}: {archive_error}")
+
+            # Existing ADM files are intentionally skipped by the live event
+            # tracker on startup. Replay retained history once into global stats;
+            # processed_events makes this safe to retry without double-counting.
+            if not server_state.get("global_stats_backfill_complete"):
+                try:
+                    file_count, parsed_count, recorded_count = await asyncio.to_thread(
+                        _backfill_global_stats_from_adm, gid, config, logs
+                    )
+                    server_state["global_stats_backfill_complete"] = True
+                    server_state["global_stats_backfill_at"] = time.time()
+                    server_state["global_stats_backfill_files"] = file_count
+                    server_state["global_stats_backfill_events"] = parsed_count
+                    server_state["global_stats_backfill_recorded"] = recorded_count
+                    changed = True
+                    print(
+                        f"DayZ historical stats backfill completed for guild {gid}: "
+                        f"{file_count} ADM file(s), {parsed_count} kill/death event(s) "
+                        f"found, {recorded_count} newly recorded."
+                    )
+                except Exception as backfill_error:
+                    print(
+                        f"DayZ historical stats backfill failed for guild {gid}; "
+                        f"it will retry safely: {backfill_error}"
+                    )
             all_event_ids = set()
 
             line_counts = server_state.setdefault("line_counts_by_file", {})
