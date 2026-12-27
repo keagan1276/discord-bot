@@ -3281,7 +3281,10 @@ async def dayz_log_loop():
                             }
                             latest_bounty = max(wanted, key=lambda item: float(item.get("created_at", 0) or 0))
                             now = time.time()
-                            last_posted = float(latest_bounty.get("location_last_posted_at", 0) or 0)
+                            last_posted = max(
+                                (float(item.get("location_last_posted_at", 0) or 0) for item in wanted),
+                                default=0,
+                            )
                             if now - last_posted < 120:
                                 continue
                             total_for_target = sum(max(0, int(item.get("amount", 0) or 0)) for item in wanted)
@@ -3295,12 +3298,33 @@ async def dayz_log_loop():
                                 + "*Updated <t:" + str(int(now)) + ":R>*"
                             )
                             message = None
-                            message_id = latest_bounty.get("location_message_id")
+                            message_id = next(
+                                (item.get("location_message_id") for item in wanted if item.get("location_message_id")),
+                                None,
+                            )
                             if message_id:
                                 try:
                                     message = await bounty_channel_obj.fetch_message(int(message_id))
                                 except (discord.NotFound, discord.Forbidden, discord.HTTPException, ValueError):
                                     message = None
+                            if message is None:
+                                # Recover the newest existing alert for this target and
+                                # remove older duplicates left by the previous spammy feed.
+                                matching = []
+                                marker = "BOUNTY LOCATION — " + safe_name
+                                try:
+                                    async for candidate in bounty_channel_obj.history(limit=100):
+                                        if candidate.author.id == bot.user.id and marker in (candidate.content or ""):
+                                            matching.append(candidate)
+                                except (discord.Forbidden, discord.HTTPException) as history_error:
+                                    print("Bounty location history recovery failed: " + str(history_error))
+                                if matching:
+                                    message = matching[0]
+                                    for duplicate in matching[1:]:
+                                        try:
+                                            await duplicate.delete()
+                                        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                                            pass
                             try:
                                 if message is None:
                                     message = await bounty_channel_obj.send(
