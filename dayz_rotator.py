@@ -632,6 +632,7 @@ def execute_rotation(config, state, guild_id=None):
 def audit_nitrado_files(config):
     """Read-only audit of DayZ mission JSON/config files on the live Nitrado server."""
     import re
+    import xml.etree.ElementTree as ET
 
     settings = config.get("json_rotator", {}) if isinstance(config, dict) else {}
     if not isinstance(settings, dict):
@@ -681,7 +682,7 @@ def audit_nitrado_files(config):
     found = {}
     scan_errors = []
     for directory in directories:
-        for pattern in ("*.json", "*.cfg"):
+        for pattern in ("*.json", "*.xml", "*.cfg"):
             try:
                 entries = dayz_sources._api_search_files(config, directory, pattern)
             except Exception as exc:
@@ -692,7 +693,7 @@ def audit_nitrado_files(config):
                 if not path:
                     continue
                 lower = path.casefold()
-                if lower.endswith(".json") or lower.endswith(".cfg"):
+                if lower.endswith(".json") or lower.endswith(".xml") or lower.endswith(".cfg"):
                     found[path] = path
 
     # Explicitly include known config paths even if Nitrado's recursive search omits them.
@@ -729,6 +730,13 @@ def audit_nitrado_files(config):
             except json.JSONDecodeError as exc:
                 issues.append({"severity": "error", "file": name, "detail": f"Invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"})
                 results.append({"file": name, "path": path, "status": "failed", "kind": "JSON"})
+        elif name.casefold().endswith(".xml"):
+            try:
+                ET.fromstring(raw)
+                results.append({"file": name, "path": path, "status": "passed", "kind": "XML"})
+            except ET.ParseError as exc:
+                issues.append({"severity": "error", "file": name, "detail": f"Invalid XML: {str(exc)[:180]}"})
+                results.append({"file": name, "path": path, "status": "failed", "kind": "XML"})
         elif name.casefold().endswith(".cfg"):
             results.append({"file": name, "path": path, "status": "read", "kind": "CFG"})
 
