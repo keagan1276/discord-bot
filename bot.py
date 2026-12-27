@@ -2558,11 +2558,21 @@ async def bounty_payoff(interaction: discord.Interaction):
 async def bounty_limits(interaction: discord.Interaction, minimum: app_commands.Range[int, 1, 2000000000], maximum: app_commands.Range[int, 1, 2000000000]):
     if minimum > maximum:
         return await interaction.response.send_message("Minimum cannot be greater than maximum.", ephemeral=True)
-    settings = _dz_config(interaction.guild_id)
-    settings["minimum_bounty"] = int(minimum)
-    settings["maximum_bounty"] = int(maximum)
-    settings["maximum_active_bounty"] = max(int(settings.get("maximum_active_bounty", maximum * 3) or maximum * 3), maximum)
-    _write_config(DAYZ_FILE, _read_config(DAYZ_FILE, {"servers": {}}))
+    # Persist limits to the active DayZ profile so _dz_config reads the new values.
+    legacy = _dz_servers().get(str(interaction.guild_id), {}) or {}
+    profile = dayz_profiles.get_profile(DAYZ_PROFILES_FILE, interaction.guild_id, legacy_config=legacy)
+    if profile:
+        profile["minimum_bounty"] = int(minimum)
+        profile["maximum_bounty"] = int(maximum)
+        profile["maximum_active_bounty"] = max(int(profile.get("maximum_active_bounty", maximum * 3) or maximum * 3), maximum)
+        dayz_profiles.update_profile(DAYZ_PROFILES_FILE, interaction.guild_id, profile["id"], profile)
+    else:
+        data = _read_config(DAYZ_FILE, {"servers": {}})
+        server = data.setdefault("servers", {}).setdefault(str(interaction.guild_id), {})
+        server["minimum_bounty"] = int(minimum)
+        server["maximum_bounty"] = int(maximum)
+        server["maximum_active_bounty"] = max(int(server.get("maximum_active_bounty", maximum * 3) or maximum * 3), maximum)
+        _write_config(DAYZ_FILE, data)
     await interaction.response.send_message(f"☠️ Bounty limits updated. Minimum: **{minimum:,}** coins. Maximum per bounty: **{maximum:,}** coins.", ephemeral=True)
 
 
@@ -2575,7 +2585,7 @@ pay_off_bounty_command = app_commands.Command(
 tree.add_command(pay_off_bounty_command)
 
 
-@tree.command(name="bounty-channel", description="Admin: choose where live bounty location alerts are posted")
+@tree.command(name="bounty-channel", description="Admin: set the separate channel for live bounty location alerts")
 @app_commands.checks.has_permissions(manage_guild=True)
 @app_commands.guild_only()
 async def bounty_channel(interaction: discord.Interaction, channel: discord.TextChannel):
