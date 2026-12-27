@@ -2586,14 +2586,19 @@ async def bounty_list(interaction: discord.Interaction):
         return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
     records = _dz_bounties().get("guilds", {}).get(str(interaction.guild_id), {}).get("items", [])
     active = [item for item in records if item.get("status") == "active"]
+    embed = discord.Embed(title="☠️ Hellbound Wanted List", description="Active player bounties currently available to claim.", color=0xB51F2A)
     if not active:
-        return await interaction.response.send_message("There are no active DayZ bounties right now.")
-    lines = [
-        f"**#{item.get('id', '????')}** — {discord.utils.escape_markdown(str(item.get('target_gamertag', 'Unknown')))} "
-        f"• **${int(item.get('amount', 0)):,}** (placed by <@{item.get('placed_by')}> )"
-        for item in active[:25]
-    ]
-    await interaction.response.send_message("☠️ **Active DayZ Bounties**\n" + "\n".join(lines))
+        embed.description = "There are currently no active player bounties."
+        return await interaction.response.send_message(embed=embed)
+    for item in active[:25]:
+        target = discord.utils.escape_markdown(str(item.get("target_gamertag", "Unknown")))
+        posted_by = str(item.get("placed_by", ""))
+        bounty_id = str(item.get("id", "????"))
+        value = "Bounty ID: " + bounty_id + (" • Posted by <@" + posted_by + ">" if posted_by.isdigit() else "")
+        embed.add_field(name="🎯 " + target + " — $" + format(int(item.get("amount", 0)), ","), value=value, inline=False)
+    embed.set_footer(text=str(len(active)) + " active bounties • Confirmed killfeed eliminations pay eligible hunters")
+    await interaction.response.send_message(embed=embed)
+
 
 
 def _dz_dist(a,b): return ((float(a["x"])-float(b["x"]))**2+(float(a["z"])-float(b["z"]))**2)**0.5
@@ -3263,13 +3268,15 @@ async def dayz_log_loop():
                             total_for_target = sum(max(0, int(item.get("amount", 0) or 0)) for item in wanted)
                             safe_name = discord.utils.escape_markdown(player_name)
                             map_url = izurvive_base + "#location=" + str(current_pos["x"]) + ";" + str(current_pos["z"]) + ";5"
-                            alert = (
-                                "🚨 **BOUNTY LOCATION — " + safe_name + "**\n"
-                                + "Active bounty: **$" + format(total_for_target, ",") + "**\n"
-                                + "Latest logged position: **X " + str(current_pos["x"]) + ", Z " + str(current_pos["z"]) + ", Y " + str(current_pos["y"]) + "**\n"
-                                + "🗺️ [Open on iZurvive](" + map_url + ")\n"
-                                + "*Updated <t:" + str(int(now)) + ":R>*"
+                            location_embed = discord.Embed(
+                                title="🚨 BOUNTY LOCATION — " + player_name[:180],
+                                description="**Active bounty:** $" + format(total_for_target, ","),
+                                color=0xB51F2A,
+                                timestamp=discord.utils.utcnow(),
                             )
+                            location_embed.add_field(name="📍 Latest Logged Position", value="**X:** " + str(current_pos["x"]) + " • **Z:** " + str(current_pos["z"]) + " • **Y:** " + str(current_pos["y"]), inline=False)
+                            location_embed.add_field(name="🗺️ iZurvive Map", value="[Open target location](" + map_url + ")", inline=False)
+                            location_embed.set_footer(text="Refreshes every 2 minutes when fresh ADM coordinates are available")
                             message = None
                             message_id = next(
                                 (item.get("location_message_id") for item in wanted if item.get("location_message_id")),
@@ -3287,7 +3294,7 @@ async def dayz_log_loop():
                                 marker = "BOUNTY LOCATION — " + safe_name
                                 try:
                                     async for candidate in bounty_channel_obj.history(limit=100):
-                                        if candidate.author.id == bot.user.id and marker in (candidate.content or ""):
+                                        if candidate.author.id == bot.user.id and (marker in (candidate.content or "") or any(marker in str(e.title or "") for e in candidate.embeds)):
                                             matching.append(candidate)
                                 except (discord.Forbidden, discord.HTTPException) as history_error:
                                     print("Bounty location history recovery failed: " + str(history_error))
@@ -3301,11 +3308,11 @@ async def dayz_log_loop():
                             try:
                                 if message is None:
                                     message = await bounty_channel_obj.send(
-                                        alert, allowed_mentions=discord.AllowedMentions.none()
+                                        embed=location_embed, allowed_mentions=discord.AllowedMentions.none()
                                     )
                                 else:
                                     await message.edit(
-                                        content=alert, allowed_mentions=discord.AllowedMentions.none()
+                                        content=None, embed=location_embed, allowed_mentions=discord.AllowedMentions.none()
                                     )
                                 for bounty in wanted:
                                     bounty["location_message_id"] = str(message.id)
