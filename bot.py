@@ -38,6 +38,7 @@ import dayz_rotator
 import dayz_shop
 import dayz_rentals
 import dayz_profiles
+import dayz_guid_bans
 import dayz_adm_archive
 import dayz_sources
 
@@ -1444,6 +1445,15 @@ def _dz_config(guild_id, dayz_server_id=None):
         DAYZ_PROFILES_FILE, guild_id, profile_id=dayz_server_id, legacy_config=legacy
     )
     return profile or legacy
+
+
+# Register the GUID-only permanent BattlEye ban command once the active
+# DayZ profile resolver is available. RCon credentials are read server-side.
+dayz_guid_bans.register_guid_ban_command(
+    bot,
+    config_getter=_dz_config,
+    history_path=os.path.join(DAYZ_DATA_DIR, "dayz_guid_ban_history.json"),
+)
 
 
 def _dz_restart_server(config):
