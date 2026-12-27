@@ -2500,12 +2500,13 @@ async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: 
     except Exception:
         _dz_add_money(interaction.guild_id, interaction.user.id, amount)
         raise
-    await interaction.response.send_message(
-        f"☠️ **Bounty #{bounty_id} placed**\n"
-        f"Target: **{discord.utils.escape_markdown(target_name)}**\n"
-        f"Reward: **${amount:,}**\n"
-        "The reward is paid automatically to an eligible hunter when the killfeed confirms the elimination."
-    )
+    embed = discord.Embed(title="🎯 Bounty Posted", description="A new target has been added to the Hellbound wanted list.", color=0xB51F2A)
+    embed.add_field(name="☠️ Target", value="**" + discord.utils.escape_markdown(target_name) + "**", inline=True)
+    embed.add_field(name="💰 Reward", value="**$" + format(amount, ",") + "**", inline=True)
+    embed.add_field(name="🆔 Bounty ID", value=bounty_id, inline=True)
+    embed.set_footer(text="Paid to an eligible hunter after a confirmed killfeed elimination.")
+    await interaction.response.send_message(embed=embed)
+
 
 
 @tree.command(name="pay-off-bounty", description="Pay double the total value to clear all bounties on your character")
@@ -2535,11 +2536,12 @@ async def bounty_payoff(interaction: discord.Interaction):
     except Exception:
         _dz_add_money(interaction.guild_id, interaction.user.id, cost)
         raise
-    await interaction.response.send_message(
-        "💸 **Bounties paid off!** Your " + str(len(active)) + " active bounty/bounties have been cleared.\n"
-        + "Combined bounty value: **$" + format(total, ",") + "**\n"
-        + "Payoff (double): **$" + format(cost, ",") + "**"
-    )
+    embed = discord.Embed(title="💸 Bounties Paid Off", description="Your active character bounties have been cleared.", color=0x2ECC71)
+    embed.add_field(name="☠️ Bounties Cleared", value=str(len(active)), inline=True)
+    embed.add_field(name="🎯 Combined Reward", value="$" + format(total, ","), inline=True)
+    embed.add_field(name="💰 Payoff Cost", value="**$" + format(cost, ",") + "**", inline=True)
+    await interaction.response.send_message(embed=embed)
+
 
 
 @tree.command(name="bounty-limits", description="Admin: set the minimum and maximum bounty amount")
@@ -2564,7 +2566,10 @@ async def bounty_limits(interaction: discord.Interaction, minimum: app_commands.
         server["maximum_bounty"] = int(maximum)
         server["maximum_active_bounty"] = max(int(server.get("maximum_active_bounty", maximum * 3) or maximum * 3), maximum)
         _write_config(DAYZ_FILE, data)
-    await interaction.response.send_message(f"☠️ Bounty limits updated. Minimum: **{minimum:,}** coins. Maximum per bounty: **{maximum:,}** coins.", ephemeral=True)
+    embed = discord.Embed(title="⚙️ Bounty Limits Updated", color=0x5865F2)
+    embed.add_field(name="📉 Minimum", value="$" + format(minimum, ","), inline=True)
+    embed.add_field(name="📈 Maximum per bounty", value="$" + format(maximum, ","), inline=True)
+    await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
 @tree.command(name="bounty-location-channel", description="Admin: set the separate channel for live bounty location alerts")
@@ -2577,7 +2582,9 @@ async def bounty_channel(interaction: discord.Interaction, channel: discord.Text
     server = data.setdefault("servers", {}).setdefault(str(interaction.guild_id), {})
     server["bounty_alert_channel_id"] = str(channel.id)
     _write_config(DAYZ_FILE, data)
-    await interaction.response.send_message("☠️ Live bounty location alerts will be posted in " + channel.mention + ".", ephemeral=True)
+    embed = discord.Embed(title="📡 Bounty Location Channel Set", description="Live bounty location updates will appear in " + channel.mention + ".", color=0x5865F2)
+    embed.set_footer(text="Updates use newly logged ADM positions.")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
 @tree.command(name="bounties", description="View active DayZ player bounties")
