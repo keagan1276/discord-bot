@@ -2509,25 +2509,30 @@ async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: 
 
 
 
-@tree.command(name="pay-off-bounty", description="Pay double the total value to clear all bounties on your character")
-async def bounty_payoff(interaction: discord.Interaction):
+@tree.command(name="pay-off-bounty", description="Pay double the bounty value to clear bounties on a gamertag")
+@app_commands.guild_only()
+@app_commands.describe(gamertag="The DayZ gamertag whose active bounties you want to pay off")
+async def bounty_payoff(interaction: discord.Interaction, gamertag: str):
     if interaction.guild is None:
         return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
-    links = dayz_guild_data(interaction.guild_id).get("player_links", {})
-    own_names = {str(name).casefold() for name, owner in links.items() if str(owner) == str(interaction.user.id)}
-    if not own_names:
-        return await interaction.response.send_message("Link your DayZ character first before paying off a bounty.", ephemeral=True)
+    target_name = gamertag.strip()
+    if not target_name or len(target_name) > 64:
+        return await interaction.response.send_message("Enter a valid DayZ gamertag (1–64 characters).", ephemeral=True)
     root = _dz_bounties()
     items = root.get("guilds", {}).get(str(interaction.guild_id), {}).get("items", [])
-    active = [item for item in items if item.get("status") == "active" and str(item.get("target_gamertag", "")).casefold() in own_names]
+    active = [
+        item for item in items
+        if item.get("status") == "active"
+        and str(item.get("target_gamertag", "")).strip().casefold() == target_name.casefold()
+    ]
     if not active:
-        return await interaction.response.send_message("You do not have any active bounties to pay off.", ephemeral=True)
+        return await interaction.response.send_message("There are no active bounties on **" + discord.utils.escape_markdown(target_name) + "**.", ephemeral=True)
     total = sum(max(0, int(item.get("amount", 0) or 0)) for item in active)
     cost = total * 2
     if cost <= 0:
-        return await interaction.response.send_message("Your active bounty total is invalid; ask an administrator to check the bounty records.", ephemeral=True)
+        return await interaction.response.send_message("The active bounty total is invalid; ask an administrator to check the bounty records.", ephemeral=True)
     if not _dz_take_money(interaction.guild_id, interaction.user.id, cost):
-        return await interaction.response.send_message("You need $" + format(cost, ",") + " in your wallet to clear all active bounties (double their combined value).", ephemeral=True)
+        return await interaction.response.send_message("You need $" + format(cost, ",") + " in your wallet to clear the bounties on **" + discord.utils.escape_markdown(target_name) + "** (double their combined value).", ephemeral=True)
     now = time.time()
     for item in active:
         item.update(status="paid_off", paid_off_by=str(interaction.user.id), paid_off_at=now, payoff_cost=cost)
@@ -2536,10 +2541,11 @@ async def bounty_payoff(interaction: discord.Interaction):
     except Exception:
         _dz_add_money(interaction.guild_id, interaction.user.id, cost)
         raise
-    embed = discord.Embed(title="💸 Bounties Paid Off", description="Your active character bounties have been cleared.", color=0x2ECC71)
+    embed = discord.Embed(title="💸 Bounty Paid Off", description="All active bounties on **" + discord.utils.escape_markdown(target_name) + "** have been cleared.", color=0x2ECC71)
     embed.add_field(name="☠️ Bounties Cleared", value=str(len(active)), inline=True)
     embed.add_field(name="🎯 Combined Reward", value="$" + format(total, ","), inline=True)
     embed.add_field(name="💰 Payoff Cost", value="**$" + format(cost, ",") + "**", inline=True)
+    embed.set_footer(text="Paid by " + interaction.user.display_name)
     await interaction.response.send_message(embed=embed)
 
 
