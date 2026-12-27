@@ -2455,8 +2455,8 @@ async def _dz_economy(gid, config, event):
         _write_config(DAYZ_BOUNTIES_FILE, root)
 
 
-@tree.command(name="bounty", description="Place a cash bounty on any DayZ gamertag")
-@app_commands.describe(gamertag="Exact gamertag of the linked DayZ player", amount="Cash to put into the bounty")
+@tree.command(name="add-bounty", description="Place a cash bounty on any DayZ gamertag")
+@app_commands.describe(gamertag="Exact in-game gamertag; Discord linking is not required", amount="Cash to put into the bounty")
 async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: app_commands.Range[int, 1, 2000000000]):
     if interaction.guild is None:
         return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
@@ -2508,16 +2508,7 @@ async def bounty_place(interaction: discord.Interaction, gamertag: str, amount: 
     )
 
 
-# Alias requested by Hellbound staff: /add-bounty
-add_bounty_command = app_commands.Command(
-    name="add-bounty",
-    description="Place a cash bounty on any DayZ gamertag",
-    callback=bounty_place.callback,
-)
-tree.add_command(add_bounty_command)
-
-
-@tree.command(name="bounty-payoff", description="Pay double the total value to clear all bounties on your character")
+@tree.command(name="pay-off-bounty", description="Pay double the total value to clear all bounties on your character")
 async def bounty_payoff(interaction: discord.Interaction):
     if interaction.guild is None:
         return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
@@ -2576,16 +2567,7 @@ async def bounty_limits(interaction: discord.Interaction, minimum: app_commands.
     await interaction.response.send_message(f"☠️ Bounty limits updated. Minimum: **{minimum:,}** coins. Maximum per bounty: **{maximum:,}** coins.", ephemeral=True)
 
 
-# Friendly alias requested: /pay-off-bounty
-pay_off_bounty_command = app_commands.Command(
-    name="pay-off-bounty",
-    description="Pay double the total value to clear bounties on your linked character",
-    callback=bounty_payoff.callback,
-)
-tree.add_command(pay_off_bounty_command)
-
-
-@tree.command(name="bounty-channel", description="Admin: set the separate channel for live bounty location alerts")
+@tree.command(name="bounty-location-channel", description="Admin: set the separate channel for live bounty location alerts")
 @app_commands.checks.has_permissions(manage_guild=True)
 @app_commands.guild_only()
 async def bounty_channel(interaction: discord.Interaction, channel: discord.TextChannel):
@@ -2596,15 +2578,6 @@ async def bounty_channel(interaction: discord.Interaction, channel: discord.Text
     server["bounty_alert_channel_id"] = str(channel.id)
     _write_config(DAYZ_FILE, data)
     await interaction.response.send_message("☠️ Live bounty location alerts will be posted in " + channel.mention + ".", ephemeral=True)
-
-
-# Explicitly named alias for the dedicated bounty-location feed channel.
-bounty_location_channel_command = app_commands.Command(
-    name="bounty-location-channel",
-    description="Admin: set the separate channel for live bounty location alerts",
-    callback=bounty_channel.callback,
-)
-tree.add_command(bounty_location_channel_command)
 
 
 @tree.command(name="bounties", description="View active DayZ player bounties")
