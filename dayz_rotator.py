@@ -522,16 +522,15 @@ def execute_rotation(config, state, guild_id=None):
         for file_index, source_name in enumerate(chosen, start=1):
             raw = read_uploaded_json_file(guild_id, source_name)
             validate_json_text(raw, source_name)
-            # Upload the exact file the admin added to the dashboard library.
-            # Keep its original filename; never create dpp_rotator_* copies.
-            output_name = source_name
+            safe_group_id = re.sub(r"[^a-zA-Z0-9_-]+", "_", group_id).strip("_")[:24] or f"group_{index + 1}"
+            output_name = f"dpp_rotator_{safe_group_id}_{rotation_stamp}_{file_index}.json"
             remote_output_path = posixpath.join(remote_custom_directory, output_name)
             mission_path = "custom/" + output_name
             dayz_sources._api_write_file(config, remote_output_path, raw)
             saved_file = dayz_sources._api_download_file(config, remote_output_path)
             validate_json_text(saved_file, output_name)
             if saved_file.strip() != raw.strip():
-                raise RuntimeError(f"Nitrado did not retain the uploaded file {remote_output_path}.")
+                raise RuntimeError(f"Nitrado did not retain the rotated file {remote_output_path}.")
             managed_paths.append(mission_path)
             group_results.append({"source": source_name, "active_file": output_name})
         selected_by_group[group_name] = group_results
@@ -551,11 +550,11 @@ def execute_rotation(config, state, guild_id=None):
             f"Nitrado did not retain the rotator entries in cfggameplay.json at {config_path}."
         )
     active_rotator_entries = [
-        str(item) for item in saved_spawners
-        if str(item) in set(managed_paths)
+        item for item in saved_spawners
+        if str(item).replace("\\", "/").rsplit("/", 1)[-1].startswith("dpp_rotator_")
     ]
-    if active_rotator_entries != list(dict.fromkeys(managed_paths)):
-        raise RuntimeError("Nitrado cfggameplay.json does not contain exactly the selected uploaded files.")
+    if active_rotator_entries != managed_paths:
+        raise RuntimeError("Nitrado cfggameplay.json does not contain exactly the selected active group files.")
 
     # The new cfggameplay.json is now verified. Remove only the exact
     # dpp_rotator_*.json files previously owned by this rotator from custom/.
