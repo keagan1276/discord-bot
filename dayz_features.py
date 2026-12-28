@@ -107,8 +107,18 @@ def _admin(interaction):
 
 
 def _faction_for(guild, user_id):
+    """Return a player's faction, tolerating legacy numeric or string member IDs."""
+    target_id = str(user_id)
     for key, faction in guild.get("factions", {}).items():
-        if str(user_id) == str(faction.get("leader_id")) or str(user_id) == str(faction.get("co_leader_id")) or str(user_id) in faction.get("members", []):
+        if not isinstance(faction, dict):
+            continue
+        if target_id in {
+            str(faction.get("leader_id") or ""),
+            str(faction.get("co_leader_id") or ""),
+        }:
+            return key, faction
+        members = faction.get("members", []) or []
+        if any(str(member_id) == target_id for member_id in members):
             return key, faction
     return None, None
 
