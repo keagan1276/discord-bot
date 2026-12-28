@@ -1174,6 +1174,76 @@ def register_dayz_commands(bot):
             return True
         return permission in faction.get("permissions", {}).get(str(user_id), [])
 
+    @faction.command(name="admin-remove-member", description="Admin: remove a member from any faction")
+    @app_commands.describe(faction_name="Faction to remove the member from", member="Member to remove", reason="Reason for the administrative removal")
+    @app_commands.autocomplete(faction_name=faction_remove_autocomplete)
+    async def faction_admin_remove_member(
+        interaction: discord.Interaction,
+        faction_name: str,
+        member: discord.Member,
+        reason: str = "Administrative faction removal",
+    ):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can use this backup faction-removal command.")
+
+        key = faction_name.strip().casefold()
+        current = guild_data(interaction.guild_id)
+        faction_record = current.get("factions", {}).get(key)
+        if not faction_record:
+            return await reply(interaction, "Faction not found.")
+
+        target_id = str(member.id)
+        leader_id = str(faction_record.get("leader_id", ""))
+        if target_id == leader_id:
+            return await reply(interaction, "The faction leader cannot be removed with this command. Use /faction set-leader first, then remove them.")
+
+        is_member = target_id in [str(value) for value in faction_record.get("members", [])]
+        is_co_leader = target_id == str(faction_record.get("co_leader_id") or "")
+        if not is_member and not is_co_leader:
+            return await reply(interaction, f"{member.mention} is not a member of **{faction_record.get('name', faction_name)}**.")
+
+        role_id = str(faction_record.get("role_id") or "")
+        faction_display = str(faction_record.get("name") or faction_name)
+        clean_reason = (reason or "Administrative faction removal").strip()[:300]
+
+        def apply(g):
+            faction = g.setdefault("factions", {}).get(key)
+            if not faction:
+                return "Faction not found."
+            if str(faction.get("leader_id", "")) == target_id:
+                return "The faction leader cannot be removed with this command. Assign a new leader first."
+            members = [str(value) for value in faction.get("members", [])]
+            co_leader = str(faction.get("co_leader_id") or "")
+            if target_id not in members and target_id != co_leader:
+                return "That member is no longer in this faction."
+            faction["members"] = [value for value in members if value != target_id]
+            if co_leader == target_id:
+                faction["co_leader_id"] = None
+            faction.get("permissions", {}).pop(target_id, None)
+            return None
+
+        error = _mutate(interaction.guild_id, apply)
+        if error:
+            return await reply(interaction, error)
+
+        role_update_failed = False
+        role = interaction.guild.get_role(int(role_id)) if role_id.isdigit() else None
+        if role and role in member.roles:
+            try:
+                await member.remove_roles(role, reason=f"Admin faction removal by {interaction.user} — {clean_reason}")
+            except discord.HTTPException:
+                role_update_failed = True
+
+        status = (
+            f"Removed {member.mention} from **{faction_display}**. Their faction membership and permissions have been cleared."
+        )
+        if role_update_failed:
+            status += f" I couldn't remove the Discord role {role.mention}; please remove it manually."
+        elif role:
+            status += f" The {role.mention} role was also removed."
+        status += f"\n**Admin:** {interaction.user.mention}\n**Reason:** {clean_reason}"
+        await reply(interaction, status)
+
     @faction.command(name="add-member", description="Leader: add a member to your faction")
     async def faction_add_member(interaction: discord.Interaction, member: discord.Member):
         def apply(g):
