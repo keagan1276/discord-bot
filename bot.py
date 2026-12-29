@@ -8658,14 +8658,32 @@ async def on_ready():
 
         bot._persistent_views_registered = True
 
-    # Publish the current global command set, then clear stale guild-scoped
-    # registrations left behind by older versions of the bot.
-    synced = await tree.sync()
-    print(f"✅ Synced {len(synced)} global application commands")
-    for guild in bot.guilds:
-        tree.clear_commands(guild=guild)
-        removed = await tree.sync(guild=guild)
-        print(f"✅ Cleared stale guild commands for {guild.id}; {len(removed)} current guild commands")
+    # Sync application commands once per process. on_ready can run again after
+    # gateway reconnects; repeating global + per-guild syncs can hit Discord
+    # rate limits and make command availability inconsistent.
+    if not getattr(bot, "_application_commands_synced", False):
+        try:
+            synced = await tree.sync()
+            print(f"✅ Synced {len(synced)} global application commands")
+
+            # Remove legacy guild-scoped registrations only after global sync
+            # succeeds. Keep this inside the same guarded one-time operation.
+            for guild in bot.guilds:
+                tree.clear_commands(guild=guild)
+                removed = await tree.sync(guild=guild)
+                print(
+                    f"✅ Cleared stale guild commands for {guild.id}; "
+                    f"{len(removed)} current guild commands"
+                )
+
+            bot._application_commands_synced = True
+        except Exception as error:
+            # Do not let a transient Discord API/rate-limit failure abort the
+            # remaining on_ready startup tasks. A later reconnect can retry.
+            print(
+                "❌ Application command sync failed; bot startup will continue "
+                f"and a later ready event can retry: {type(error).__name__}: {error}"
+            )
 
 
     if not reminder_loop.is_running():
