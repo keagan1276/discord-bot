@@ -1005,6 +1005,7 @@ ANNOUNCEMENTS_FILE = os.path.join(BOT_CONFIG_DIR, "auto_announcements.json")
 REMINDERS_FILE = os.path.join(BOT_CONFIG_DIR, "reminders.json")
 ROLE_MANAGER_FILE = os.path.join(BOT_CONFIG_DIR, "role_manager.json")
 ROAST_AI_FILE = os.path.join(BOT_CONFIG_DIR, "roast_ai.json")
+WHITELIST_REGISTRATION_FILE = os.path.join(BOT_CONFIG_DIR, "whitelist_registration.json")
 LOGS_FILE = os.path.join(BOT_CONFIG_DIR, "logs.json")
 DAYZ_FILE = os.path.join(DAYZ_DATA_DIR, "dayz.json")
 DAYZ_STATE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_state.json")
@@ -1707,6 +1708,41 @@ async def dayz_whitelist_add(interaction: discord.Interaction, gamertag: str):
 @app_commands.describe(gamertag="Exact Xbox gamertag to remove")
 async def dayz_whitelist_remove(interaction: discord.Interaction, gamertag: str):
     await _dayz_whitelist_change(interaction, gamertag, "remove")
+
+
+@tree.command(name="whitelist-setup", description="Admin only: choose the channel where players register their Xbox gamertag")
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(channel="Players will post only their exact Xbox gamertag in this channel")
+async def dayz_whitelist_setup(interaction: discord.Interaction, channel: discord.TextChannel):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
+    root = load_json(WHITELIST_REGISTRATION_FILE, {"guilds": {}})
+    if not isinstance(root, dict):
+        root = {"guilds": {}}
+    guilds = root.setdefault("guilds", {})
+    guilds[str(interaction.guild_id)] = {
+        "enabled": True,
+        "channel_id": str(channel.id),
+    }
+    save_json(WHITELIST_REGISTRATION_FILE, root)
+    await interaction.response.send_message(
+        f"✅ Whitelist registration is enabled in {channel.mention}. Players only need to post their exact Xbox gamertag — no command or extra wording. The bot will verify the Nitrado update before confirming.",
+        ephemeral=True,
+    )
+
+
+@tree.command(name="whitelist-disable", description="Admin only: disable automatic Xbox whitelist registration")
+@app_commands.checks.has_permissions(administrator=True)
+async def dayz_whitelist_disable(interaction: discord.Interaction):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
+    root = load_json(WHITELIST_REGISTRATION_FILE, {"guilds": {}})
+    if not isinstance(root, dict):
+        root = {"guilds": {}}
+    guilds = root.setdefault("guilds", {})
+    guilds.pop(str(interaction.guild_id), None)
+    save_json(WHITELIST_REGISTRATION_FILE, root)
+    await interaction.response.send_message("Automatic whitelist registration has been disabled. Manual /whitelist-add still works.", ephemeral=True)
 
 
 @tree.command(name="whitelist", description="Admin only: show the current Nitrado Xbox whitelist")
@@ -5202,6 +5238,44 @@ async def on_message(message):
     if ctx.valid:
         await bot.process_commands(message)
         return
+
+    # Dedicated self-service whitelist registration: the message itself is the gamertag.
+    try:
+        registration_root = load_json(WHITELIST_REGISTRATION_FILE, {"guilds": {}})
+        registration = registration_root.get("guilds", {}).get(str(message.guild.id), {})
+        if (
+            isinstance(registration, dict)
+            and registration.get("enabled", False)
+            and str(registration.get("channel_id", "")) == str(message.channel.id)
+        ):
+            gamertag = str(message.content or "").strip()
+            if not gamertag or len(gamertag) > 64 or "\n" in gamertag or "\r" in gamertag or any(ord(ch) < 32 for ch in gamertag):
+                await message.reply("Please send only your exact Xbox gamertag in one line (1–64 characters).", mention_author=False)
+                return
+            try:
+                config = _dz_config(message.guild.id)
+                existing = await asyncio.to_thread(
+                    lambda: _dayz_whitelist_players(_dz_api(config, _dayz_nitrado_settings(config)))
+                )
+                if any(name.casefold() == gamertag.casefold() for name in existing):
+                    await message.reply(
+                        f"ℹ️ **{discord.utils.escape_markdown(gamertag)}** is already on the Nitrado whitelist.",
+                        mention_author=False,
+                    )
+                    return
+                await asyncio.to_thread(_dayz_whitelist_change_api, config, gamertag, "add")
+                await message.reply(
+                    f"✅ **{discord.utils.escape_markdown(gamertag)}** has been added to the Nitrado whitelist and the saved list has been verified.",
+                    mention_author=False,
+                )
+            except Exception as error:
+                await message.reply(
+                    f"❌ I couldn't add **{discord.utils.escape_markdown(gamertag)}**. Nitrado did not confirm the update: {str(error)[:500]}",
+                    mention_author=False,
+                )
+            return
+    except Exception as error:
+        print(f"Whitelist registration error in guild {message.guild.id}: {type(error).__name__}: {error}")
 
     try:
         root = _read_config(ROAST_AI_FILE, {"guilds": {}})
