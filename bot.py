@@ -2403,18 +2403,43 @@ async def _dz_economy(gid, config, event):
     target = victim_name.casefold()
     active = [item for item in items if item.get("status") == "active" and str(item.get("target_gamertag", "")).casefold() == target]
 
-    # A confirmed player-versus-player kill clears every active bounty on the victim.
-    # Only a linked, non-funder killer receives the cash reward; environmental/PvE deaths never enter here.
-    eligible = [item for item in active if killer_id and str(item.get("placed_by")) != str(killer_id)]
+    # Bounties are only claimed by a linked killer who is not collecting
+    # their own bounty. An unlinked killer must never clear the target's bounty.
+    eligible = [
+        item for item in active
+        if killer_id and str(item.get("placed_by")) != str(killer_id)
+    ]
     reward = sum(max(0, int(item.get("amount", 0) or 0)) for item in eligible)
-    if killer_id and reward:
-        _dz_add_money(gid, killer_id, reward)
-    for item in active:
-        item.update(
-            status="claimed" if killer_id and str(item.get("placed_by")) != str(killer_id) else "cleared_pvp",
-            claimed_by=str(killer_id) if killer_id else None,
-            claimed_by_gamertag=killer_name[:64],
-            claimed_at=time.time(),
+
+    if eligible and reward > 0:
+        # Credit first. If the wallet write fails, leave every bounty active so
+        # the payout can be retried on a later processing attempt.
+        try:
+            _dz_add_money(gid, killer_id, reward)
+        except Exception as payout_error:
+            print(
+                f"DayZ bounty payout failed for guild {gid}, killer "
+                f"{killer_name!r} ({killer_id}), reward {reward}: "
+                f"{type(payout_error).__name__}: {payout_error}"
+            )
+        else:
+            claimed_at = time.time()
+            for item in eligible:
+                item.update(
+                    status="claimed",
+                    claimed_by=str(killer_id),
+                    claimed_by_gamertag=killer_name[:64],
+                    claimed_at=claimed_at,
+                )
+            print(
+                f"DayZ bounty payout: guild {gid}, killer "
+                f"{killer_name!r} ({killer_id}) received {reward} "
+                f"for {len(eligible)} bounty/bounties on {victim_name!r}"
+            )
+    elif active and not killer_id:
+        print(
+            f"DayZ bounty retained: guild {gid}, victim {victim_name!r} "
+            f"was killed by unlinked player {killer_name!r}"
         )
 
     # Optional automatic bounty escalation for linked players on kill streaks.
