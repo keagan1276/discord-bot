@@ -124,30 +124,16 @@ def _faction_for(guild, user_id):
 
 
 def _can_manage_radar_ignore(interaction, zone, member=None):
-    """Admins manage any radar; faction leaders/co-leaders manage their own faction's radar."""
-    if _admin(interaction):
-        return True
-    if not interaction.guild or not zone or zone.get("type") != "radar":
-        return False
-    if zone.get("visibility") == "players":
-        return str(interaction.user.id) in {str(value) for value in zone.get("player_ids", [])}
+    """Admins, faction leaders/co-leaders and appointed radar managers can manage ignores."""
+    if _admin(interaction): return True
+    if not interaction.guild or not zone or zone.get("type") != "radar": return False
+    user_id = str(interaction.user.id)
+    if zone.get("visibility") == "players": return user_id in {str(value) for value in zone.get("player_ids", [])}
     _key, faction = _faction_for(guild_data(interaction.guild_id), interaction.user.id)
-    if not faction or str(interaction.user.id) not in {
-        str(faction.get("leader_id")), str(faction.get("co_leader_id") or "")
-    }:
-        return False
-    if str(zone.get("faction_role_id") or "") != str(faction.get("role_id") or ""):
-        return False
-    if member is not None:
-        faction_members = {
-            str(faction.get("leader_id", "")),
-            str(faction.get("co_leader_id") or ""),
-            *[str(value) for value in faction.get("members", [])],
-        }
-        if str(member.id) not in faction_members:
-            return False
-    return True
-
+    if not faction or str(zone.get("faction_role_id") or "") != str(faction.get("role_id") or ""): return False
+    faction_members = {str(faction.get("leader_id", "")), str(faction.get("co_leader_id") or ""), *[str(value) for value in faction.get("members", [])]}
+    if member is not None and str(member.id) not in faction_members: return False
+    return user_id in {str(faction.get("leader_id", "")), str(faction.get("co_leader_id") or ""), *[str(value) for value in zone.get("manager_ids", [])]}
 
 def _heatmap_point(kind, position, **details):
     if not isinstance(position, dict):
@@ -673,7 +659,7 @@ def register_dayz_commands(bot):
             await reply(interaction, "Radar not found.")
             return None
         if not _can_manage_radar_ignore(interaction, record, member):
-            await reply(interaction, "Only admins, the radar's assigned solo/duo players, or its faction leader/co-leader can use this ignore list.")
+            await reply(interaction, "Only admins, assigned solo/duo players, the faction leader/co-leader, or an appointed radar manager can use this ignore list.")
             return None
         return record
 
@@ -965,6 +951,47 @@ def register_dayz_commands(bot):
             return await reply(interaction, "That radar was not found. Run /radar delete again and choose one from the suggestions.")
         await reply(interaction, f"Deleted radar **{selected_name or name}**.")
 
+    async def radar_manager_autocomplete(interaction: discord.Interaction, current: str):
+        guild = guild_data(interaction.guild_id) if interaction.guild_id else {}
+        query = current.casefold().strip()
+        return [app_commands.Choice(name=str(zone.get("name", key))[:100], value=key) for key, zone in guild.get("zones", {}).items() if isinstance(zone, dict) and zone.get("type") == "radar" and zone.get("visibility") == "faction" and query in str(zone.get("name", key)).casefold()][:25]
+
+    @radar.command(name="assign-manager", description="Appoint a faction member to manage a faction radar ignore list")
+    @app_commands.autocomplete(name=radar_manager_autocomplete)
+    async def radar_assign_manager(interaction: discord.Interaction, name: str, member: discord.Member):
+        key = name.strip().casefold()
+        zone_record = _zone(guild_data(interaction.guild_id), key)
+        if not zone_record or zone_record.get("type") != "radar" or zone_record.get("visibility") != "faction": return await reply(interaction, "Choose an existing faction-only radar.")
+        faction_key, faction = _faction_for(guild_data(interaction.guild_id), interaction.user.id)
+        if not _admin(interaction) and (not faction or str(zone_record.get("faction_role_id") or "") != str(faction.get("role_id") or "") or str(interaction.user.id) not in {str(faction.get("leader_id")), str(faction.get("co_leader_id") or "")}): return await reply(interaction, "Only admins or that faction leader/co-leader can appoint radar managers.")
+        if not _admin(interaction):
+            target_key, _target_faction = _faction_for(guild_data(interaction.guild_id), member.id)
+            if target_key != faction_key: return await reply(interaction, "The appointed radar manager must belong to your faction.")
+        def apply(g):
+            z = g.get("zones", {}).get(key)
+            if not z or z.get("type") != "radar": return False
+            managers = [str(value) for value in z.setdefault("manager_ids", [])]
+            if str(member.id) not in managers: managers.append(str(member.id))
+            z["manager_ids"] = managers
+            return True
+        if not _mutate(interaction.guild_id, apply): return await reply(interaction, "Radar not found.")
+        await reply(interaction, f"Appointed {member.mention} as a manager for {zone_record.get('name', name)}. They can manage its ignore list.")
+
+    @radar.command(name="remove-manager", description="Remove faction radar management access")
+    @app_commands.autocomplete(name=radar_manager_autocomplete)
+    async def radar_remove_manager(interaction: discord.Interaction, name: str, member: discord.Member):
+        key = name.strip().casefold()
+        zone_record = _zone(guild_data(interaction.guild_id), key)
+        if not zone_record or zone_record.get("type") != "radar" or zone_record.get("visibility") != "faction": return await reply(interaction, "Choose an existing faction-only radar.")
+        _faction_key, faction = _faction_for(guild_data(interaction.guild_id), interaction.user.id)
+        if not _admin(interaction) and (not faction or str(zone_record.get("faction_role_id") or "") != str(faction.get("role_id") or "") or str(interaction.user.id) not in {str(faction.get("leader_id")), str(faction.get("co_leader_id") or "")}): return await reply(interaction, "Only admins or that faction leader/co-leader can remove radar managers.")
+        def apply(g):
+            z = g.get("zones", {}).get(key)
+            if not z or z.get("type") != "radar": return False
+            z["manager_ids"] = [str(value) for value in z.get("manager_ids", []) if str(value) != str(member.id)]
+            return True
+        if not _mutate(interaction.guild_id, apply): return await reply(interaction, "Radar not found.")
+        await reply(interaction, f"Removed {member.mention} from radar managers for {zone_record.get('name', name)}.")
     @radar.command(name="clear", description="Remove every radar and reset radar tracking")
     async def radar_clear(interaction: discord.Interaction):
         if not _admin(interaction):
@@ -1080,7 +1107,13 @@ def register_dayz_commands(bot):
             pass
         await reply(interaction, f"Created faction {flag} **{name}** ({role.mention}) and private radar channel {radar_channel.mention}. Leader: {faction_leader.mention}.")
 
+    async def faction_leader_autocomplete(interaction: discord.Interaction, current: str):
+        query = current.casefold().strip()
+        factions = guild_data(interaction.guild_id).get("factions", {})
+        return [app_commands.Choice(name=str(record.get("name") or key)[:100], value=str(key)[:100]) for key, record in factions.items() if query in str(record.get("name") or key).casefold() or query in str(key).casefold()][:25]
+
     @faction.command(name="set-leader", description="Admin: assign a new leader to an existing faction")
+    @app_commands.autocomplete(faction_name=faction_leader_autocomplete)
     async def faction_set_leader(interaction: discord.Interaction, faction_name: str, member: discord.Member):
         if not _admin(interaction):
             return await reply(interaction, "Only Discord admins can reassign a faction leader.")
