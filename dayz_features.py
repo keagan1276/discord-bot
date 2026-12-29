@@ -930,15 +930,30 @@ def register_dayz_commands(bot):
             )
         await reply(interaction, "\n".join(lines))
 
-    @radar.command(name="delete", description="Delete one radar")
+    async def radar_delete_autocomplete(interaction: discord.Interaction, current: str):
+        guild = guild_data(interaction.guild_id) if interaction.guild_id else {}
+        query = current.casefold().strip()
+        matches = [
+            app_commands.Choice(name=str(zone.get("name", key))[:100], value=key)
+            for key, zone in guild.get("zones", {}).items()
+            if isinstance(zone, dict) and zone.get("type") == "radar"
+            and query in str(zone.get("name", key)).casefold()
+        ]
+        return matches[:25]
+
+    @radar.command(name="delete", description="Choose a radar from the list and delete it")
+    @app_commands.autocomplete(name=radar_delete_autocomplete)
     async def radar_delete(interaction: discord.Interaction, name: str):
         if not _admin(interaction):
             return await reply(interaction, "Only Discord admins can delete radars.")
         key = name.strip().casefold()
+        selected_name = None
         def apply(g):
+            nonlocal selected_name
             record = g.get("zones", {}).get(key)
             if not record or record.get("type") != "radar":
                 return False
+            selected_name = record.get("name", key)
             del g["zones"][key]
             prefix = key + ":"
             g["zone_presence"] = {
@@ -947,8 +962,8 @@ def register_dayz_commands(bot):
             }
             return True
         if not _mutate(interaction.guild_id, apply):
-            return await reply(interaction, "Radar not found.")
-        await reply(interaction, f"Deleted radar **{name}**.")
+            return await reply(interaction, "That radar was not found. Run /radar delete again and choose one from the suggestions.")
+        await reply(interaction, f"Deleted radar **{selected_name or name}**.")
 
     @radar.command(name="clear", description="Remove every radar and reset radar tracking")
     async def radar_clear(interaction: discord.Interaction):
