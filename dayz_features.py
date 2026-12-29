@@ -663,81 +663,103 @@ def register_dayz_commands(bot):
             return None
         return record
 
-    @zone_ignore.command(name="add", description="Add a member to a radar's ignore list")
-    async def zone_ignore_add_nested(interaction: discord.Interaction, name: str, member: discord.Member):
-        if await _radar_ignore_record(interaction, name, member) is None:
+    def _clean_radar_gamertag(value):
+        tag = str(value or "").strip()
+        if not tag or len(tag) > 64 or any(ch.isspace() or ord(ch) < 32 for ch in tag):
+            return None
+        return tag
+
+    def _radar_ignore_display(record):
+        values = [str(value).strip() for value in record.get("ignore", []) if str(value).strip()]
+        return [f"<@{value}>" if value.isdigit() else value for value in values]
+
+    @zone_ignore.command(name="add", description="Add an Xbox gamertag to a radar's ignore list")
+    async def zone_ignore_add_nested(interaction: discord.Interaction, name: str, gamertag: str):
+        if await _radar_ignore_record(interaction, name) is None:
             return
+        tag = _clean_radar_gamertag(gamertag)
+        if tag is None:
+            return await reply(interaction, "Enter one Xbox gamertag (1–64 characters, no spaces).")
         def apply(g):
             z = _zone(g, name)
             if not z or z.get("type") != "radar": return False
-            ignored = [str(value) for value in z.setdefault("ignore", [])]
-            if str(member.id) not in ignored:
-                ignored.append(str(member.id))
+            ignored = [str(value).strip() for value in z.setdefault("ignore", []) if str(value).strip()]
+            if not any(value.casefold() == tag.casefold() for value in ignored):
+                ignored.append(tag)
             z["ignore"] = ignored
             return True
         if not _mutate(interaction.guild_id, apply):
             return await reply(interaction, "Radar not found.")
-        await reply(interaction, f"Added {member.mention} to **{name}**'s radar ignore list.")
+        await reply(interaction, f"Added Xbox gamertag **{discord.utils.escape_markdown(tag)}** to **{name}**'s radar ignore list.")
 
-    @zone_ignore.command(name="remove", description="Remove a member from a radar's ignore list")
-    async def zone_ignore_remove_nested(interaction: discord.Interaction, name: str, member: discord.Member):
-        if await _radar_ignore_record(interaction, name, member) is None:
+    @zone_ignore.command(name="remove", description="Remove an Xbox gamertag from a radar's ignore list")
+    async def zone_ignore_remove_nested(interaction: discord.Interaction, name: str, gamertag: str):
+        if await _radar_ignore_record(interaction, name) is None:
             return
+        tag = _clean_radar_gamertag(gamertag)
+        if tag is None:
+            return await reply(interaction, "Enter one Xbox gamertag (1–64 characters, no spaces).")
         def apply(g):
             z = _zone(g, name)
             if not z or z.get("type") != "radar": return False
-            z["ignore"] = [str(value) for value in z.get("ignore", []) if str(value) != str(member.id)]
+            z["ignore"] = [str(value) for value in z.get("ignore", []) if str(value).strip().casefold() != tag.casefold()]
             return True
         if not _mutate(interaction.guild_id, apply):
             return await reply(interaction, "Radar not found.")
-        await reply(interaction, f"Removed {member.mention} from **{name}**'s radar ignore list.")
+        await reply(interaction, f"Removed Xbox gamertag **{discord.utils.escape_markdown(tag)}** from **{name}**'s radar ignore list.")
 
     @zone_ignore.command(name="list", description="View a radar's ignore list")
     async def zone_ignore_list_nested(interaction: discord.Interaction, name: str):
         z = await _radar_ignore_record(interaction, name)
         if z is None:
             return
-        members = [f"<@{uid}>" for uid in z.get("ignore", [])]
-        await reply(interaction, f"**{z['name']} radar ignore list**\\n" + ("\\n".join(members) if members else "No ignored members."))
+        members = _radar_ignore_display(z)
+        await reply(interaction, f"**{z['name']} radar ignore list**\\n" + ("\\n".join(members) if members else "No ignored gamertags."))
 
     zone.add_command(zone_ignore)
 
-    @zone.command(name="ignore-add", description="Add a faction member to a radar's ignore list")
-    async def zone_ignore_add(interaction: discord.Interaction, name: str, member: discord.Member):
-        if await _radar_ignore_record(interaction, name, member) is None:
+    @zone.command(name="ignore-add", description="Add an Xbox gamertag to a radar's ignore list")
+    async def zone_ignore_add(interaction: discord.Interaction, name: str, gamertag: str):
+        if await _radar_ignore_record(interaction, name) is None:
             return
+        tag = _clean_radar_gamertag(gamertag)
+        if tag is None:
+            return await reply(interaction, "Enter one Xbox gamertag (1–64 characters, no spaces).")
         def apply(g):
             z = _zone(g, name)
             if not z or z.get("type") != "radar": return False
-            ignored = [str(value) for value in z.setdefault("ignore", [])]
-            if str(member.id) not in ignored:
-                ignored.append(str(member.id))
+            ignored = [str(value).strip() for value in z.setdefault("ignore", []) if str(value).strip()]
+            if not any(value.casefold() == tag.casefold() for value in ignored):
+                ignored.append(tag)
             z["ignore"] = ignored
             return True
         if not _mutate(interaction.guild_id, apply):
             return await reply(interaction, "Radar not found.")
-        await reply(interaction, f"Added {member.mention} to **{name}**'s radar ignore list.")
+        await reply(interaction, f"Added Xbox gamertag **{discord.utils.escape_markdown(tag)}** to **{name}**'s radar ignore list.")
 
-    @zone.command(name="ignore-remove", description="Remove a faction member from a radar's ignore list")
-    async def zone_ignore_remove(interaction: discord.Interaction, name: str, member: discord.Member):
-        if await _radar_ignore_record(interaction, name, member) is None:
+    @zone.command(name="ignore-remove", description="Remove an Xbox gamertag from a radar's ignore list")
+    async def zone_ignore_remove(interaction: discord.Interaction, name: str, gamertag: str):
+        if await _radar_ignore_record(interaction, name) is None:
             return
+        tag = _clean_radar_gamertag(gamertag)
+        if tag is None:
+            return await reply(interaction, "Enter one Xbox gamertag (1–64 characters, no spaces).")
         def apply(g):
             z = _zone(g, name)
             if not z or z.get("type") != "radar": return False
-            z["ignore"] = [str(value) for value in z.get("ignore", []) if str(value) != str(member.id)]
+            z["ignore"] = [str(value) for value in z.get("ignore", []) if str(value).strip().casefold() != tag.casefold()]
             return True
         if not _mutate(interaction.guild_id, apply):
             return await reply(interaction, "Radar not found.")
-        await reply(interaction, f"Removed {member.mention} from **{name}**'s radar ignore list.")
+        await reply(interaction, f"Removed Xbox gamertag **{discord.utils.escape_markdown(tag)}** from **{name}**'s radar ignore list.")
 
     @zone.command(name="ignore-list", description="View a radar's ignore list")
     async def zone_ignore_list(interaction: discord.Interaction, name: str):
         z = await _radar_ignore_record(interaction, name)
         if z is None:
             return
-        members = [f"<@{uid}>" for uid in z.get("ignore", [])]
-        await reply(interaction, f"**{z['name']} radar ignore list**\\n" + ("\\n".join(members) if members else "No ignored members."))
+        members = _radar_ignore_display(z)
+        await reply(interaction, f"**{z['name']} radar ignore list**\\n" + ("\\n".join(members) if members else "No ignored gamertags."))
 
     # Simple radar setup: one radar, one channel, one audience.
     @radar.command(name="create", description="Create a private faction, admin, or public radar")
