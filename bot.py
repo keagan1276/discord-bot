@@ -4577,7 +4577,29 @@ class GiveawayView(discord.ui.View):
         self.prize = prize
         self.author = author
         self.winner_count = max(1, int(winner_count))
+        self.duration = duration
         self.message = None
+
+    def build_embed(self, ended=False, winners=None):
+        embed = discord.Embed(
+            title="🎉 GIVEAWAY" if not ended else "🎉 GIVEAWAY ENDED",
+            description=f"**Prize**\n{self.prize}",
+            color=discord.Color.gold()
+        )
+        embed.add_field(name="🏆 Winners", value=str(self.winner_count), inline=True)
+        embed.add_field(name="👥 Entries", value=str(len(self.entries)), inline=True)
+        if self.author:
+            embed.add_field(name="Hosted by", value=self.author.mention, inline=True)
+        if ended:
+            embed.add_field(
+                name="🎊 Winner(s)" if winners else "Result",
+                value=", ".join(winners) if winners else "No valid entries this time.",
+                inline=False
+            )
+        else:
+            embed.add_field(name="⏳ Ends", value=f"<t:{int(time.time()) + self.duration}:R>", inline=False)
+            embed.set_footer(text="Click the button below to enter • One entry per person")
+        return embed
 
     @discord.ui.button(
         label="Enter Giveaway 🎉",
@@ -4590,17 +4612,13 @@ class GiveawayView(discord.ui.View):
         else:
             self.entries.append(interaction.user.id)
             await interaction.response.send_message("✅ You entered the giveaway!", ephemeral=True)
+            if self.message:
+                await self.message.edit(embed=self.build_embed(), view=self)
 
     async def on_timeout(self):
         if not self.message:
             return
-        if not self.entries:
-            await self.message.edit(content=f"🎉 Giveaway for **{self.prize}** ended! No entries 😢", view=None)
-            return
-        selected_ids = random.sample(
-            self.entries,
-            k=min(self.winner_count, len(self.entries))
-        )
+        selected_ids = random.sample(self.entries, k=min(self.winner_count, len(self.entries))) if self.entries else []
         winner_mentions = []
         winners = []
         for winner_id in selected_ids:
@@ -4608,14 +4626,7 @@ class GiveawayView(discord.ui.View):
             winners.append(winner)
             winner_mentions.append(winner.mention if winner else f"<@{winner_id}>")
 
-        await self.message.edit(
-            content=(
-                f"🎉 Giveaway for **{self.prize}** ended! "
-                f"Winner{'s' if len(winner_mentions) != 1 else ''}: "
-                + ", ".join(winner_mentions)
-            ),
-            view=None
-        )
+        await self.message.edit(embed=self.build_embed(ended=True, winners=winner_mentions), view=None)
         for winner in winners:
             if winner:
                 try:
@@ -4733,15 +4744,20 @@ async def pirate(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed)
 
 # ------------------- GIVEAWAY SLASH COMMAND -------------------
-@tree.command(name="giveaway", description="Start a giveaway")
-@app_commands.describe(duration="Duration in seconds", prize="Prize for the giveaway")
+@tree.command(name="giveaway", description="Start an embedded giveaway")
+@app_commands.describe(
+    duration="Giveaway duration in seconds (60 to 604800)",
+    prize="Prize for the giveaway",
+    winners="How many winners to choose (1 to 25)"
+)
 @app_commands.checks.has_permissions(administrator=True)
-async def giveaway(interaction: discord.Interaction, duration: int, prize: str):
-    view = GiveawayView(duration, prize, interaction.user)
-    await interaction.response.send_message(
-        f"🎉 **GIVEAWAY STARTED** 🎉\nPrize: **{prize}**\nEnds in {duration} seconds!\nClick below to enter!",
-        view=view
-    )
+async def giveaway(interaction: discord.Interaction, duration: int, prize: str, winners: app_commands.Range[int, 1, 25] = 1):
+    if duration < 60 or duration > 604800:
+        return await interaction.response.send_message(
+            "❌ Duration must be between 60 seconds and 7 days.", ephemeral=True
+        )
+    view = GiveawayView(duration, prize, interaction.user, winners)
+    await interaction.response.send_message(embed=view.build_embed(), view=view)
     view.message = await interaction.original_response()
     
     # ------------------- EMBED COMMAND -------------------
