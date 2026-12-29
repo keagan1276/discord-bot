@@ -4019,7 +4019,7 @@ def member_dayz_faction(guild_id):
     radar_zones = [
         {"key": str(key), "name": str(zone.get("name") or key),
          "ignored_gamertags": [str(v) for v in zone.get("ignore", []) if str(v).strip() and not str(v).strip().isdigit()]}
-        for key, zone in state.get("zones", {}).items
+        for key, zone in state.get("zones", {}).items()
         if zone.get("type") == "radar" and str(zone.get("faction_role_id") or "") == str(faction.get("role_id") or "")
     ]
     ignored = list(dict.fromkeys(tag for zone in radar_zones for tag in zone["ignored_gamertags"]))
