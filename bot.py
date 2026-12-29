@@ -4029,7 +4029,7 @@ def member_dayz_faction(guild_id):
         "role_colour": f"#{role.colour.value:06X}" if role else "#5865F2",
         "role_name": role.name if role else "Faction role missing",
         "radar_channel_id": str(faction.get("radar_channel_id", "")),
-    }, "members": members, "radar_ignored": ignored})
+    }, "members": members, "radar_ignored": ignored, "radar_zones": radar_zones})
 
 
 @app.route("/api/member/dayz/<guild_id>/faction/settings", methods=["POST"])
