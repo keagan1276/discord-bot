@@ -4018,10 +4018,11 @@ def member_dayz_faction(guild_id):
                         "permissions": faction.get("permissions", {}).get(member_id, [])})
     radar_zones = [
         {"key": str(key), "name": str(zone.get("name") or key),
-         "ignored_member_ids": [str(v) for v in zone.get("ignore", []) if str(v).isdigit()]}
-        for key, zone in state.get("zones", {}).items() if zone.get("type") == "radar"
+         "ignored_gamertags": [str(v) for v in zone.get("ignore", []) if str(v).strip() and not str(v).strip().isdigit()]}
+        for key, zone in state.get("zones", {}).items
+        if zone.get("type") == "radar" and str(zone.get("faction_role_id") or "") == str(faction.get("role_id") or "")
     ]
-    ignored = list(dict.fromkeys(uid for zone in radar_zones for uid in zone["ignored_member_ids"]))
+    ignored = list(dict.fromkeys(tag for zone in radar_zones for tag in zone["ignored_gamertags"]))
     return jsonify({"ok": True, "faction": {
         "name": faction.get("name", faction_key), "flag": faction.get("flag", ""),
         "motto": faction.get("motto", ""), "balance": int(faction.get("balance", 0) or 0),
@@ -4041,6 +4042,7 @@ def member_dayz_faction_settings(guild_id):
     action = str(payload.get("action", "")).strip().lower()
     if not str(guild_id).isdigit() or not user_id.isdigit():
         return jsonify({"ok": False, "error": "Invalid faction request."}), 400
+
     state = dayz_guild_data(guild_id)
     faction_key = None
     faction = None
@@ -4048,12 +4050,15 @@ def member_dayz_faction_settings(guild_id):
         if user_id in {str(record.get("leader_id", "")), str(record.get("co_leader_id") or "")}:
             faction_key, faction = key, record
             break
-    if not faction or user_id != str(faction.get("leader_id", "")):
-        return jsonify({"ok": False, "error": "Only the faction leader can change member permissions and radar ignore lists."}), 403
-    valid_members = {str(faction.get("leader_id", "")), str(faction.get("co_leader_id") or ""), *[str(v) for v in faction.get("members", [])]}
-    if member_id not in valid_members:
-        return jsonify({"ok": False, "error": "Choose a current faction member."}), 400
+    if not faction:
+        return jsonify({"ok": False, "error": "Only your faction leader or co-leader can manage these settings."}), 403
+
     if action == "permission":
+        if user_id != str(faction.get("leader_id", "")):
+            return jsonify({"ok": False, "error": "Only the faction leader can change member permissions."}), 403
+        valid_members = {str(faction.get("leader_id", "")), str(faction.get("co_leader_id") or ""), *[str(v) for v in faction.get("members", [])]}
+        if member_id not in valid_members:
+            return jsonify({"ok": False, "error": "Choose a current faction member."}), 400
         permission = str(payload.get("permission", "")).strip()
         enabled = bool(payload.get("enabled", False))
         if permission not in dayz_features.PERMISSIONS or member_id == str(faction.get("leader_id", "")):
@@ -4066,25 +4071,34 @@ def member_dayz_faction_settings(guild_id):
             if not enabled: record["permissions"][member_id] = [v for v in perms if v != permission]
             return None
         error = dayz_features._mutate(int(guild_id), apply)
+
     elif action in {"radar_add", "radar_remove"}:
         zone_key = str(payload.get("zone_key", "")).strip()
+        gamertag = str(payload.get("gamertag", "")).strip()
         zone = state.get("zones", {}).get(zone_key)
-        if not zone or zone.get("type") != "radar":
-            return jsonify({"ok": False, "error": "Choose a valid radar zone."}), 400
+        if not zone or zone.get("type") != "radar" or str(zone.get("faction_role_id") or "") != str(faction.get("role_id") or ""):
+            return jsonify({"ok": False, "error": "That radar does not belong to your faction."}), 403
+        if not gamertag or len(gamertag) > 64 or any(ord(ch) < 32 for ch in gamertag) or any(ch.isspace() for ch in gamertag):
+            return jsonify({"ok": False, "error": "Enter one valid Xbox gamertag (1–64 characters, no spaces or line breaks)."}), 400
         def apply(data):
             target = data.setdefault("zones", {}).get(zone_key)
-            if not target or target.get("type") != "radar": return "Radar zone not found."
-            ignored = target.setdefault("ignore", [])
-            if action == "radar_add" and member_id not in [str(v) for v in ignored]: ignored.append(member_id)
-            if action == "radar_remove": target["ignore"] = [str(v) for v in ignored if str(v) != member_id]
+            if not target or target.get("type") != "radar" or str(target.get("faction_role_id") or "") != str(faction.get("role_id") or ""):
+                return "That radar does not belong to your faction."
+            ignored = [str(v).strip() for v in target.get("ignore", []) if str(v).strip()]
+            match = next((v for v in ignored if v.casefold() == gamertag.casefold()), None)
+            if action == "radar_add":
+                if match is None: ignored.append(gamertag)
+            elif match is not None:
+                ignored = [v for v in ignored if v.casefold() != gamertag.casefold()]
+            target["ignore"] = ignored
             return None
         error = dayz_features._mutate(int(guild_id), apply)
     else:
         return jsonify({"ok": False, "error": "Unknown faction settings action."}), 400
+
     if error:
         return jsonify({"ok": False, "error": error}), 400
     return jsonify({"ok": True, "message": "Faction settings updated."})
-
 
 @app.route("/api/member/dayz/<guild_id>/faction/members", methods=["POST"])
 def member_dayz_faction_members(guild_id):
