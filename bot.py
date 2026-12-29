@@ -4607,14 +4607,56 @@ async def rules_menu_error(ctx: commands.Context, error):
     raise error
 # ------------------- GIVEAWAY VIEW -------------------
 class GiveawayView(discord.ui.View):
-    def __init__(self, duration: int, prize: str, author=None, winner_count: int = 1):
-        super().__init__(timeout=duration)
-        self.entries = []
-        self.prize = prize
+    """Persistent giveaway view; entries and end time survive bot restarts."""
+    def __init__(
+        self,
+        duration: int,
+        prize: str,
+        author=None,
+        winner_count: int = 1,
+        *,
+        guild_id: int | None = None,
+        message_id: int | None = None,
+        end_time: int | None = None,
+        entries=None,
+    ):
+        super().__init__(timeout=None)
+        self.entries = [int(x) for x in (entries or [])]
+        self.prize = str(prize)
         self.author = author
+        self.author_id = getattr(author, "id", None)
         self.winner_count = max(1, int(winner_count))
-        self.duration = duration
+        self.duration = max(1, int(duration))
+        self.end_time = int(end_time or (time.time() + self.duration))
+        self.guild_id = int(guild_id) if guild_id else None
+        self.message_id = int(message_id) if message_id else None
         self.message = None
+        self._finish_task = None
+
+    def _record(self):
+        return {
+            "message_id": str(self.message_id or (self.message.id if self.message else "")),
+            "channel_id": str(self.message.channel.id if self.message else ""),
+            "guild_id": str(self.guild_id or (self.message.guild.id if self.message else "")),
+            "prize": self.prize,
+            "winner_count": self.winner_count,
+            "author_id": str(self.author_id or ""),
+            "end_time": self.end_time,
+            "entries": [str(x) for x in self.entries],
+        }
+
+    def persist(self):
+        if not self.guild_id or not self.message_id:
+            return
+        data = _guild_feature_read(GIVEAWAY_FILE, self.guild_id, {})
+        active = data.get("active_giveaways", [])
+        if not isinstance(active, list):
+            active = []
+        record = self._record()
+        active = [x for x in active if str(x.get("message_id")) != str(self.message_id)]
+        active.append(record)
+        data["active_giveaways"] = active
+        _guild_feature_write(GIVEAWAY_FILE, self.guild_id, data)
 
     def build_embed(self, ended=False, winners=None):
         embed = discord.Embed(
@@ -4626,6 +4668,8 @@ class GiveawayView(discord.ui.View):
         embed.add_field(name="👥 Entries", value=str(len(self.entries)), inline=True)
         if self.author:
             embed.add_field(name="Hosted by", value=self.author.mention, inline=True)
+        elif self.author_id:
+            embed.add_field(name="Hosted by", value=f"<@{self.author_id}>", inline=True)
         if ended:
             embed.add_field(
                 name="🎊 Winner(s)" if winners else "Result",
@@ -4633,7 +4677,7 @@ class GiveawayView(discord.ui.View):
                 inline=False
             )
         else:
-            embed.add_field(name="⏳ Ends", value=f"<t:{int(time.time()) + self.duration}:R>", inline=False)
+            embed.add_field(name="⏳ Ends", value=f"<t:{self.end_time}:R>", inline=False)
             embed.set_footer(text="Click the button below to enter • One entry per person")
         return embed
 
@@ -4643,37 +4687,57 @@ class GiveawayView(discord.ui.View):
         custom_id="pirates:giveaway_enter"
     )
     async def enter(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if int(time.time()) >= self.end_time:
+            await interaction.response.send_message("⏰ This giveaway has ended.", ephemeral=True)
+            await self.finish()
+            return
         if interaction.user.id in self.entries:
             await interaction.response.send_message("❌ You already entered!", ephemeral=True)
-        else:
-            self.entries.append(interaction.user.id)
-            await interaction.response.send_message("✅ You entered the giveaway!", ephemeral=True)
-            if self.message:
-                await self.message.edit(embed=self.build_embed(), view=self)
+            return
+        self.entries.append(interaction.user.id)
+        self.persist()
+        await interaction.response.send_message("✅ You entered the giveaway!", ephemeral=True)
+        if self.message:
+            await self.message.edit(embed=self.build_embed(), view=self)
 
-    async def on_timeout(self):
+    def start_timer(self):
+        if self._finish_task is None or self._finish_task.done():
+            self._finish_task = asyncio.create_task(self._finish_at_end())
+
+    async def _finish_at_end(self):
+        await asyncio.sleep(max(0, self.end_time - time.time()))
+        await self.finish()
+
+    async def finish(self):
         if not self.message:
             return
-        selected_ids = random.sample(self.entries, k=min(self.winner_count, len(self.entries))) if self.entries else []
-        winner_mentions = []
-        winners = []
-        for winner_id in selected_ids:
-            winner = self.message.guild.get_member(winner_id)
-            winners.append(winner)
-            winner_mentions.append(winner.mention if winner else f"<@{winner_id}>")
+        data = _guild_feature_read(GIVEAWAY_FILE, self.guild_id or self.message.guild.id, {})
+        active = data.get("active_giveaways", [])
+        data["active_giveaways"] = [
+            x for x in active if str(x.get("message_id")) != str(self.message.id)
+        ] if isinstance(active, list) else []
+        _guild_feature_write(GIVEAWAY_FILE, self.guild_id or self.message.guild.id, data)
 
-        await self.message.edit(embed=self.build_embed(ended=True, winners=winner_mentions), view=None)
-        for winner in winners:
-            if winner:
+        selected_ids = random.sample(
+            self.entries, k=min(self.winner_count, len(self.entries))
+        ) if self.entries else []
+        winner_mentions = [f"<@{winner_id}>" for winner_id in selected_ids]
+        await self.message.edit(
+            embed=self.build_embed(ended=True, winners=winner_mentions),
+            view=None
+        )
+        for winner_id in selected_ids:
+            member = self.message.guild.get_member(winner_id)
+            if member:
                 try:
-                    await winner.send(
+                    await member.send(
                         f"🎉 Congrats! You won the giveaway for **{self.prize}** "
                         f"in {self.message.guild.name}!"
                     )
                 except discord.HTTPException:
                     pass
-  
- # ------------------- POLL -------------------
+
+# ------------------- POLL -------------------
 class PollView(discord.ui.View):
     def __init__(self, question):
         super().__init__(timeout=None)  # Never timeout unless you want
@@ -4792,9 +4856,15 @@ async def giveaway(interaction: discord.Interaction, duration: int, prize: str, 
         return await interaction.response.send_message(
             "❌ Duration must be between 60 seconds and 7 days.", ephemeral=True
         )
-    view = GiveawayView(duration, prize, interaction.user, winners)
+    view = GiveawayView(
+        duration, prize, interaction.user, winners,
+        guild_id=interaction.guild_id
+    )
     await interaction.response.send_message(embed=view.build_embed(), view=view)
     view.message = await interaction.original_response()
+    view.message_id = view.message.id
+    view.persist()
+    view.start_timer()
     
     # ------------------- EMBED COMMAND -------------------
 @tree.command(name="embed", description="Create a custom embed message")
@@ -7438,13 +7508,15 @@ async def apply_dashboard_feature(feature, guild_id=None):
         view = GiveawayView(
             duration,
             prize,
-            winner_count=max(1, int(data.get("winner_count", 1)))
+            winner_count=max(1, int(data.get("winner_count", 1))),
+            guild_id=channel.guild.id
         )
         message = await channel.send(embed=embed, view=view)
         view.message = message
-        data["message_id"] = str(message.id)
-        data["guild_id"] = str(channel.guild.id)
-        _guild_feature_write(GIVEAWAY_FILE, guild_id, data)
+        view.message_id = message.id
+        view.persist()
+        view.start_timer()
+        data = _guild_feature_read(GIVEAWAY_FILE, guild_id, {})
         return {"message": f"Giveaway started in #{channel.name}", "message_id": str(message.id)}
 
     if feature == "settings":
@@ -8679,6 +8751,44 @@ async def on_ready():
         for guild in bot.guilds:
             bot.add_view(RulesMenuView(guild.id))
         bot.add_view(CloseTicketView())
+
+        # Reattach active giveaway buttons and resume their original end timers.
+        for guild in bot.guilds:
+            try:
+                giveaway_data = _guild_feature_read(GIVEAWAY_FILE, guild.id, {})
+                active_giveaways = giveaway_data.get("active_giveaways", [])
+                if not isinstance(active_giveaways, list):
+                    active_giveaways = []
+                for record in active_giveaways:
+                    try:
+                        message_id = int(record.get("message_id", 0))
+                        channel_id = int(record.get("channel_id", 0))
+                        if not message_id or not channel_id:
+                            continue
+                        channel = guild.get_channel(channel_id)
+                        if channel is None:
+                            channel = await bot.fetch_channel(channel_id)
+                        view = GiveawayView(
+                            max(1, int(record.get("end_time", time.time()) - time.time())),
+                            record.get("prize", "Giveaway"),
+                            winner_count=record.get("winner_count", 1),
+                            guild_id=guild.id,
+                            message_id=message_id,
+                            end_time=record.get("end_time"),
+                            entries=record.get("entries", []),
+                        )
+                        if record.get("author_id"):
+                            view.author_id = int(record["author_id"])
+                        view.message = channel.get_partial_message(message_id)
+                        bot.add_view(view, message_id=message_id)
+                        view.start_timer()
+                    except Exception as giveaway_error:
+                        print(
+                            f"Giveaway restore failed for guild {guild.id}, "
+                            f"message {record.get('message_id')}: {giveaway_error}"
+                        )
+            except Exception as giveaway_error:
+                print(f"Giveaway restore failed for guild {guild.id}: {giveaway_error}")
 
         # Re-register each server's persistent ticket panel after restarts.
         for guild in bot.guilds:
