@@ -1158,6 +1158,39 @@ def register_dayz_commands(bot):
             except discord.HTTPException: pass
         await reply(interaction, f"Assigned {member.mention} as leader of **{faction_record.get('name', faction_name)}**.")
 
+    @faction.command(name="set-flag", description="Change the flag used by a faction")
+    @app_commands.autocomplete(faction_name=faction_leader_autocomplete, flag=faction_flag_autocomplete)
+    async def faction_set_flag(interaction: discord.Interaction, faction_name: str, flag: str):
+        current = guild_data(interaction.guild_id)
+        key = faction_name.strip().casefold()
+        faction_record = current.get("factions", {}).get(key)
+        if not faction_record:
+            return await reply(interaction, "Faction not found.")
+        is_admin = _admin(interaction)
+        if not is_admin:
+            own_key, own_faction = _faction_for(current, interaction.user.id)
+            is_faction_lead = own_key == key and (
+                str(own_faction.get("leader_id") or "") == str(interaction.user.id)
+                or str(own_faction.get("co_leader_id") or "") == str(interaction.user.id)
+            )
+            if not is_faction_lead:
+                return await reply(interaction, "Only an admin or that faction's leader/co-leader can change its flag.")
+        valid_flags = {classname for classname, _maps in FLAG_OPTIONS}
+        if flag not in valid_flags:
+            return await reply(interaction, "Choose a flag from the autocomplete list or use /faction flags.")
+
+        def apply(g):
+            record = g.setdefault("factions", {}).get(key)
+            if not record:
+                return "Faction not found."
+            record["flag"] = flag
+            return None
+
+        error = _mutate(interaction.guild_id, apply)
+        if error:
+            return await reply(interaction, error)
+        await reply(interaction, f"Changed **{faction_record.get('name', faction_name)}**'s faction flag to **{flag}**. The faction profile will now show the new flag.")
+
     async def faction_remove_autocomplete(interaction: discord.Interaction, current: str):
         query = current.casefold().strip()
         factions = guild_data(interaction.guild_id).get("factions", {})
