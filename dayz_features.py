@@ -889,6 +889,7 @@ def register_dayz_commands(bot):
         app_commands.Choice(name="Ban on place", value="place"),
         app_commands.Choice(name="Ban on logout", value="logout"),
         app_commands.Choice(name="Ban on entry", value="entry"),
+        app_commands.Choice(name="Ban the killer on PvP kill inside radar", value="kill"),
     ])
     @app_commands.describe(name="Choose the admin-only radar to configure", event="Which event should trigger the ban rule", enabled="Turn this rule ON or OFF")
     @app_commands.autocomplete(name=radar_ban_autocomplete)
@@ -903,7 +904,7 @@ def register_dayz_commands(bot):
             if zone_record.get("visibility") != "admin":
                 return "admin_only"
             rules = zone_record.setdefault("ban_rules", {})
-            for rule in ("build", "place", "logout", "entry"):
+            for rule in ("build", "place", "logout", "entry", "kill"):
                 rules.setdefault(rule, False)
             rules[event.value] = bool(enabled)
             return dict(rules)
@@ -912,7 +913,7 @@ def register_dayz_commands(bot):
             return await reply(interaction, "Admin radar not found.")
         if result == "admin_only":
             return await reply(interaction, "Ban rules can only be configured on an Admins-only radar.")
-        labels = (("build", "Build"), ("place", "Place"), ("logout", "Logout"), ("entry", "Entry"))
+        labels = (("build", "Build"), ("place", "Place"), ("logout", "Logout"), ("entry", "Entry"), ("kill", "Kill"))
         states = " | ".join(label + ": " + ("ON" if result.get(rule) else "OFF") for rule, label in labels)
         status = "ON" if enabled else "OFF"
         await reply(interaction, "Saved " + event.name + " as " + status + " for " + name + ".\n" + states + "\nSafety: this stores the rule only. It does not submit an Xbox ban to Nitrado; automatic enforcement remains disabled until the console ban-list API and player identity are verified.")
