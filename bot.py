@@ -3075,7 +3075,18 @@ async def dayz_log_loop():
 
             for filename, raw in logs:
                 lines = raw.splitlines()
-                events, positions = _dz_parse(raw)
+                # ADM files can be large. Keep regex parsing off Discord's
+                # asyncio event loop so a busy DayZ poll cannot delay gateway
+                # heartbeats or cause slash-command interactions to expire.
+                try:
+                    events, positions = await asyncio.to_thread(_dz_parse, raw)
+                except Exception as parse_error:
+                    print(
+                        f"DayZ ADM parse failed for guild {gid}, file "
+                        f"{filename}; this file will be retried on the next poll: "
+                        f"{type(parse_error).__name__}: {parse_error}"
+                    )
+                    continue
 
                 # Keep a durable roster of every identity seen in ADM join/leave
                 # records. This is independent of the live online-player cache,
