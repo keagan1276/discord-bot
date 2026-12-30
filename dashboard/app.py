@@ -4021,7 +4021,8 @@ def member_customs_page(guild_id):
     if not isinstance(response, dict) or not response.get("ok"):
         abort(503, "The Customs portal is unavailable. Please try again shortly.")
     return render_template("member_customs.html", guild_id=guild_id, customs=response,
-        dayz_server_id=profile_id, shop_title="Pirate Customs", discord_user=current_user())
+        dayz_server_id=profile_id, shop_title="Pirate Customs", discord_user=current_user(),
+        linked_gamertags=response.get("linked_gamertags", []))
 
 
 @app.route("/member-shop/<guild_id>/customs/checkout", methods=["POST"])
@@ -4455,6 +4456,10 @@ def member_shop(guild_id):
     if not isinstance(response, dict) or not response.get("ok"):
         abort(503, "The member shop is unavailable. Please try again shortly.")
     settings = response.get("settings", {})
+    profile_id = str(response.get("dayz_server_id") or "").strip()
+    suffix = ("&dayz_server_id=" + profile_id) if profile_id else ""
+    identity = bot_api_get(f"/api/member/dayz/{guild_id}/customs?user_id={current_user().get('id')}{suffix}") or {}
+    linked_gamertags = identity.get("linked_gamertags", [])
     map_name = str(response.get("map_name", "Chernarus")).casefold()
     if "livonia" in map_name or "enoch" in map_name:
         map_image_url = "https://raw.githubusercontent.com/Samg381/DayZ-Map-DL/main/maps/DayZ_1.19.0_livonia_map_32x32_sat.jpg"
@@ -4468,7 +4473,7 @@ def member_shop(guild_id):
         map_image_url=map_image_url, map_size=int(response.get("map_size", 15360)),
         dayz_server_id=str(settings.get("active_server_id") or response.get("dayz_server_id") or ""),
         shop_title=settings.get("title", "Survivor Supply"), shop_description=settings.get("description", ""),
-        discord_user=current_user())
+        discord_user=current_user(), linked_gamertags=linked_gamertags)
 
 
 @app.route("/member-shop/<guild_id>/rentals", methods=["GET"])
@@ -4480,6 +4485,10 @@ def member_rentals_page(guild_id):
     if not isinstance(response, dict) or not response.get("ok"):
         abort(503, "The member rentals page is unavailable. Please try again shortly.")
     settings = response.get("settings", {})
+    profile_id = str(response.get("dayz_server_id") or "").strip()
+    suffix = ("&dayz_server_id=" + profile_id) if profile_id else ""
+    identity = bot_api_get(f"/api/member/dayz/{guild_id}/customs?user_id={current_user().get('id')}{suffix}") or {}
+    linked_gamertags = identity.get("linked_gamertags", [])
     map_name = str(response.get("map_name", "Chernarus")).casefold()
     if "livonia" in map_name or "enoch" in map_name:
         map_image_url = "https://raw.githubusercontent.com/Samg381/DayZ-Map-DL/main/maps/DayZ_1.19.0_livonia_map_32x32_sat.jpg"
@@ -4494,6 +4503,7 @@ def member_rentals_page(guild_id):
         shop_title=settings.get("title", "Survivor Supply"), discord_user=current_user(),
         wallet=response.get("wallet", 0), dayz_server_id=response.get("dayz_server_id", ""),
         map_size=int(response.get("map_size", 15360)), map_image_url=map_image_url,
+        linked_gamertags=linked_gamertags,
     )
 
 
