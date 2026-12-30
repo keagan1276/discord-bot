@@ -3857,15 +3857,16 @@ def member_dayz_customs(guild_id):
     profile_id = str(request.args.get("dayz_server_id", "")).strip() or None
     config = _dz_config(guild_id, profile_id)
     profile_id = str(config.get("id") or profile_id or "legacy-default")
-    linked = _dz_link(guild_id, discord_id=user_id)
-    guid = str((linked or {}).get("guid", ""))
+    player_links = dayz_guild_data(guild_id).get("player_links", {}) or {}
+    linked_names = {str(name).strip().casefold() for name, owner in player_links.items()
+                    if str(owner) == user_id and str(name).strip()}
     catalog = dayz_customs.load_catalog(DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id)
     locations = [item for item in catalog.get("locations", [])
-                 if guid and str(item.get("player_guid", "")).casefold() == guid.casefold()]
+                 if str(item.get("player", "")).strip().casefold() in linked_names]
     customs = [item for item in catalog.get("customs", []) if item.get("enabled")]
     purchases = [item for item in catalog.get("purchases", []) if str(item.get("user_id")) == user_id]
     return jsonify({"ok": True, "dayz_server_id": profile_id, "linked_guid": guid,
-        "locations": locations, "customs": customs, "purchases": purchases,
+        "locations": locations, "customs": customs, "purchases": purchases, "linked_gamertags": sorted(linked_names),
         "wallet": _dz_wallet_balance(guild_id, user_id)})
 
 
@@ -3883,12 +3884,17 @@ def member_dayz_customs_checkout(guild_id):
     profile_id = str(payload.get("dayz_server_id", "")).strip() or None
     config = _dz_config(guild_id, profile_id)
     profile_id = str(config.get("id") or profile_id or "legacy-default")
-    linked = _dz_link(guild_id, discord_id=user_id)
-    guid = str((linked or {}).get("guid", ""))
-    if not guid:
+    player_links = dayz_guild_data(guild_id).get("player_links", {}) or {}
+    linked_names = {str(name).strip().casefold() for name, owner in player_links.items()
+                    if str(owner) == user_id and str(name).strip()}
+    if not linked_names:
         return jsonify({"ok": False, "error": "Link your Xbox gamertag to your Discord account first."}), 403
     try:
         catalog = dayz_customs.load_catalog(DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id)
+        location = next((item for item in catalog.get("locations", []) if item.get("id") == location_id), None)
+        if not location or str(location.get("player", "")).strip().casefold() not in linked_names:
+            raise ValueError("That firework location is not linked to your Xbox account.")
+        guid = str(location.get("player_guid", ""))
         custom = next((item for item in catalog.get("customs", [])
                        if item.get("id") == custom_id and item.get("enabled")), None)
         if not custom:
