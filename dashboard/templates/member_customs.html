@@ -8,7 +8,7 @@
 <section class="panel"><h2>Your detected firework locations</h2><div class="grid" id="customs-grid">
 {% for custom in customs.customs %}
 <div class="custom">
-{% if custom.photo_url %}<img src="{{ custom.photo_url }}" alt="{{ custom.name }}">{% endif %}
+{% if custom.photo_data %}<img src="{{ custom.photo_data }}" alt="{{ custom.name }}">{% endif %}
 <h3>{{ custom.name }}</h3><p class="muted">{{ custom.category }} · {{ custom.layout.Objects|length }} objects</p>
 <label>Firework location<select class="location">{% for loc in customs.locations %}<option value="{{ loc.id }}">{{ loc.player }} · X {{ loc.position.x }}, Z {{ loc.position.z }} · {{ loc.recorded_at|int }}</option>{% endfor %}</select></label>
 <label>Duration<select class="term">
