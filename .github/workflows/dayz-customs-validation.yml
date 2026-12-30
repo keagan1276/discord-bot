@@ -1,0 +1,26 @@
+name: DayZ Customs validation
+
+on:
+  push:
+    branches:
+      - dayz-rebuild
+  pull_request:
+    branches:
+      - dayz-rebuild
+
+jobs:
+  customs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile Customs integration
+        run: python -m py_compile dayz_customs.py bot.py dashboard/app.py
+      - name: Run Customs regression tests
+        run: python -m unittest tests/test_dayz_customs.py -v
