@@ -213,3 +213,40 @@ def active_objects(path, guild_id, server_id, now=None):
                 # Non-persistent: expiry is enforced by regenerating the active mission spawn file.
                 "enableCEPersistency": False, "customString": obj.get("customString", "")})
     return {"Objects": objects}
+
+def write_active_spawner(config, guild_id, server_id, path, dayz_shop, dayz_sources, dayz_rotator):
+    """Replace the Customs DPP file with active purchases and verify Nitrado read-back."""
+    import posixpath
+    settings = config.get("json_rotator", {}) if isinstance(config, dict) else {}
+    if not isinstance(settings, dict):
+        settings = {}
+    config_path, custom_directory = dayz_shop._resolve_remote_delivery_paths(config, settings)
+    filename = "dpp_pirate_customs.json"
+    remote_path = posixpath.join(custom_directory, filename)
+    mission_path = "custom/" + filename
+    gameplay = dayz_rotator.validate_json_text(dayz_sources._api_download_file(config, config_path), "cfggameplay.json")
+    if not isinstance(gameplay, dict):
+        raise ValueError("cfggameplay.json must contain a JSON object.")
+    worlds = gameplay.setdefault("WorldsData", {})
+    if not isinstance(worlds, dict):
+        raise ValueError("cfggameplay.json WorldsData must be an object.")
+    refs = worlds.setdefault("objectSpawnersArr", [])
+    if not isinstance(refs, list):
+        raise ValueError("cfggameplay.json objectSpawnersArr must be an array.")
+    new_reference = mission_path not in [str(value) for value in refs]
+    if new_reference:
+        worlds["objectSpawnersArr"] = list(refs) + [mission_path]
+    payload = active_objects(path, guild_id, server_id)
+    spawner_text = json.dumps(payload, ensure_ascii=False, indent=2) + "\\n"
+    dayz_sources._api_write_file(config, remote_path, spawner_text)
+    verified = dayz_rotator.validate_json_text(dayz_sources._api_download_file(config, remote_path), filename)
+    if not isinstance(verified, dict) or verified.get("Objects") != payload["Objects"]:
+        raise RuntimeError("Nitrado did not retain the Customs spawner file; delivery was not confirmed.")
+    if new_reference:
+        gameplay_text = json.dumps(gameplay, ensure_ascii=False, indent=4) + "\\n"
+        dayz_sources._api_write_file(config, config_path, gameplay_text)
+        checked = dayz_rotator.validate_json_text(dayz_sources._api_download_file(config, config_path), "cfggameplay.json")
+        checked_refs = checked.get("WorldsData", {}).get("objectSpawnersArr", []) if isinstance(checked, dict) else []
+        if mission_path not in checked_refs:
+            raise RuntimeError("Nitrado did not retain the Customs spawner reference.")
+    return len(payload["Objects"])
