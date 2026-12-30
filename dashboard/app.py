@@ -3959,8 +3959,8 @@ def dayz_customs_admin():
                     if len(image_bytes) > 2 * 1024 * 1024:
                         raise ValueError("The photo must be 2 MB or smaller.")
                     signatures = {
-                        "image/png": b"\\x89PNG\\r\\n\\x1a\\n",
-                        "image/jpeg": b"\\xff\\xd8\\xff",
+                        "image/png": bytes.fromhex("89504e470d0a1a0a"),
+                        "image/jpeg": bytes.fromhex("ffd8ff"),
                         "image/webp": b"RIFF",
                     }
                     mime = str(image_upload.mimetype or "").lower()
