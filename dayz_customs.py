@@ -180,7 +180,7 @@ def purchase(path, guild_id, server_id, user_id, player_guid, location_id, custo
             raise ValueError("That purchase option is not priced.")
         pos = location["position"]
         # A location can only have one active custom, regardless of purchaser.
-        current = [p for p in data["purchases"] if p.get("location_id") == location_id
+        current = [p for p in data["purchases"] if p.get("status") == "active" and p.get("location_id") == location_id
                    and (p.get("expires_at") is None or float(p.get("expires_at", 0)) > float(now or time.time()))]
         if current:
             raise ValueError("A custom is already active at this firework location.")
