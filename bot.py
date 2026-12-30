@@ -3865,7 +3865,7 @@ def member_dayz_customs(guild_id):
                  if str(item.get("player", "")).strip().casefold() in linked_names]
     customs = [item for item in catalog.get("customs", []) if item.get("enabled")]
     purchases = [item for item in catalog.get("purchases", []) if str(item.get("user_id")) == user_id]
-    return jsonify({"ok": True, "dayz_server_id": profile_id, "linked_guid": guid,
+    return jsonify({"ok": True, "dayz_server_id": profile_id,
         "locations": locations, "customs": customs, "purchases": purchases, "linked_gamertags": sorted(linked_names),
         "wallet": _dz_wallet_balance(guild_id, user_id)})
 
