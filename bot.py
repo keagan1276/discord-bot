@@ -1679,6 +1679,95 @@ def _dayz_whitelist_change_api(config, gamertag, action):
     return verified
 
 
+def _dayz_banlist_has_identity(payload, identity):
+    """Check Nitrado's ban-list response for an exact Xbox gamertag identifier."""
+    target = str(identity or "").strip().casefold()
+    if not target:
+        return False
+    identifier_keys = {"identifier", "gamertag", "name", "player"}
+    def walk(value, parent_key=""):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if str(key).casefold() in identifier_keys and isinstance(child, (str, int)):
+                    if str(child).strip().casefold() == target:
+                        return True
+                if walk(child, str(key).casefold()):
+                    return True
+            return False
+        if isinstance(value, list):
+            return any(walk(item, parent_key) for item in value)
+        if isinstance(value, str) and parent_key in {"banlist", "players", "identifiers"}:
+            return value.strip().casefold() == target
+        return False
+    return walk(payload)
+
+
+def _dayz_nitrado_ban_gamertag(config, gamertag):
+    """Add an Xbox gamertag to Nitrado's gameserver ban list and verify it by reading it back."""
+    clean = str(gamertag or "").strip()
+    if not clean or len(clean) > 64 or any(ord(ch) < 32 for ch in clean):
+        raise RuntimeError("The killer's ADM gamertag is missing or invalid.")
+    endpoint = _dayz_nitrado_settings(config) + "/games/banlist"
+    current = _dz_api(config, endpoint)
+    if _dayz_banlist_has_identity(current, clean):
+        return "already_banned"
+    result = _dz_api(config, endpoint, method="POST", params={"identifier": clean})
+    if isinstance(result, dict) and str(result.get("status", "")).casefold() not in {"", "success", "ok"}:
+        raise RuntimeError(str(result.get("message") or "Nitrado did not confirm the ban request.")[:300])
+    verified = _dz_api(config, endpoint)
+    if not _dayz_banlist_has_identity(verified, clean):
+        raise RuntimeError("Nitrado did not show the gamertag on the ban list after the request.")
+    return "banned"
+
+
+async def _dayz_enforce_radar_kill_ban(bot, guild_id, config, event, map_name="Livonia"):
+    """Enforce configured radar kill bans only after Nitrado confirms the gamertag ban."""
+    matches = dayz_features.radar_kill_ban_zones(guild_id, event)
+    if not matches:
+        return
+    killer = str(event.get("killer", "")).strip()
+    try:
+        outcome = await asyncio.to_thread(_dayz_nitrado_ban_gamertag, config, killer)
+        label = "Nitrado ban verified" if outcome == "banned" else "Already on Nitrado ban list"
+        colour = discord.Colour.red()
+    except Exception as error:
+        outcome = "failed"
+        label = "BAN FAILED — Nitrado did not confirm the ban"
+        colour = discord.Colour.orange()
+        print(
+            f"DayZ radar kill-ban failed for guild {guild_id}, "
+            f"killer {killer!r}: {error}"
+        )
+    guild = bot.get_guild(int(guild_id))
+    if guild is None:
+        return
+    for _key, zone in matches:
+        try:
+            channel = guild.get_channel(int(zone.get("channel_id", 0)))
+        except (TypeError, ValueError):
+            channel = None
+        if not isinstance(channel, discord.TextChannel):
+            continue
+        embed = dayz_features._radar_embed(
+            zone, killer, label,
+            event.get("killer_pos"), map_name, colour,
+        )
+        embed.add_field(
+            name="Victim",
+            value=discord.utils.escape_markdown(str(event.get("victim", "Unknown"))[:100]),
+            inline=True,
+        )
+        embed.add_field(
+            name="Weapon",
+            value=discord.utils.escape_markdown(str(event.get("weapon", "Unknown"))[:100]),
+            inline=True,
+        )
+        try:
+            await channel.send(embed=embed)
+        except discord.HTTPException as send_error:
+            print(f"DayZ radar ban alert failed for zone {zone.get('name', _key)}: {send_error}")
+
+
 async def _dayz_whitelist_change(interaction, gamertag, action):
     if interaction.guild is None:
         return await interaction.response.send_message("Use this command in your DayZ Discord server.", ephemeral=True)
@@ -3478,6 +3567,9 @@ async def dayz_log_loop():
                             )
                         if event["type"] == "kill":
                             dayz_record_kill(gid, event)
+                            await _dayz_enforce_radar_kill_ban(
+                                bot, gid, config, event, config.get("map_name", "Livonia")
+                            )
                             await _dz_economy(gid, config, event)
                         elif event["type"] == "pve_death":
                             dayz_record_death(gid, event)
