@@ -27,7 +27,7 @@
   </section>
   <section class="custom-panel"><h3>Saved customs</h3><div class="custom-list">
     {% for custom in catalog.get('customs', []) %}
-      <div class="custom-entry">{% if custom.photo_data %}<img src="{{ custom.photo_data }}" alt="{{ custom.name }}" style="width:120px;height:80px;object-fit:cover;border-radius:8px;float:right">{% endif %}<strong>{{ custom.name }}</strong> · {{ custom.category }} · {{ custom.mode }} · {{ 'Enabled' if custom.enabled else 'Disabled' }}<br><small>{{ custom.layout.Objects|length }} objects · permanent {{ custom.permanent_price }} coins</small></div>
+      <div class="custom-entry">{% if custom.photo_data %}<img src="{{ custom.photo_data }}" alt="{{ custom.name }}" style="width:120px;height:80px;object-fit:cover;border-radius:8px;float:right">{% endif %}<strong>{{ custom.name }}</strong> · {{ custom.category }} · {{ custom.mode }} · {{ 'Enabled' if custom.enabled else 'Disabled' }}<br><small>{{ custom.layout.Objects|length }} objects · permanent {{ custom.permanent_price }} coins</small><details style="margin-top:8px"><summary>Show object rotations (Y / P / R)</summary><div style="max-height:260px;overflow:auto;margin-top:8px">{% for obj in custom.layout.Objects %}<div><small>{{ loop.index }}. {{ obj.name }} — Y {{ "%.2f"|format(obj.ypr[0]) }}° · P {{ "%.2f"|format(obj.ypr[1]) }}° · R {{ "%.2f"|format(obj.ypr[2]) }}°</small></div>{% endfor %}</div></details></div>
     {% else %}<p>No customs uploaded yet.</p>{% endfor %}
   </div></section>
 </div>
