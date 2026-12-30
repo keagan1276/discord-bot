@@ -110,6 +110,8 @@ def save_custom(path, guild_id, server_id, custom):
             raise ValueError("Set at least one rental price.")
         if mode in {"permanent", "both"} and permanent < 1:
             raise ValueError("Set a positive permanent price.")
+        if not any(str(value).casefold() == category.casefold() for value in data["categories"]):
+            data["categories"].append(category)
         existing = next((x for x in data["customs"] if x.get("id") == custom_id), None)
         record = {"id": custom_id, "name": name, "category": category,
                   "layout": layout, "prices": clean_prices, "permanent_price": permanent,
