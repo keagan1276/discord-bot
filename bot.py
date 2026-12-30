@@ -3908,9 +3908,14 @@ def member_dayz_customs_checkout(guild_id):
             purchase = dayz_customs.purchase(
                 DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id, user_id,
                 guid, location_id, custom_id, term)
-            count = dayz_customs.write_active_spawner(
-                config, guild_id, profile_id, DAYZ_CUSTOMS_STATE_FILE,
-                dayz_shop, dayz_sources, dayz_rotator)
+            try:
+                count = dayz_customs.write_active_spawner(
+                    config, guild_id, profile_id, DAYZ_CUSTOMS_STATE_FILE,
+                    dayz_shop, dayz_sources, dayz_rotator)
+            except Exception:
+                dayz_customs.deactivate_purchase(
+                    DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id, purchase["id"])
+                raise
         except Exception:
             _dz_add_money(guild_id, user_id, price)
             raise
@@ -8937,6 +8942,35 @@ class CloseTicketView(discord.ui.View):
 
 
 @bot.event
+@tasks.loop(minutes=2)
+async def dayz_customs_expiry_loop():
+    root = _dz_read(DAYZ_PROFILES_FILE, {"guilds": {}})
+    guilds = root.get("guilds", {}) if isinstance(root, dict) else {}
+    for guild_id in guilds:
+        profiles = dayz_profiles.list_profiles(
+            DAYZ_PROFILES_FILE, guild_id, legacy_config=_dz_servers().get(str(guild_id), {}),
+            include_secrets=True)
+        for profile in profiles:
+            profile_id = str(profile.get("id") or "")
+            if not profile_id or not dayz_customs.has_due_expiry(
+                DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id):
+                continue
+            try:
+                config = _dz_config(guild_id, profile_id)
+                await asyncio.to_thread(
+                    dayz_customs.write_active_spawner, config, guild_id, profile_id,
+                    DAYZ_CUSTOMS_STATE_FILE, dayz_shop, dayz_sources, dayz_rotator)
+                dayz_customs.mark_expired(DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id)
+                print(f"DayZ Customs expiry synced for guild {guild_id}, profile {profile_id}")
+            except Exception as error:
+                print(f"DayZ Customs expiry sync failed for guild {guild_id}, profile {profile_id}: {error}")
+
+
+@dayz_customs_expiry_loop.before_loop
+async def before_dayz_customs_expiry_loop():
+    await bot.wait_until_ready()
+
+
 async def on_ready():
     # Start Lavalink from the bot's primary ready hook so the connection
     # cannot be missed by a separately registered listener.
@@ -9039,6 +9073,9 @@ async def on_ready():
 
     if not dayz_feed_loop.is_running():
         dayz_feed_loop.start()
+
+    if not dayz_customs_expiry_loop.is_running():
+        dayz_customs_expiry_loop.start()
 
     start_dayz_reset_loop(bot)
 
