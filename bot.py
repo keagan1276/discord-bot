@@ -9089,9 +9089,8 @@ async def before_dayz_customs_expiry_loop():
 
 
 async def on_ready():
-    # Start Lavalink from the bot's primary ready hook so the connection
-    # cannot be missed by a separately registered listener.
-    await _connect_lavalink(bot)
+    # Register Discord application commands before starting optional audio
+    # services. Lavalink may be unavailable and must never delay slash sync.
 
     if not getattr(
         bot,
@@ -9181,6 +9180,11 @@ async def on_ready():
                 f"and a later ready event can retry: {type(error).__name__}: {error}"
             )
 
+    # Lavalink is optional; connect only after command registration has run.
+    try:
+        await _connect_lavalink(bot)
+    except Exception as error:
+        print(f"Lavalink startup failed (slash commands are already synced): {type(error).__name__}: {error}")
 
     if not reminder_loop.is_running():
         reminder_loop.start()
