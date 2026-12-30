@@ -3539,15 +3539,34 @@ async def dayz_log_loop():
                         dayz_record_playtime(gid, event)
                         # Preserve the last parsed position after disconnect for member-shop delivery.
                     else:
+                        # Record firework locations before optional zone-feed work.
+                        # A radar/zone handler failure must never prevent Customs from
+                        # saving a valid placement parsed from the ADM log.
+                        if event["type"] == "placement" and "firework" in str(event.get("item", "")).casefold():
+                            try:
+                                location = dayz_customs.record_firework(
+                                    DAYZ_CUSTOMS_STATE_FILE, gid,
+                                    str(config.get("id") or "legacy-default"),
+                                    event.get("player"), event.get("player_guid"), event.get("position"),
+                                )
+                                if location:
+                                    print(
+                                        "DayZ Customs firework detected: "
+                                        f"guild={gid}; server={config.get('id') or 'legacy-default'}; "
+                                        f"player={event.get('player')}; guid={event.get('player_guid')}; "
+                                        f"position={event.get('position')}"
+                                    )
+                                else:
+                                    print(
+                                        "DayZ Customs firework placement was parsed but not saved: "
+                                        f"guild={gid}; player={event.get('player')}; "
+                                        f"position={event.get('position')}"
+                                    )
+                            except Exception as customs_error:
+                                print(f"DayZ Customs firework save failed for guild {gid}: {customs_error}")
                         if event["type"] in {"build", "placement"}:
                             await dayz_process_zone_activity_event(
                                 bot, gid, event, config.get("map_name", "Livonia")
-                            )
-                        if event["type"] == "placement" and "firework" in str(event.get("item", "")).casefold():
-                            dayz_customs.record_firework(
-                                DAYZ_CUSTOMS_STATE_FILE, gid,
-                                str(config.get("id") or "legacy-default"),
-                                event.get("player"), event.get("player_guid"), event.get("position"),
                             )
                         # Persist statistics before attempting Discord feed delivery.
                         # A missing/forbidden feed channel must never discard a valid ADM event.
