@@ -4,6 +4,7 @@ from flask import (
 )
 
 import json
+import base64
 import io
 import os
 import requests
@@ -3951,6 +3952,23 @@ def dayz_customs_admin():
                 layout = json.loads(raw.decode("utf-8-sig"))
                 prices = {str(day): int(request.form.get("price_" + str(day), "0") or 0) for day in range(1, 8)}
                 new_category = request.form.get("category_new", "").strip()
+                image_upload = request.files.get("photo_file")
+                photo_data = ""
+                if image_upload and image_upload.filename:
+                    image_bytes = image_upload.read(2 * 1024 * 1024 + 1)
+                    if len(image_bytes) > 2 * 1024 * 1024:
+                        raise ValueError("The photo must be 2 MB or smaller.")
+                    signatures = {
+                        "image/png": b"\\x89PNG\\r\\n\\x1a\\n",
+                        "image/jpeg": b"\\xff\\xd8\\xff",
+                        "image/webp": b"RIFF",
+                    }
+                    mime = str(image_upload.mimetype or "").lower()
+                    if mime not in signatures or not image_bytes.startswith(signatures[mime]):
+                        raise ValueError("Upload a valid PNG, JPG or WebP image.")
+                    if mime == "image/webp" and image_bytes[8:12] != b"WEBP":
+                        raise ValueError("Upload a valid WebP image.")
+                    photo_data = "data:" + mime + ";base64," + base64.b64encode(image_bytes).decode("ascii")
                 custom = {
                     "id": request.form.get("custom_id", "").strip() or None,
                     "name": request.form.get("name", "").strip(),
@@ -3959,7 +3977,7 @@ def dayz_customs_admin():
                     "permanent_price": int(request.form.get("permanent_price", "0") or 0),
                     "mode": request.form.get("mode", "both"),
                     "enabled": request.form.get("enabled") == "on",
-                    "photo_url": request.form.get("photo_url", "").strip(),
+                    "photo_data": photo_data,
                 }
                 saved = bot_api_post(f"/api/dashboard/dayz/{guild_id}/customs", {
                     "dayz_server_id": profile_id, "custom": custom})
