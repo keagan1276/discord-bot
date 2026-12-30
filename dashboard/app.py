@@ -3950,10 +3950,11 @@ def dayz_customs_admin():
                     raise ValueError("The layout file must be 5 MB or smaller.")
                 layout = json.loads(raw.decode("utf-8-sig"))
                 prices = {str(day): int(request.form.get("price_" + str(day), "0") or 0) for day in range(1, 8)}
+                new_category = request.form.get("category_new", "").strip()
                 custom = {
                     "id": request.form.get("custom_id", "").strip() or None,
                     "name": request.form.get("name", "").strip(),
-                    "category": request.form.get("category", "").strip(),
+                    "category": new_category or request.form.get("category", "").strip(),
                     "layout": layout, "prices": prices,
                     "permanent_price": int(request.form.get("permanent_price", "0") or 0),
                     "mode": request.form.get("mode", "both"),
