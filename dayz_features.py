@@ -1175,37 +1175,41 @@ def register_dayz_commands(bot):
             colour=faction_colour,
         )
         welcome.add_field(
-            name="👑 Leader & co-leader commands",
+            name="👑 Faction leader commands",
             value=(
-                "`/faction info` — View your faction, leadership, members and bank.\n"
-                "`/faction stats` — View faction kills, bank, playtime and event wins.\n"
-                "`/faction add-member` — Add a player to your faction.\n"
-                "`/faction remove-member` — Remove a player from your faction.\n"
-                "`/faction promote` — Appoint a member as co-leader (leader only).\n"
-                "`/faction permission` — Give or remove a member's faction permissions (leader only).\n"
-                "`/faction share-permissions` — Let all members share leader permissions (leader only).\n"
-                "`/faction bank` — Deposit or withdraw faction funds, subject to bank permission.\n"
-                "`/faction set-flag` — Change your faction flag."
+                "`/faction info` — View your faction details, roster and bank balance.\n"
+                "`/faction leaders` — Check the faction leader and co-leader.\n"
+                "`/faction stats` — View faction statistics and event results.\n"
+                "`/faction add-member` — Invite/add a Discord member to your faction.\n"
+                "`/faction remove-member` — Remove a member from your faction.\n"
+                "`/faction promote` — Appoint a member as co-leader.\n"
+                "`/faction permission` — Grant or revoke a member permission.\n"
+                "`/faction share-permissions` — Share leader permissions with faction members.\n"
+                "`/faction bank` — Deposit or withdraw faction coins.\n"
+                "`/faction set-flag` — Change the faction flag."
             ),
             inline=False,
         )
         welcome.add_field(
-            name="⚔️ All faction members",
+            name="⚔️ Faction member commands",
             value=(
-                "`/faction info` — Check faction details and who is in it.\n"
-                "`/faction stats` — Check faction performance and playtime.\n"
-                "`/faction bank` — Use the faction bank if the leader has granted you bank permission.\n"
-                "`/zone ignore-list` — View players ignored by your faction radar.\n"
-                "`/zone ignore-add` and `/zone ignore-remove` — Manage radar ignores if you are the leader, co-leader or an authorised radar manager."
+                "`/faction info` — View faction details and members.\n"
+                "`/faction leaders` — See who leads the faction.\n"
+                "`/faction stats` — Check faction performance.\n"
+                "`/faction bank` — Use the bank when you have been granted bank permission.\n"
+                "`/zone ignore-list` — View the faction radar ignore list.\n"
+                "`/zone ignore-add` and `/zone ignore-remove` — Add or remove radar ignores when you have the required leadership or manager permission."
             ),
             inline=False,
         )
         welcome.add_field(
             name="🛡️ Server admin commands",
             value=(
-                "`/faction admin-add-member` — Admin: add a member to any faction.\n"
-                "`/faction admin-remove-member` — Admin: remove a member from any faction.\n"
-                "`/faction set-leader`, `/faction rename`, `/faction set-role` and `/faction remove` — Admin faction management."
+                "`/faction admin-add-member` and `/faction admin-remove-member` — Add or remove members in any faction.\n"
+                "`/faction set-leader` — Assign a new faction leader.\n"
+                "`/faction rename` — Rename a faction.\n"
+                "`/faction set-role` — Change the faction Discord role.\n"
+                "`/faction remove` — Delete a faction."
             ),
             inline=False,
         )
