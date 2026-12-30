@@ -116,7 +116,7 @@ def save_custom(path, guild_id, server_id, custom):
         record = {"id": custom_id, "name": name, "category": category,
                   "layout": layout, "prices": clean_prices, "permanent_price": permanent,
                   "mode": mode, "enabled": bool(custom.get("enabled", True)),
-                  "photo_url": str(custom.get("photo_url", ""))[:1000], "updated_at": time.time()}
+                  "photo_data": str(custom.get("photo_data", ""))[:2800000], "updated_at": time.time()}
         if existing:
             data["customs"] = [record if x.get("id") == custom_id else x for x in data["customs"]]
         else:
