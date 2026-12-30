@@ -4540,7 +4540,7 @@ def member_faction_page(guild_id):
         discord_user=current_user(), faction=response.get("faction", {}),
         members=faction_members, available_members=available_members,
         radar_ignored=response.get("radar_ignored", []),
-        radar_zones=response.get("radar_zones", []))
+        radar_zones=response.get("radar_zones", []), can_manage=bool(response.get("can_manage", False)))
 
 
 @app.route("/member-shop/<guild_id>/faction/members", methods=["POST"])
