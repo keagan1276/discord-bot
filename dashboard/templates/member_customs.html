@@ -10,7 +10,7 @@
 <div class="custom">
 {% if custom.photo_data %}<img src="{{ custom.photo_data }}" alt="{{ custom.name }}">{% endif %}
 <h3>{{ custom.name }}</h3><p class="muted">{{ custom.category }} · {{ custom.layout.Objects|length }} objects</p>
-<label>Firework location<select class="location">{% for loc in customs.locations %}<option value="{{ loc.id }}">{{ loc.player }} · X {{ loc.position.x }}, Z {{ loc.position.z }} · {{ loc.recorded_at|int }}</option>{% endfor %}</select></label>
+<label>Firework location<select class="location" {% if not customs.locations %}disabled{% endif %}>{% if customs.locations %}{% for loc in customs.locations %}<option value="{{ loc.id }}">{{ loc.player }} · X {{ loc.position.x }}, Z {{ loc.position.z }}</option>{% endfor %}{% else %}<option value="">No linked firework location detected yet</option>{% endif %}</select></label>
 <label>Duration<select class="term">
 {% if custom.mode in ['rental','both'] %}{% for day in range(1,8) %}{% if custom.prices.get(day|string,0)|int > 0 %}<option value="{{ day }}">{{ day }} day{{ 's' if day != 1 else '' }} — {{ custom.prices.get(day|string) }} coins</option>{% endif %}{% endfor %}{% endif %}
 {% if custom.mode in ['permanent','both'] and custom.permanent_price|int > 0 %}<option value="permanent">Permanent — {{ custom.permanent_price }} coins</option>{% endif %}
