@@ -252,3 +252,37 @@ def write_active_spawner(config, guild_id, server_id, path, dayz_shop, dayz_sour
         if mission_path not in checked_refs:
             raise RuntimeError("Nitrado did not retain the Customs spawner reference.")
     return len(payload["Objects"])
+
+def has_due_expiry(path, guild_id, server_id, now=None):
+    now = float(now or time.time())
+    data = load_catalog(path, guild_id, server_id)
+    return any(p.get("status") == "active" and p.get("expires_at") is not None
+               and float(p.get("expires_at", 0)) <= now for p in data.get("purchases", []))
+
+
+def mark_expired(path, guild_id, server_id, now=None):
+    now = float(now or time.time())
+    with _LOCK:
+        root = _read(path, {"guilds": {}})
+        data = _catalog(root, guild_id, server_id)
+        changed = False
+        for purchase in data.get("purchases", []):
+            if purchase.get("status") == "active" and purchase.get("expires_at") is not None and float(purchase.get("expires_at", 0)) <= now:
+                purchase["status"] = "expired"
+                purchase["expired_at"] = now
+                changed = True
+        if changed:
+            _write(path, root)
+        return changed
+
+
+def deactivate_purchase(path, guild_id, server_id, purchase_id):
+    with _LOCK:
+        root = _read(path, {"guilds": {}})
+        data = _catalog(root, guild_id, server_id)
+        for purchase in data.get("purchases", []):
+            if purchase.get("id") == purchase_id:
+                purchase["status"] = "failed"
+                _write(path, root)
+                return True
+        return False
