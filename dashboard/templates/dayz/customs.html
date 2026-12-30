@@ -15,7 +15,7 @@
           <option value="New category">New category (type below)</option>
         </select></label>
         <label>New category name<input name="category_new" placeholder="Optional new category"></label>
-        <label>Photo URL<input name="photo_url" type="url" placeholder="https://..."></label>
+        <label>Custom photo (PNG, JPG or WebP)<input name="photo_file" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <label>JSON layout file<input name="layout_file" type="file" accept=".json,application/json" required></label>
         <label>Sale mode<select name="mode"><option value="both">Rentals and permanent</option><option value="rental">Rentals only</option><option value="permanent">Permanent only</option></select></label>
       </div>
@@ -27,7 +27,7 @@
   </section>
   <section class="custom-panel"><h3>Saved customs</h3><div class="custom-list">
     {% for custom in catalog.get('customs', []) %}
-      <div class="custom-entry"><strong>{{ custom.name }}</strong> · {{ custom.category }} · {{ custom.mode }} · {{ 'Enabled' if custom.enabled else 'Disabled' }}<br><small>{{ custom.layout.Objects|length }} objects · permanent {{ custom.permanent_price }} coins</small></div>
+      <div class="custom-entry">{% if custom.photo_data %}<img src="{{ custom.photo_data }}" alt="{{ custom.name }}" style="width:120px;height:80px;object-fit:cover;border-radius:8px;float:right">{% endif %}<strong>{{ custom.name }}</strong> · {{ custom.category }} · {{ custom.mode }} · {{ 'Enabled' if custom.enabled else 'Disabled' }}<br><small>{{ custom.layout.Objects|length }} objects · permanent {{ custom.permanent_price }} coins</small></div>
     {% else %}<p>No customs uploaded yet.</p>{% endfor %}
   </div></section>
 </div>
