@@ -8952,7 +8952,8 @@ class CloseTicketView(discord.ui.View):
 async def dayz_customs_expiry_loop():
     root = _dz_read(DAYZ_PROFILES_FILE, {"guilds": {}})
     guilds = root.get("guilds", {}) if isinstance(root, dict) else {}
-    for guild_id in guilds:
+    guild_ids = set(guilds) | set(_dz_servers())
+    for guild_id in guild_ids:
         profiles = dayz_profiles.list_profiles(
             DAYZ_PROFILES_FILE, guild_id, legacy_config=_dz_servers().get(str(guild_id), {}),
             include_secrets=True)
