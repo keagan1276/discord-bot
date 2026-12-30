@@ -8947,7 +8947,6 @@ class CloseTicketView(discord.ui.View):
 # AUTO ANNOUNCEMENTS
 
 
-@bot.event
 @tasks.loop(minutes=2)
 async def dayz_customs_expiry_loop():
     root = _dz_read(DAYZ_PROFILES_FILE, {"guilds": {}})
