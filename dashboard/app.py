@@ -3991,6 +3991,20 @@ def dayz_customs_admin():
     return render_template("dayz/customs.html", catalog=catalog, dayz=settings, dayz_tab="customs")
 
 
+@app.route("/member-shop/<guild_id>/firework-locations", methods=["GET"])
+@login_required
+def member_firework_locations(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    user_id = str(current_user().get("id", ""))
+    profile_id = str(request.args.get("dayz_server_id") or "").strip()
+    suffix = ("&dayz_server_id=" + profile_id) if profile_id else ""
+    response = bot_api_get(f"/api/member/dayz/{guild_id}/customs?user_id={user_id}{suffix}")
+    if not isinstance(response, dict) or not response.get("ok"):
+        return jsonify({"ok": False, "error": "Firework locations are unavailable."}), 503
+    return jsonify({"ok": True, "locations": response.get("locations", [])})
+
+
 @app.route("/member-shop/<guild_id>/customs", methods=["GET"])
 @login_required
 def member_customs_page(guild_id):
@@ -4452,6 +4466,7 @@ def member_shop(guild_id):
         map_image_url = "https://raw.githubusercontent.com/BohemiaInteractive/DayZ-Central-Economy/master/CETool/ChernarusPlus/map.png"
     return render_template("member_shop.html", guild_id=guild_id, shop=response,
         map_image_url=map_image_url, map_size=int(response.get("map_size", 15360)),
+        dayz_server_id=str(settings.get("active_server_id") or response.get("dayz_server_id") or ""),
         shop_title=settings.get("title", "Survivor Supply"), shop_description=settings.get("description", ""),
         discord_user=current_user())
 
