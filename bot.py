@@ -36,6 +36,7 @@ import posixpath
 import dayz_features
 import dayz_rotator
 import dayz_shop
+import dayz_customs
 import dayz_rentals
 import dayz_profiles
 import dayz_guid_bans
@@ -1015,6 +1016,7 @@ DAYZ_BOUNTIES_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_bounties.json")
 DAYZ_SHOP_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_shop.json")
 DAYZ_SPAWN_QUEUE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_spawn_queue.json")
 DAYZ_RENTALS_STATE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_event_rentals.json")
+DAYZ_CUSTOMS_STATE_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_customs.json")
 DAYZ_ADM_ARCHIVE_DIR = os.path.join(DAYZ_DATA_DIR, "adm_archive")
 DAYZ_PROFILES_FILE = os.path.join(DAYZ_DATA_DIR, "dayz_profiles.json")
 XBOX_PLAYERS_FILE = os.path.join(DAYZ_DATA_DIR, "xbox_players.json")
@@ -3451,6 +3453,12 @@ async def dayz_log_loop():
                         if event["type"] in {"build", "placement"}:
                             await dayz_process_zone_activity_event(
                                 bot, gid, event, config.get("map_name", "Livonia")
+                            )
+                        if event["type"] == "placement" and "firework" in str(event.get("item", "")).casefold():
+                            dayz_customs.record_firework(
+                                DAYZ_CUSTOMS_STATE_FILE, gid,
+                                str(config.get("id") or "legacy-default"),
+                                event.get("player"), event.get("player_guid"), event.get("position"),
                             )
                         # Persist statistics before attempting Discord feed delivery.
                         # A missing/forbidden feed channel must never discard a valid ADM event.
