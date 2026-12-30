@@ -3819,6 +3819,109 @@ def dashboard_dayz_shop_catalog():
     }})
 
 
+@app.route("/api/dashboard/dayz/<guild_id>/customs", methods=["GET", "POST"])
+def dashboard_dayz_customs(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    if request.method == "GET":
+        profile_id = str(request.args.get("dayz_server_id", "")).strip() or None
+        config = _dz_config(guild_id, profile_id)
+        profile_id = str(config.get("id") or profile_id or "legacy-default")
+        return jsonify({"ok": True, "catalog": dayz_customs.load_catalog(
+            DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id), "dayz_server_id": profile_id})
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "error": "Expected a JSON object"}), 400
+    profile_id = str(payload.get("dayz_server_id", "")).strip() or None
+    config = _dz_config(guild_id, profile_id)
+    profile_id = str(config.get("id") or profile_id or "legacy-default")
+    try:
+        custom = dayz_customs.save_custom(
+            DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id, payload.get("custom", {}))
+        return jsonify({"ok": True, "custom": custom, "dayz_server_id": profile_id})
+    except (TypeError, ValueError) as error:
+        return jsonify({"ok": False, "error": str(error)[:300]}), 400
+
+
+@app.route("/api/member/dayz/<guild_id>/customs", methods=["GET"])
+def member_dayz_customs(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    if not str(guild_id).isdigit():
+        return jsonify({"ok": False, "error": "Invalid guild ID"}), 400
+    user_id = str(request.args.get("user_id", "")).strip()
+    if not user_id.isdigit():
+        return jsonify({"ok": False, "error": "Invalid member"}), 400
+    profile_id = str(request.args.get("dayz_server_id", "")).strip() or None
+    config = _dz_config(guild_id, profile_id)
+    profile_id = str(config.get("id") or profile_id or "legacy-default")
+    linked = _dz_link(guild_id, discord_id=user_id)
+    guid = str((linked or {}).get("guid", ""))
+    catalog = dayz_customs.load_catalog(DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id)
+    locations = [item for item in catalog.get("locations", [])
+                 if guid and str(item.get("player_guid", "")).casefold() == guid.casefold()]
+    customs = [item for item in catalog.get("customs", []) if item.get("enabled")]
+    purchases = [item for item in catalog.get("purchases", []) if str(item.get("user_id")) == user_id]
+    return jsonify({"ok": True, "dayz_server_id": profile_id, "linked_guid": guid,
+        "locations": locations, "customs": customs, "purchases": purchases,
+        "wallet": _dz_wallet_balance(guild_id, user_id)})
+
+
+@app.route("/api/member/dayz/<guild_id>/customs/checkout", methods=["POST"])
+def member_dayz_customs_checkout(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    user_id = str(payload.get("user_id", "")).strip()
+    location_id = str(payload.get("location_id", "")).strip()
+    custom_id = str(payload.get("custom_id", "")).strip()
+    term = str(payload.get("term", "")).strip()
+    if not str(guild_id).isdigit() or not user_id.isdigit() or not location_id or not custom_id:
+        return jsonify({"ok": False, "error": "Invalid Customs purchase details."}), 400
+    profile_id = str(payload.get("dayz_server_id", "")).strip() or None
+    config = _dz_config(guild_id, profile_id)
+    profile_id = str(config.get("id") or profile_id or "legacy-default")
+    linked = _dz_link(guild_id, discord_id=user_id)
+    guid = str((linked or {}).get("guid", ""))
+    if not guid:
+        return jsonify({"ok": False, "error": "Link your Xbox gamertag to your Discord account first."}), 403
+    try:
+        catalog = dayz_customs.load_catalog(DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id)
+        custom = next((item for item in catalog.get("customs", [])
+                       if item.get("id") == custom_id and item.get("enabled")), None)
+        if not custom:
+            raise ValueError("That custom is no longer available.")
+        if term == "permanent":
+            price = int(custom.get("permanent_price", 0))
+        else:
+            days = int(term)
+            if days < 1 or days > 7:
+                raise ValueError("Choose between 1 and 7 days, or permanent.")
+            price = int((custom.get("prices") or {}).get(str(days), 0))
+        if price < 1:
+            raise ValueError("That purchase option is not priced or is disabled.")
+        if not _dz_take_money(guild_id, user_id, price):
+            return jsonify({"ok": False, "error": "Your Pirate Man wallet does not have enough coins."}), 400
+        try:
+            purchase = dayz_customs.purchase(
+                DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id, user_id,
+                guid, location_id, custom_id, term)
+            count = dayz_customs.write_active_spawner(
+                config, guild_id, profile_id, DAYZ_CUSTOMS_STATE_FILE,
+                dayz_shop, dayz_sources, dayz_rotator)
+        except Exception:
+            _dz_add_money(guild_id, user_id, price)
+            raise
+        return jsonify({"ok": True, "purchase": purchase, "spawn_objects": count,
+            "wallet": _dz_wallet_balance(guild_id, user_id)})
+    except (TypeError, ValueError, RuntimeError) as error:
+        return jsonify({"ok": False, "error": str(error)[:300]}), 400
+    except Exception as error:
+        return jsonify({"ok": False, "error": str(error)[:300]}), 500
+
+
 @app.route("/api/dashboard/dayz/<guild_id>/shop", methods=["GET", "POST"])
 def dashboard_dayz_shop(guild_id):
     if not dashboard_authorized():
