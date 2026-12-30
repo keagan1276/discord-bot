@@ -3996,11 +3996,18 @@ def dayz_customs_admin():
 def member_customs_page(guild_id):
     if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
         abort(403)
-    response = bot_api_get(f"/api/member/dayz/{guild_id}/customs?user_id={current_user().get('id')}")
+    user_id = str(current_user().get("id", ""))
+    # Resolve the member's active DayZ server through the same shop endpoint
+    # used by the member portal. Customs must read the matching server catalog;
+    # otherwise it silently looks in legacy-default and hides valid placements.
+    shop = bot_api_get(f"/api/member/dayz/{guild_id}/shop?user_id={user_id}") or {}
+    profile_id = str(shop.get("dayz_server_id") or "").strip()
+    suffix = ("&dayz_server_id=" + profile_id) if profile_id else ""
+    response = bot_api_get(f"/api/member/dayz/{guild_id}/customs?user_id={user_id}{suffix}")
     if not isinstance(response, dict) or not response.get("ok"):
         abort(503, "The Customs portal is unavailable. Please try again shortly.")
     return render_template("member_customs.html", guild_id=guild_id, customs=response,
-        shop_title="Pirate Customs", discord_user=current_user())
+        dayz_server_id=profile_id, shop_title="Pirate Customs", discord_user=current_user())
 
 
 @app.route("/member-shop/<guild_id>/customs/checkout", methods=["POST"])
@@ -4011,6 +4018,7 @@ def member_customs_checkout(guild_id):
     payload = request.get_json(silent=True) or {}
     forwarded = dict(payload)
     forwarded["user_id"] = str(current_user().get("id", ""))
+    forwarded["dayz_server_id"] = str(forwarded.get("dayz_server_id") or "").strip()
     response = bot_api_post(f"/api/member/dayz/{guild_id}/customs/checkout", forwarded)
     return jsonify(response), (200 if response.get("ok") else 400)
 
