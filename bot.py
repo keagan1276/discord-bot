@@ -9088,6 +9088,7 @@ async def before_dayz_customs_expiry_loop():
     await bot.wait_until_ready()
 
 
+@bot.event
 async def on_ready():
     # Register Discord application commands before starting optional audio
     # services. Lavalink may be unavailable and must never delay slash sync.
