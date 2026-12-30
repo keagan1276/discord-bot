@@ -1075,6 +1075,26 @@ def register_dayz_commands(bot):
         lines = [classname for classname, _maps in FLAG_OPTIONS]
         await reply(interaction, "DayZ faction flags (use the exact classname in /faction create):\n" + "\n".join(lines))
 
+    def faction_flag_usage(guild):
+        used = {}
+        for key, record in (guild.get("factions", {}) or {}).items():
+            if isinstance(record, dict) and str(record.get("flag") or "").strip():
+                used[str(record["flag"]).strip()] = str(record.get("name") or key)
+        available = [classname for classname, _maps in FLAG_OPTIONS if classname not in used]
+        taken = [(classname, used[classname]) for classname, _maps in FLAG_OPTIONS if classname in used]
+        return available, taken
+
+    @faction.command(name="available-flags", description="Show available and taken faction flags")
+    async def faction_available_flags(interaction: discord.Interaction):
+        available, taken = faction_flag_usage(guild_data(interaction.guild_id))
+        available_text = "\n".join("☑️ " + classname for classname in available) or "No flags currently available."
+        taken_text = "\n".join("🔒 " + classname + " — " + name for classname, name in taken) or "No flags are currently taken."
+        embed = discord.Embed(title="DayZ faction flag register", description="Live register: flags are reserved by active factions. Removing a faction or changing its flag automatically releases the old flag.", colour=discord.Colour.gold())
+        embed.add_field(name="Available (ticked): " + str(len(available)), value=available_text[:1024], inline=True)
+        embed.add_field(name="Taken: " + str(len(taken)), value=taken_text[:1024], inline=True)
+        embed.set_footer(text="Pirate Man Codes • Hellbound DayZ")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
     async def faction_flag_autocomplete(interaction: discord.Interaction, current: str):
         query = current.casefold().strip()
         matches = [
@@ -1100,6 +1120,11 @@ def register_dayz_commands(bot):
             return await reply(interaction, "Only Discord admins can create factions and assign their leaders.")
         if leader is None:
             return await reply(interaction, "Select a leader for the new faction.")
+        if flag not in {classname for classname, _maps in FLAG_OPTIONS}:
+            return await reply(interaction, "Choose a valid DayZ flag from the autocomplete list.")
+        taken_by = next((faction_name for used_flag, faction_name in faction_flag_usage(guild_data(interaction.guild_id))[1] if used_flag == flag), None)
+        if taken_by:
+            return await reply(interaction, "That flag is already reserved by " + taken_by + ". Run /faction available-flags.")
         faction_leader = leader
         if _faction_for(guild_data(interaction.guild_id), faction_leader.id)[0]:
             return await reply(interaction, "The selected leader already belongs to a faction.")
@@ -1146,6 +1171,8 @@ def register_dayz_commands(bot):
                 return "The selected leader already belongs to a faction."
             if key in g.setdefault("factions", {}):
                 return "That faction name already exists."
+            if any(isinstance(record, dict) and str(record.get("flag") or "") == flag for record in g["factions"].values()):
+                return "That flag has just been taken. Run /faction available-flags and choose another."
             g["factions"][key] = {
                 "name": name.strip(), "leader_id": str(faction_leader.id), "co_leader_id": None,
                 "members": [], "flag": flag, "role_id": str(role.id), "role_managed": managed_role,
@@ -1388,12 +1415,17 @@ def register_dayz_commands(bot):
                 return await reply(interaction, "Only an admin or that faction's leader/co-leader can change its flag.")
         valid_flags = {classname for classname, _maps in FLAG_OPTIONS}
         if flag not in valid_flags:
-            return await reply(interaction, "Choose a flag from the autocomplete list or use /faction flags.")
+            return await reply(interaction, "Choose a flag from /faction available-flags.")
+        owner = next((str(other.get("name") or other_key) for other_key, other in current.get("factions", {}).items() if other_key != key and isinstance(other, dict) and str(other.get("flag") or "") == flag), None)
+        if owner:
+            return await reply(interaction, "That flag is already reserved by " + owner + ". Choose an available flag.")
 
         def apply(g):
             record = g.setdefault("factions", {}).get(key)
             if not record:
                 return "Faction not found."
+            if any(other_key != key and isinstance(other, dict) and str(other.get("flag") or "") == flag for other_key, other in g["factions"].items()):
+                return "That flag has just been taken. Choose an available flag."
             record["flag"] = flag
             return None
 
