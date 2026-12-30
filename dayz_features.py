@@ -1218,6 +1218,57 @@ def register_dayz_commands(bot):
             except discord.HTTPException: pass
         await reply(interaction, f"Assigned {member.mention} as leader of **{faction_record.get('name', faction_name)}**.")
 
+    @faction.command(name="rename", description="Admin: rename a faction")
+    @app_commands.autocomplete(faction_name=faction_leader_autocomplete)
+    async def faction_rename(interaction: discord.Interaction, faction_name: str, new_name: str):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can rename factions.")
+        clean_name = new_name.strip()
+        if not clean_name or len(clean_name) > 50:
+            return await reply(interaction, "Faction names must be 1–50 characters.")
+        old_key = faction_name.strip().casefold()
+        new_key = clean_name.casefold()
+        current = guild_data(interaction.guild_id)
+        record = current.get("factions", {}).get(old_key)
+        if not record:
+            return await reply(interaction, "Faction not found.")
+        if new_key != old_key and new_key in current.get("factions", {}):
+            return await reply(interaction, "A faction with that name already exists.")
+
+        def apply(g):
+            factions = g.setdefault("factions", {})
+            faction_record = factions.get(old_key)
+            if not faction_record:
+                return "Faction not found."
+            if new_key != old_key and new_key in factions:
+                return "A faction with that name already exists."
+            faction_record["name"] = clean_name
+            if new_key != old_key:
+                factions[new_key] = faction_record
+                del factions[old_key]
+            return None
+
+        error = _mutate(interaction.guild_id, apply)
+        if error:
+            return await reply(interaction, error)
+
+        role = interaction.guild.get_role(int(record.get("role_id", 0))) if record.get("role_id") else None
+        if role:
+            try:
+                await role.edit(name=f"Faction · {clean_name}"[:100], reason=f"Faction renamed by {interaction.user}")
+            except discord.HTTPException:
+                pass
+        channel = interaction.guild.get_channel(int(record.get("radar_channel_id", 0))) if record.get("radar_channel_id") else None
+        if isinstance(channel, discord.TextChannel):
+            slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in clean_name).strip("-")
+            while "--" in slug:
+                slug = slug.replace("--", "-")
+            try:
+                await channel.edit(name=f"{slug[:88] or 'faction'}-radar", topic=f"Private radar channel for {clean_name}", reason=f"Faction renamed by {interaction.user}")
+            except discord.HTTPException:
+                pass
+        await reply(interaction, f"Renamed faction **{record.get('name', faction_name)}** to **{clean_name}**. Its faction data has been updated.")
+
     @faction.command(name="set-flag", description="Change the flag used by a faction")
     @app_commands.autocomplete(faction_name=faction_leader_autocomplete, flag=faction_flag_autocomplete)
     async def faction_set_flag(interaction: discord.Interaction, faction_name: str, flag: str):
@@ -1510,6 +1561,35 @@ def register_dayz_commands(bot):
             await interaction.followup.send(embed=embed, ephemeral=True)
         else:
             await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @faction.command(name="leaders", description="View every faction and its leaders")
+    async def faction_leaders(interaction: discord.Interaction):
+        factions = guild_data(interaction.guild_id).get("factions", {})
+        if not factions:
+            return await reply(interaction, "No factions have been created.")
+        lines = []
+        for key, f in sorted(factions.items(), key=lambda item: str(item[1].get("name") or item[0]).casefold()):
+            name = discord.utils.escape_markdown(str(f.get("name") or key))
+            leader_id = str(f.get("leader_id") or "")
+            co_id = str(f.get("co_leader_id") or "")
+            leader = f"<@{leader_id}>" if leader_id else "Not assigned"
+            co_leader = f"<@{co_id}>" if co_id else "None"
+            lines.append(f"**{name}**\nLeader: {leader}\nCo-leader: {co_leader}")
+        chunks = []
+        current_lines = []
+        current_length = 0
+        for line in lines:
+            if current_lines and current_length + len(line) + 2 > 1800:
+                chunks.append("\n\n".join(current_lines))
+                current_lines = []
+                current_length = 0
+            current_lines.append(line)
+            current_length += len(line) + 2
+        if current_lines:
+            chunks.append("\n\n".join(current_lines))
+        await reply(interaction, "**Faction leaders**\n\n" + chunks[0])
+        for chunk in chunks[1:]:
+            await interaction.followup.send(chunk, ephemeral=True)
 
     @faction.command(name="list", description="List all factions")
     async def faction_list(interaction: discord.Interaction):
