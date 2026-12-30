@@ -331,6 +331,43 @@ def _radar_embed(zone, player_name, event_label, position, map_name, colour):
     return embed
 
 
+def radar_kill_ban_zones(guild_id, event):
+    """Return admin-only radar zones whose kill rule matches this killer's ADM position."""
+    if not isinstance(event, dict) or event.get("type") != "kill":
+        return []
+    position = event.get("killer_pos")
+    if not isinstance(position, dict):
+        return []
+    try:
+        x, z = float(position["x"]), float(position["z"])
+    except (KeyError, TypeError, ValueError):
+        return []
+    guild = guild_data(guild_id)
+    player = {
+        "name": str(event.get("killer", "")).strip(),
+        "guid": str(event.get("killer_guid", "")).strip(),
+    }
+    if not player["name"] or not player["guid"]:
+        return []
+    matches = []
+    for key, zone in guild.get("zones", {}).items():
+        if not isinstance(zone, dict) or zone.get("type") != "radar":
+            continue
+        if zone.get("visibility") != "admin":
+            continue
+        if not bool((zone.get("ban_rules") or {}).get("kill")):
+            continue
+        if _radar_player_is_ignored(guild, zone, player):
+            continue
+        try:
+            inside = math.hypot(x - float(zone["x"]), z - float(zone["z"])) <= float(zone["radius"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if inside:
+            matches.append((key, dict(zone)))
+    return matches
+
+
 async def process_zone_player_event(bot, guild_id, event, map_name="Livonia"):
     """Send connection/disconnection embeds to radars containing the player's last known position."""
     if event.get("type") not in {"join", "leave"}:
