@@ -379,6 +379,7 @@ def protect_dashboard():
         "logs",
         "dayz_rotator",
         "dayz_rentals",
+        "dayz_customs_admin",
         "dayz_rental_logs",
         "ai_roast",
         "server_builder",
@@ -416,6 +417,8 @@ def protect_dashboard():
     member_guild_endpoints = {
         "member_shop",
         "member_rentals_page",
+        "member_customs_page",
+        "member_customs_checkout",
         "member_rental_checkout",
         "member_shop_location",
         "member_bounties_page",
@@ -3924,6 +3927,74 @@ def dayz_economy():
         s["auto_bounty_max"]=max(s["auto_bounty_amount"],s["auto_bounty_max"])
         save_dayz_settings(s);return redirect(url_for("dayz_economy"))
     return render_template("dayz/economy.html",dayz=s,dayz_tab="economy")
+
+@app.route("/integrations/dayz/customs", methods=["GET", "POST"])
+def dayz_customs_admin():
+    guild_id, settings = require_dayz_guild()
+    if not guild_id:
+        return redirect(url_for("servers"))
+    profile_id = str(settings.get("active_server_id") or "").strip()
+    suffix = ("?dayz_server_id=" + profile_id) if profile_id else ""
+    response = bot_api_get(f"/api/dashboard/dayz/{guild_id}/customs{suffix}") or {}
+    catalog = response.get("catalog", {}) if isinstance(response, dict) else {}
+    if request.method == "POST":
+        action = request.form.get("action", "save").strip()
+        if action == "save":
+            upload = request.files.get("layout_file")
+            if not upload or not upload.filename:
+                flash("Choose a DayZ Editor JSON layout file.", "warning")
+                return redirect(url_for("dayz_customs_admin"))
+            try:
+                raw = upload.read(5 * 1024 * 1024 + 1)
+                if len(raw) > 5 * 1024 * 1024:
+                    raise ValueError("The layout file must be 5 MB or smaller.")
+                layout = json.loads(raw.decode("utf-8-sig"))
+                prices = {str(day): int(request.form.get("price_" + str(day), "0") or 0) for day in range(1, 8)}
+                custom = {
+                    "id": request.form.get("custom_id", "").strip() or None,
+                    "name": request.form.get("name", "").strip(),
+                    "category": request.form.get("category", "").strip(),
+                    "layout": layout, "prices": prices,
+                    "permanent_price": int(request.form.get("permanent_price", "0") or 0),
+                    "mode": request.form.get("mode", "both"),
+                    "enabled": request.form.get("enabled") == "on",
+                    "photo_url": request.form.get("photo_url", "").strip(),
+                }
+                saved = bot_api_post(f"/api/dashboard/dayz/{guild_id}/customs", {
+                    "dayz_server_id": profile_id, "custom": custom})
+                if saved.get("ok"):
+                    flash("Custom saved to the catalogue.", "success")
+                else:
+                    flash(saved.get("error", "Could not save custom."), "warning")
+            except (ValueError, UnicodeDecodeError) as error:
+                flash("Layout upload failed: " + str(error)[:200], "warning")
+        return redirect(url_for("dayz_customs_admin"))
+    return render_template("dayz/customs.html", catalog=catalog, dayz=settings, dayz_tab="customs")
+
+
+@app.route("/member-shop/<guild_id>/customs", methods=["GET"])
+@login_required
+def member_customs_page(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    response = bot_api_get(f"/api/member/dayz/{guild_id}/customs?user_id={current_user().get('id')}")
+    if not isinstance(response, dict) or not response.get("ok"):
+        abort(503, "The Customs portal is unavailable. Please try again shortly.")
+    return render_template("member_customs.html", guild_id=guild_id, customs=response,
+        shop_title="Pirate Customs", discord_user=current_user())
+
+
+@app.route("/member-shop/<guild_id>/customs/checkout", methods=["POST"])
+@login_required
+def member_customs_checkout(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    payload = request.get_json(silent=True) or {}
+    forwarded = dict(payload)
+    forwarded["user_id"] = str(current_user().get("id", ""))
+    response = bot_api_post(f"/api/member/dayz/{guild_id}/customs/checkout", forwarded)
+    return jsonify(response), (200 if response.get("ok") else 400)
+
 
 @app.route("/integrations/dayz/rentals", methods=["GET", "POST"])
 def dayz_rentals():
