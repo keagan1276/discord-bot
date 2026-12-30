@@ -1165,6 +1165,55 @@ def register_dayz_commands(bot):
             await faction_leader.add_roles(role, reason="Assigned as DayZ faction leader")
         except discord.HTTPException:
             pass
+        # Post a command guide in the new faction's private radar channel.
+        welcome = discord.Embed(
+            title=f"🏴 Welcome to {name.strip()}",
+            description=(
+                f"{faction_leader.mention}, your faction channel is ready. "
+                "Use the commands below to manage your faction and its radar."
+            ),
+            colour=faction_colour,
+        )
+        welcome.add_field(
+            name="👑 Leader & co-leader commands",
+            value=(
+                "`/faction info` — View your faction, leadership, members and bank.\n"
+                "`/faction stats` — View faction kills, bank, playtime and event wins.\n"
+                "`/faction add-member` — Add a player to your faction.\n"
+                "`/faction remove-member` — Remove a player from your faction.\n"
+                "`/faction promote` — Appoint a member as co-leader (leader only).\n"
+                "`/faction permission` — Give or remove a member's faction permissions (leader only).\n"
+                "`/faction share-permissions` — Let all members share leader permissions (leader only).\n"
+                "`/faction bank` — Deposit or withdraw faction funds, subject to bank permission.\n"
+                "`/faction set-flag` — Change your faction flag."
+            ),
+            inline=False,
+        )
+        welcome.add_field(
+            name="⚔️ All faction members",
+            value=(
+                "`/faction info` — Check faction details and who is in it.\n"
+                "`/faction stats` — Check faction performance and playtime.\n"
+                "`/faction bank` — Use the faction bank if the leader has granted you bank permission.\n"
+                "`/zone ignore list` — View players ignored by your faction radar.\n"
+                "`/zone ignore add` and `/zone ignore remove` — Manage radar ignores if you are the leader, co-leader or an authorised radar manager."
+            ),
+            inline=False,
+        )
+        welcome.add_field(
+            name="🛡️ Server admin commands",
+            value=(
+                "`/faction admin-add-member` — Admin: add a member to any faction.\n"
+                "`/faction admin-remove-member` — Admin: remove a member from any faction.\n"
+                "`/faction set-leader`, `/faction rename`, `/faction set-role` and `/faction remove` — Admin faction management."
+            ),
+            inline=False,
+        )
+        welcome.set_footer(text="Pirate Man Codes • Hellbound DayZ")
+        try:
+            await radar_channel.send(embed=welcome)
+        except discord.HTTPException as error:
+            print(f"Faction welcome guide failed for {name.strip()}: {error}")
         await reply(interaction, f"Created faction {flag} **{name}** ({role.mention}) and private radar channel {radar_channel.mention}. Leader: {faction_leader.mention}.")
 
     async def faction_leader_autocomplete(interaction: discord.Interaction, current: str):
@@ -1172,7 +1221,7 @@ def register_dayz_commands(bot):
         factions = guild_data(interaction.guild_id).get("factions", {})
         return [app_commands.Choice(name=str(record.get("name") or key)[:100], value=str(key)[:100]) for key, record in factions.items() if query in str(record.get("name") or key).casefold() or query in str(key).casefold()][:25]
 
-    @faction.command(name="add-member", description="Admin: add a Discord member to an existing faction")
+    @faction.command(name="admin-add-member", description="Admin: add a Discord member to an existing faction")
     @app_commands.autocomplete(faction_name=faction_leader_autocomplete)
     async def faction_add_member(interaction: discord.Interaction, faction_name: str, member: discord.Member):
         if not _admin(interaction):
