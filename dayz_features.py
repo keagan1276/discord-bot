@@ -1195,8 +1195,8 @@ def register_dayz_commands(bot):
                 "`/faction info` — Check faction details and who is in it.\n"
                 "`/faction stats` — Check faction performance and playtime.\n"
                 "`/faction bank` — Use the faction bank if the leader has granted you bank permission.\n"
-                "`/zone ignore list` — View players ignored by your faction radar.\n"
-                "`/zone ignore add` and `/zone ignore remove` — Manage radar ignores if you are the leader, co-leader or an authorised radar manager."
+                "`/zone ignore-list` — View players ignored by your faction radar.\n"
+                "`/zone ignore-add` and `/zone ignore-remove` — Manage radar ignores if you are the leader, co-leader or an authorised radar manager."
             ),
             inline=False,
         )
