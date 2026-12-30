@@ -204,7 +204,7 @@ def active_objects(path, guild_id, server_id, now=None):
         custom = customs.get(order.get("custom_id"))
         if not custom:
             continue
-        anchor = order["position"]
+        anchor = [order["position"][key] for key in ("x", "y", "z")]
         source = custom["layout"]["Objects"]
         origin = source[0]["pos"]
         for obj in source:
