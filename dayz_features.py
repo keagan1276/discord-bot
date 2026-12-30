@@ -1172,6 +1172,53 @@ def register_dayz_commands(bot):
         factions = guild_data(interaction.guild_id).get("factions", {})
         return [app_commands.Choice(name=str(record.get("name") or key)[:100], value=str(key)[:100]) for key, record in factions.items() if query in str(record.get("name") or key).casefold() or query in str(key).casefold()][:25]
 
+    @faction.command(name="add-member", description="Admin: add a Discord member to an existing faction")
+    @app_commands.autocomplete(faction_name=faction_leader_autocomplete)
+    async def faction_add_member(interaction: discord.Interaction, faction_name: str, member: discord.Member):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can add members to factions.")
+        if not interaction.guild:
+            return await reply(interaction, "Use this command in a server.")
+        key = faction_name.strip().casefold()
+        current = guild_data(interaction.guild_id)
+        faction_record = current.get("factions", {}).get(key)
+        if not faction_record:
+            return await reply(interaction, "Faction not found.")
+        other_key, other_faction = _faction_for(current, member.id)
+        if other_key:
+            if other_key == key:
+                return await reply(interaction, f"{member.mention} is already in **{faction_record.get('name', faction_name)}**.")
+            return await reply(interaction, f"{member.mention} already belongs to **{other_faction.get('name', other_key)}**. Remove them from that faction first.")
+        role = interaction.guild.get_role(int(faction_record.get("role_id", 0))) if faction_record.get("role_id") else None
+
+        def apply(g):
+            f = g.setdefault("factions", {}).get(key)
+            if not f:
+                return "Faction not found."
+            leader_id = str(f.get("leader_id") or "")
+            co_leader_id = str(f.get("co_leader_id") or "")
+            member_id = str(member.id)
+            if member_id in {leader_id, co_leader_id} or member_id in [str(value) for value in f.get("members", [])]:
+                return "That member is already part of this faction."
+            other_key_now, _ = _faction_for(g, member.id)
+            if other_key_now:
+                return "That member already belongs to another faction."
+            f.setdefault("members", []).append(member_id)
+            return None
+
+        error = _mutate(interaction.guild_id, apply)
+        if error:
+            return await reply(interaction, error)
+        role_note = ""
+        if role:
+            try:
+                await member.add_roles(role, reason=f"Added to DayZ faction {faction_record.get('name', faction_name)} by {interaction.user}")
+            except discord.Forbidden:
+                role_note = " The faction record was updated, but I couldn't assign the Discord role; check my Manage Roles permission and role hierarchy."
+            except discord.HTTPException:
+                role_note = " The faction record was updated, but Discord wouldn't let me assign the faction role."
+        await reply(interaction, f"Added {member.mention} to **{faction_record.get('name', faction_name)}**.{role_note}")
+
     @faction.command(name="set-leader", description="Admin: assign a new leader to an existing faction")
     @app_commands.autocomplete(faction_name=faction_leader_autocomplete)
     async def faction_set_leader(interaction: discord.Interaction, faction_name: str, member: discord.Member):
