@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pirate Customs</title>
+<style>
+:root{color-scheme:dark}body{margin:0;background:#101216;color:#f4eee3;font:15px system-ui}main{max-width:1000px;margin:auto;padding:24px}.hero,.panel,.custom{background:#1b1e24;border:1px solid #55452d;border-radius:16px;padding:18px;margin-bottom:16px}.hero h1{color:#e7b85d;margin:0 0 8px}.muted{color:#b7b0a5}.wallet{font-weight:800;color:#f3c76e}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.custom img{width:100%;max-height:170px;object-fit:cover;border-radius:10px}.custom select,.custom button{width:100%;padding:11px;margin-top:10px;border-radius:9px;border:1px solid #65563f;background:#272b32;color:#fff}.custom button{background:#a1322a;border:0;font-weight:800;cursor:pointer}.custom button:disabled{opacity:.5}.notice{padding:12px;border-radius:9px;background:#252a31;margin:12px 0}
+</style></head><body><main>
+<section class="hero"><h1>Pirate Customs</h1><p>Choose a custom and apply it to one of your detected firework locations.</p><p>Wallet: <span class="wallet" id="wallet">{{ customs.wallet }} coins</span></p></section>
+{% if not customs.linked_guid %}<div class="notice">Your Xbox account is not linked yet. Link your gamertag in the DayZ member portal to unlock your firework locations.</div>{% elif not customs.locations %}<div class="notice">No firework placements have been detected for your linked gamertag yet. Place a firework in-game and allow the ADM log a moment to update.</div>{% endif %}
+<section class="panel"><h2>Your detected firework locations</h2><div class="grid" id="customs-grid">
+{% for custom in customs.customs %}
+<div class="custom">
+{% if custom.photo_url %}<img src="{{ custom.photo_url }}" alt="{{ custom.name }}">{% endif %}
+<h3>{{ custom.name }}</h3><p class="muted">{{ custom.category }} · {{ custom.layout.Objects|length }} objects</p>
+<label>Firework location<select class="location">{% for loc in customs.locations %}<option value="{{ loc.id }}">{{ loc.player }} · X {{ loc.position.x }}, Z {{ loc.position.z }} · {{ loc.recorded_at|int }}</option>{% endfor %}</select></label>
+<label>Duration<select class="term">
+{% if custom.mode in ['rental','both'] %}{% for day in range(1,8) %}{% if custom.prices.get(day|string,0)|int > 0 %}<option value="{{ day }}">{{ day }} day{{ 's' if day != 1 else '' }} — {{ custom.prices.get(day|string) }} coins</option>{% endif %}{% endfor %}{% endif %}
+{% if custom.mode in ['permanent','both'] and custom.permanent_price|int > 0 %}<option value="permanent">Permanent — {{ custom.permanent_price }} coins</option>{% endif %}
+</select></label>
+<button class="buy" data-custom="{{ custom.id }}" {% if not customs.locations %}disabled{% endif %}>Purchase custom</button>
+</div>
+{% else %}<p>No customs are available at the moment.</p>{% endfor %}
+</div><div class="notice" id="result" aria-live="polite"></div></section>
+<section class="panel"><h2>Your purchases</h2>{% for p in customs.purchases %}<p>{{ p.custom_name }} · {{ p.term }} · {{ 'Permanent' if p.expires_at is none else 'Expires ' ~ (p.expires_at|int) }}</p>{% else %}<p class="muted">No purchases yet.</p>{% endfor %}</section>
+</main>
+<script>
+document.querySelectorAll('.buy').forEach(button=>button.addEventListener('click',async()=>{
+ const card=button.closest('.custom'),result=document.getElementById('result');button.disabled=true;result.textContent='Processing purchase…';
+ try{
+  const response=await fetch('/member-shop/{{ guild_id }}/customs/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location_id:card.querySelector('.location').value,custom_id:button.dataset.custom,term:card.querySelector('.term').value})});
+  const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'Purchase failed.');
+  document.getElementById('wallet').textContent=data.wallet+' coins';result.textContent='Purchase recorded. '+data.spawn_objects+' custom objects are in the verified Nitrado spawn file. They will appear on the next server mission start.';
+ }catch(error){result.textContent=error.message;}finally{button.disabled=false;}
+}));
+</script></body></html>
