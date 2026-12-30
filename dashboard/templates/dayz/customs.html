@@ -1,0 +1,38 @@
+{% extends "dayz/base.html" %}
+{% block dayz_title %}Pirate Customs{% endblock %}
+{% block dayz_content %}
+<style>
+.custom-admin{display:grid;gap:18px}.custom-panel{background:rgba(22,25,31,.92);border:1px solid rgba(212,166,83,.28);border-radius:16px;padding:20px}.custom-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.custom-admin label{display:grid;gap:6px;color:#d9c9aa;font-size:13px}.custom-admin input,.custom-admin select{width:100%;padding:10px;border-radius:9px;border:1px solid #555;background:#17191d;color:#fff}.custom-prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px}.custom-button{background:#9e3029;color:white;border:0;border-radius:9px;padding:11px 16px;font-weight:700;cursor:pointer}.custom-list{display:grid;gap:8px}.custom-entry{padding:12px;border:1px solid #444;border-radius:10px}
+</style>
+<div class="custom-admin">
+  <section class="custom-panel"><h2>Firework Customs Manager</h2><p>Upload a DayZ Editor/DPP JSON layout, set each duration price and publish it to the player portal. Players can only use their own detected firework locations.</p>
+    <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="action" value="save">
+      <div class="custom-grid">
+        <label>Custom name<input name="name" maxlength="100" required placeholder="Smithy Build Shed"></label>
+        <label>Category<select name="category" required>
+          {% for category in catalog.get('categories', []) %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+          <option value="New category">New category (type below)</option>
+        </select></label>
+        <label>New category name<input name="category_new" placeholder="Optional new category"></label>
+        <label>Photo URL<input name="photo_url" type="url" placeholder="https://..."></label>
+        <label>JSON layout file<input name="layout_file" type="file" accept=".json,application/json" required></label>
+        <label>Sale mode<select name="mode"><option value="both">Rentals and permanent</option><option value="rental">Rentals only</option><option value="permanent">Permanent only</option></select></label>
+      </div>
+      <h3>Rental prices (Pirate Man wallet coins)</h3>
+      <div class="custom-prices">{% for day in range(1,8) %}<label>{{ day }} day{{ 's' if day != 1 else '' }}<input type="number" min="0" step="1" name="price_{{ day }}" value="0"></label>{% endfor %}</div>
+      <div class="custom-grid" style="margin-top:12px"><label>Permanent price<input type="number" min="0" step="1" name="permanent_price" value="0"></label><label><span>Catalogue status</span><span><input type="checkbox" name="enabled" checked style="width:auto"> Enabled for players</span></label></div>
+      <p><button class="custom-button" type="submit">Save custom</button></p>
+    </form>
+  </section>
+  <section class="custom-panel"><h3>Saved customs</h3><div class="custom-list">
+    {% for custom in catalog.get('customs', []) %}
+      <div class="custom-entry"><strong>{{ custom.name }}</strong> · {{ custom.category }} · {{ custom.mode }} · {{ 'Enabled' if custom.enabled else 'Disabled' }}<br><small>{{ custom.layout.Objects|length }} objects · permanent {{ custom.permanent_price }} coins</small></div>
+    {% else %}<p>No customs uploaded yet.</p>{% endfor %}
+  </div></section>
+</div>
+<script>
+document.querySelector('input[name="category_new"]')?.addEventListener('input', function(){if(this.value.trim()){document.querySelector('select[name="category"]').value='New category';}});
+document.querySelector('form')?.addEventListener('submit',function(){const n=document.querySelector('input[name="category_new"]').value.trim();if(n)document.querySelector('select[name="category"]').value=n;});
+</script>
+{% endblock %}
