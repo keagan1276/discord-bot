@@ -4229,12 +4229,20 @@ def member_dayz_faction(guild_id):
     state = dayz_guild_data(guild_id)
     faction = None
     faction_key = None
+    is_leader = False
+    is_co_leader = False
     for key, item in state.get("factions", {}).items():
-        if user_id in {str(item.get("leader_id", "")), str(item.get("co_leader_id") or "")}:
+        leader_id = str(item.get("leader_id", ""))
+        co_leader_id = str(item.get("co_leader_id") or "")
+        member_ids = {str(value) for value in item.get("members", [])}
+        if user_id in {leader_id, co_leader_id} or user_id in member_ids:
             faction, faction_key = item, key
+            is_leader = user_id == leader_id
+            is_co_leader = user_id == co_leader_id
             break
     if faction is None:
-        return jsonify({"ok": False, "error": "This page is available to the faction leader or co-leader. Make sure you signed in with the Discord account assigned to that role."}), 403
+        return jsonify({"ok": False, "error": "Your Discord account is not listed in a faction on this server."}), 403
+    can_manage = is_leader or is_co_leader
     role_id = str(faction.get("role_id", ""))
     role = guild.get_role(int(role_id)) if role_id.isdigit() else None
     member_ids = [str(faction.get("leader_id", "")), *[str(v) for v in faction.get("members", [])]]
@@ -4262,7 +4270,8 @@ def member_dayz_faction(guild_id):
         "role_colour": f"#{role.colour.value:06X}" if role else "#5865F2",
         "role_name": role.name if role else "Faction role missing",
         "radar_channel_id": str(faction.get("radar_channel_id", "")),
-    }, "members": members, "radar_ignored": ignored, "radar_zones": radar_zones})
+    }, "members": members, "radar_ignored": ignored, "radar_zones": radar_zones,
+        "can_manage": can_manage, "is_leader": is_leader, "is_co_leader": is_co_leader})
 
 
 @app.route("/api/member/dayz/<guild_id>/faction/settings", methods=["POST"])
