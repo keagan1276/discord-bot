@@ -25,7 +25,7 @@
 document.querySelectorAll('.buy').forEach(button=>button.addEventListener('click',async()=>{
  const card=button.closest('.custom'),result=document.getElementById('result');button.disabled=true;result.textContent='Processing purchase…';
  try{
-  const response=await fetch('/member-shop/{{ guild_id }}/customs/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location_id:card.querySelector('.location').value,custom_id:button.dataset.custom,term:card.querySelector('.term').value})});
+  const response=await fetch('/member-shop/{{ guild_id }}/customs/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dayz_server_id:"{{ dayz_server_id }}",location_id:card.querySelector('.location').value,custom_id:button.dataset.custom,term:card.querySelector('.term').value})});
   const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'Purchase failed.');
   document.getElementById('wallet').textContent=data.wallet+' coins';result.textContent='Purchase recorded. '+data.spawn_objects+' custom objects are in the verified Nitrado spawn file. They will appear on the next server mission start.';
  }catch(error){result.textContent=error.message;}finally{button.disabled=false;}
