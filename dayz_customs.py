@@ -239,13 +239,13 @@ def write_active_spawner(config, guild_id, server_id, path, dayz_shop, dayz_sour
     if new_reference:
         worlds["objectSpawnersArr"] = list(refs) + [mission_path]
     payload = active_objects(path, guild_id, server_id)
-    spawner_text = json.dumps(payload, ensure_ascii=False, indent=2) + "\\n"
+    spawner_text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     dayz_sources._api_write_file(config, remote_path, spawner_text)
     verified = dayz_rotator.validate_json_text(dayz_sources._api_download_file(config, remote_path), filename)
     if not isinstance(verified, dict) or verified.get("Objects") != payload["Objects"]:
         raise RuntimeError("Nitrado did not retain the Customs spawner file; delivery was not confirmed.")
     if new_reference:
-        gameplay_text = json.dumps(gameplay, ensure_ascii=False, indent=4) + "\\n"
+        gameplay_text = json.dumps(gameplay, ensure_ascii=False, indent=4) + "\n"
         dayz_sources._api_write_file(config, config_path, gameplay_text)
         checked = dayz_rotator.validate_json_text(dayz_sources._api_download_file(config, config_path), "cfggameplay.json")
         checked_refs = checked.get("WorldsData", {}).get("objectSpawnersArr", []) if isinstance(checked, dict) else []
