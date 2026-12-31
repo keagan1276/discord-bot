@@ -4036,6 +4036,19 @@ def member_customs_page(guild_id):
         linked_gamertags=response.get("linked_gamertags", []))
 
 
+@app.route("/member-shop/<guild_id>/customs/save-location", methods=["POST"])
+@login_required
+def member_customs_save_location(guild_id):
+    if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
+        abort(403)
+    payload = request.get_json(silent=True) or {}
+    forwarded = dict(payload)
+    forwarded["user_id"] = str(current_user().get("id", ""))
+    forwarded["dayz_server_id"] = str(forwarded.get("dayz_server_id") or "").strip()
+    response = bot_api_post(f"/api/member/dayz/{guild_id}/customs/locations", forwarded)
+    return jsonify(response), (200 if response.get("ok") else 400)
+
+
 @app.route("/member-shop/<guild_id>/customs/checkout", methods=["POST"])
 @login_required
 def member_customs_checkout(guild_id):
