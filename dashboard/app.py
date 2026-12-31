@@ -3940,6 +3940,16 @@ def dayz_customs_admin():
     catalog = response.get("catalog", {}) if isinstance(response, dict) else {}
     if request.method == "POST":
         action = request.form.get("action", "save").strip()
+        if action == "delete_custom":
+            custom_id = request.form.get("custom_id", "").strip()
+            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/customs", {
+                "action": "delete_custom", "custom_id": custom_id,
+                "dayz_server_id": profile_id})
+            if result.get("ok"):
+                flash("Saved custom deleted from the catalogue.", "success")
+            else:
+                flash(result.get("error", "Could not delete saved custom."), "warning")
+            return redirect(url_for("dayz_customs_admin"))
         if action == "delete_purchase":
             purchase_id = request.form.get("purchase_id", "").strip()
             result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/customs", {
