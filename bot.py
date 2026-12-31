@@ -3974,6 +3974,20 @@ def dashboard_dayz_customs(guild_id):
     profile_id = str(payload.get("dayz_server_id", "")).strip() or None
     config = _dz_config(guild_id, profile_id)
     profile_id = str(config.get("id") or profile_id or "legacy-default")
+    if str(payload.get("action", "")).strip() == "delete_custom":
+        custom_id = str(payload.get("custom_id", "")).strip()
+        if not custom_id:
+            return jsonify({"ok": False, "error": "Missing custom ID."}), 400
+        try:
+            removed = dayz_customs.delete_custom(
+                DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id, custom_id)
+            if not removed:
+                return jsonify({"ok": False, "error": "Saved custom not found."}), 404
+            return jsonify({"ok": True, "deleted": custom_id, "dayz_server_id": profile_id})
+        except ValueError as error:
+            return jsonify({"ok": False, "error": str(error)[:300]}), 409
+        except Exception as error:
+            return jsonify({"ok": False, "error": str(error)[:300]}), 500
     if str(payload.get("action", "")).strip() == "delete_purchase":
         purchase_id = str(payload.get("purchase_id", "")).strip()
         if not purchase_id:
