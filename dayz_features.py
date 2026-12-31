@@ -160,6 +160,46 @@ def _heatmap_point(kind, position, **details):
     return {"type": kind, "x": x, "z": z, "timestamp": time.time(), **details}
 
 
+
+def link_player_account(guild_id, discord_id, gamertag):
+    """Link an Xbox gamertag to a Discord owner, preserving Main then Alt order."""
+    clean = str(gamertag or "").strip()
+    owner_id = str(discord_id)
+    if not clean or len(clean) > 64 or any(ord(ch) < 32 for ch in clean):
+        raise ValueError("Enter a valid Xbox gamertag (1–64 characters).")
+    key = clean.casefold()
+    def apply(g):
+        links = g.setdefault("player_links", {})
+        existing_owner = links.get(key)
+        if existing_owner and str(existing_owner) != owner_id:
+            raise ValueError("That gamertag is already linked to another Discord account.")
+        owned = [str(name) for name, owner in links.items() if str(owner) == owner_id]
+        order = g.setdefault("player_account_roles", {})
+        account_order = order.setdefault(owner_id, [])
+        account_order[:] = [str(item).casefold() for item in account_order if str(item).casefold() in {str(n).casefold() for n in owned}]
+        if key not in {str(item).casefold() for item in account_order}:
+            account_order.append(key)
+        links[key] = owner_id
+        role = "Main" if account_order.index(key) == 0 else "Alt"
+        for records in (g.get("player_stats", {}), g.get("playtime", {})):
+            for record in records.values():
+                if str(record.get("name", "")).casefold() == key:
+                    record["discord_id"] = owner_id
+        return {"gamertag": clean, "role": role, "number": account_order.index(key)}
+    return _mutate(guild_id, apply)
+
+
+def linked_player_accounts(guild_id, discord_id):
+    g = guild_data(guild_id)
+    owner_id = str(discord_id)
+    links = g.get("player_links", {}) or {}
+    owned = [(str(name), str(owner)) for name, owner in links.items() if str(owner) == owner_id]
+    order = [str(name).casefold() for name in (g.get("player_account_roles", {}) or {}).get(owner_id, [])]
+    by_key = {name.casefold(): name for name, _owner in owned}
+    ordered = [by_key.pop(key) for key in order if key in by_key]
+    ordered.extend(sorted(by_key.values(), key=str.casefold))
+    return [{"gamertag": name, "role": "Main" if i == 0 else "Alt", "number": i} for i, name in enumerate(ordered)]
+
 def _life_record(guild, name, now=None):
     name = str(name or "").strip()
     if not name:
@@ -717,25 +757,27 @@ def register_dayz_commands(bot):
         clean = gamertag.strip()
         if not clean or len(clean) > 64:
             return await reply(interaction, "Enter a gamertag between 1 and 64 characters.")
-        normalized = clean.casefold()
-        def apply(g):
-            links = g.setdefault("player_links", {})
-            owner = links.get(normalized)
-            if owner and str(owner) != str(interaction.user.id):
-                return "That gamertag is already linked to another Discord account. Ask a server admin for help if this is a mistake."
-            for existing_name, existing_owner in links.items():
-                if str(existing_owner) == str(interaction.user.id) and existing_name != normalized:
-                    return f"You already linked **{existing_name}**. Unlink it first with /unlink-player."
-            links[normalized] = str(interaction.user.id)
-            for record in g.get("player_stats", {}).values():
-                if str(record.get("name", "")).casefold() == normalized:
-                    record["discord_id"] = str(interaction.user.id)
-            for record in g.get("playtime", {}).values():
-                if str(record.get("name", "")).casefold() == normalized:
-                    record["discord_id"] = str(interaction.user.id)
-            return None
-        error = _mutate(interaction.guild_id, apply)
-        await reply(interaction, error or f"Linked **{clean}** to your Discord account. You can now use /whereami and /stats without joining a faction.")
+        try:
+            linked = link_player_account(interaction.guild_id, interaction.user.id, clean)
+        except ValueError as error:
+            return await reply(interaction, str(error))
+        label = "Main account" if linked["role"] == "Main" else f"Alt account #{linked['number']}"
+        await reply(interaction, f"✅ **{clean}** linked as your **{label}**. Your linked accounts share your Discord identity and stats.")
+
+    @bot.tree.command(name="linked-accounts", description="Show the Main and Alt Xbox accounts linked to a Discord member")
+    @app_commands.describe(member="Staff only: view another Discord member's linked accounts")
+    async def linked_accounts_command(interaction: discord.Interaction, member: discord.Member = None):
+        if interaction.guild is None:
+            return await reply(interaction, "Use this command in your DayZ Discord server.")
+        target = member or interaction.user
+        if target.id != interaction.user.id and not interaction.user.guild_permissions.manage_guild:
+            return await reply(interaction, "Only server managers can view another member's linked accounts.")
+        accounts = linked_player_accounts(interaction.guild_id, target.id)
+        if not accounts:
+            return await reply(interaction, f"{target.mention} has no linked Xbox accounts yet.")
+        lines = [f"**Main:** {discord.utils.escape_markdown(accounts[0]['gamertag'])}"]
+        lines.extend(f"**Alt #{i}:** {discord.utils.escape_markdown(item['gamertag'])}" for i, item in enumerate(accounts[1:], 1))
+        await reply(interaction, f"🎮 **Linked Xbox accounts for {target.display_name}**\n" + "\n".join(lines))
 
     @bot.tree.command(name="unlink-player", description="Unlink your Xbox DayZ gamertag")
     async def unlink_dayz_player(interaction: discord.Interaction):
