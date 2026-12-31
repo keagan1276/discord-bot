@@ -176,7 +176,12 @@ def link_player_account(guild_id, discord_id, gamertag):
         owned = [str(name) for name, owner in links.items() if str(owner) == owner_id]
         order = g.setdefault("player_account_roles", {})
         account_order = order.setdefault(owner_id, [])
-        account_order[:] = [str(item).casefold() for item in account_order if str(item).casefold() in {str(n).casefold() for n in owned}]
+        owned_keys = {name.casefold() for name in owned}
+        account_order[:] = [str(item).casefold() for item in account_order if str(item).casefold() in owned_keys]
+        # Preserve any pre-existing legacy link as Main before adding new accounts.
+        for existing_name in sorted(owned, key=str.casefold):
+            if existing_name.casefold() not in account_order:
+                account_order.append(existing_name.casefold())
         if key not in {str(item).casefold() for item in account_order}:
             account_order.append(key)
         links[key] = owner_id
