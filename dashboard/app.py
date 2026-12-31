@@ -4579,9 +4579,8 @@ def member_faction_settings(guild_id):
 def member_bounties_page(guild_id):
     if not str(guild_id).isdigit() or str(guild_id) not in set(session.get("member_guild_ids", [])):
         abort(403)
-    response = bot_api_get(f"/api/member/dayz/{guild_id}/shop?user_id={current_user().get('id')}")
-    if not isinstance(response, dict) or not response.get("ok"):
-        abort(503, "The member bounty board is unavailable. Please try again shortly.")
+    # The bounty page has its own API endpoint; do not block it on the
+    # unrelated DayZ shop being configured or available.
     return render_template("member_bounties.html", guild_id=guild_id, discord_user=current_user())
 
 
