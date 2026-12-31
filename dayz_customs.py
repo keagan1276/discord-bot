@@ -206,11 +206,18 @@ def active_objects(path, guild_id, server_id, now=None):
             continue
         anchor = [order["position"][key] for key in ("x", "y", "z")]
         source = custom["layout"]["Objects"]
+        # Anchor the layout's lowest object to the player's logged Y position,
+        # so the build sits at foot/ground level instead of inheriting an
+        # arbitrary height from whichever object happens to be first in the file.
         origin = source[0]["pos"]
+        ground_y = min(float(obj["pos"][1]) for obj in source)
         for obj in source:
             offset = [obj["pos"][i] - origin[i] for i in range(3)]
+            world_pos = [anchor[0] + offset[0],
+                         anchor[1] + (float(obj["pos"][1]) - ground_y),
+                         anchor[2] + offset[2]]
             objects.append({"name": obj["name"],
-                "pos": [round(anchor[k] + offset[k], 3) for k in range(3)],
+                "pos": [round(value, 3) for value in world_pos],
                 "ypr": obj["ypr"], "scale": obj["scale"],
                 # Non-persistent: expiry is enforced by regenerating the active mission spawn file.
                 "enableCEPersistency": False, "customString": obj.get("customString", "")})
