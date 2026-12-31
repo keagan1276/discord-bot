@@ -295,10 +295,20 @@ def active_objects(path, guild_id, server_id, now=None):
             world_pos = [anchor[0] + rotated_x,
                          anchor[1] + (float(obj["pos"][1]) - ground_y),
                          anchor[2] + rotated_z]
+            source_ypr = obj.get("ypr", [0.0, 0.0, 0.0])
+            # Apply the layout's overall facing direction without flattening
+            # each object's own yaw, pitch or roll. DayZ Editor exports can
+            # contain individually tilted/rotated pieces (roof panels, ramps,
+            # shelves, etc.); replacing their YPR with one shared value breaks
+            # those placements.
+            world_ypr = [
+                float(source_ypr[0]) + math.degrees(front_yaw),
+                float(source_ypr[1]),
+                float(source_ypr[2]),
+            ]
             objects.append({"name": obj["name"],
                 "pos": [round(value, 3) for value in world_pos],
-                # Rotate the complete layout together while keeping it level.
-                "ypr": [round(math.degrees(front_yaw), 3), 0.0, 0.0], "scale": obj["scale"],
+                "ypr": [round(value, 3) for value in world_ypr], "scale": obj["scale"],
                 # Non-persistent: expiry is enforced by regenerating the active mission spawn file.
                 "enableCEPersistency": False, "customString": obj.get("customString", "")})
     return {"Objects": objects}
