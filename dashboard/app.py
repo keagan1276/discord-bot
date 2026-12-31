@@ -3940,6 +3940,16 @@ def dayz_customs_admin():
     catalog = response.get("catalog", {}) if isinstance(response, dict) else {}
     if request.method == "POST":
         action = request.form.get("action", "save").strip()
+        if action == "delete_purchase":
+            purchase_id = request.form.get("purchase_id", "").strip()
+            result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/customs", {
+                "action": "delete_purchase", "purchase_id": purchase_id,
+                "dayz_server_id": profile_id})
+            if result.get("ok"):
+                flash("Order deleted and Nitrado custom spawner refreshed.", "success")
+            else:
+                flash(result.get("error", "Could not delete order or update Nitrado."), "warning")
+            return redirect(url_for("dayz_customs_admin"))
         if action == "save":
             upload = request.files.get("layout_file")
             if not upload or not upload.filename:
@@ -3988,7 +3998,8 @@ def dayz_customs_admin():
             except (ValueError, UnicodeDecodeError) as error:
                 flash("Layout upload failed: " + str(error)[:200], "warning")
         return redirect(url_for("dayz_customs_admin"))
-    return render_template("dayz/customs.html", catalog=catalog, dayz=settings, dayz_tab="customs")
+    return render_template("dayz/customs.html", catalog=catalog, dayz=settings, dayz_tab="customs",
+        purchases=catalog.get("purchases", []))
 
 
 @app.route("/member-shop/<guild_id>/firework-locations", methods=["GET"])
