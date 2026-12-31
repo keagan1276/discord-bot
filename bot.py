@@ -1328,6 +1328,11 @@ def _stats_embed(user, stats, title):
     embed.add_field(name="Least Used Gun", value=str(stats["least_used_gun"])[:100], inline=True)
     embed.add_field(name="Headshots", value=f"**{stats['headshots']:,}**", inline=True)
     embed.add_field(name="Longest Kill Distance", value=f"**{stats['longest_kill']:.1f} m**", inline=True)
+    accounts = stats.get("linked_gamertags") or ([stats["linked_gamertag"]] if stats.get("linked_gamertag") else [])
+    if accounts:
+        main = discord.utils.escape_markdown(str(accounts[0]))
+        alts = ", ".join(discord.utils.escape_markdown(str(name)) for name in accounts[1:]) or "None"
+        embed.add_field(name="Linked Xbox Accounts", value=f"**Main:** {main}\n**Alts:** {alts}"[:1024], inline=False)
     return embed
 
 
