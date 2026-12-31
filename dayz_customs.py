@@ -276,16 +276,20 @@ def active_objects(path, guild_id, server_id, now=None):
         origin = source[0]["pos"]
         ground_y = min(float(obj["pos"][1]) for obj in source)
 
-        # Treat +Z in the uploaded layout as its front. Aim that side from the
-        # layout's horizontal centre towards the player's launcher/foot anchor.
-        # ADM placement lines do not provide player heading, so the layout's
-        # own footprint supplies the direction instead.
+        # Treat the first exported object as the layout's root/orientation
+        # reference. Its YPR yaw defines the original build's forward direction.
+        # Aim that direction from the layout centre towards the firework/player
+        # anchor, then apply one rigid horizontal rotation to every object.
+        # This works for arbitrary layouts without assuming that world +Z is
+        # their front, and preserves all relative positions and per-object tilt.
         centre_x = sum(float(obj["pos"][0]) for obj in source) / len(source)
         centre_z = sum(float(obj["pos"][2]) for obj in source) / len(source)
-        to_player_x = float(origin[0]) - centre_x
-        to_player_z = float(origin[2]) - centre_z
-        front_yaw = math.atan2(to_player_x, to_player_z) if (abs(to_player_x) + abs(to_player_z)) > 1e-6 else 0.0
-        cos_yaw, sin_yaw = math.cos(front_yaw), math.sin(front_yaw)
+        to_player_x = float(anchor[0]) - centre_x
+        to_player_z = float(anchor[2]) - centre_z
+        target_heading = math.atan2(to_player_x, to_player_z) if (abs(to_player_x) + abs(to_player_z)) > 1e-6 else math.radians(float(source[0].get("ypr", [0.0, 0.0, 0.0])[0]))
+        source_heading = math.radians(float(source[0].get("ypr", [0.0, 0.0, 0.0])[0]))
+        rotation_delta = target_heading - source_heading
+        cos_yaw, sin_yaw = math.cos(rotation_delta), math.sin(rotation_delta)
 
         for obj in source:
             dx = float(obj["pos"][0]) - float(origin[0])
@@ -302,7 +306,7 @@ def active_objects(path, guild_id, server_id, now=None):
             # shelves, etc.); replacing their YPR with one shared value breaks
             # those placements.
             world_ypr = [
-                float(source_ypr[0]) + math.degrees(front_yaw),
+                float(source_ypr[0]) + math.degrees(rotation_delta),
                 float(source_ypr[1]),
                 float(source_ypr[2]),
             ]
