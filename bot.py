@@ -4549,9 +4549,15 @@ def dashboard_dayz_shop_order(guild_id, order_id):
     payload = request.get_json(silent=True) or {}
     profile_id = str(payload.get("dayz_server_id", "")).strip() or None
     action = str(payload.get("action", "")).lower()
-    if action not in {"deliver", "refund"}:
-        return jsonify({"ok": False, "error": "Action must be deliver or refund"}), 400
+    if action not in {"deliver", "refund", "delete"}:
+        return jsonify({"ok": False, "error": "Action must be deliver, refund or delete"}), 400
     try:
+        if action == "delete":
+            order = dayz_shop.delete_order(
+                DAYZ_SPAWN_QUEUE_FILE, guild_id, order_id,
+                server_id=profile_id,
+            )
+            return jsonify({"ok": True, "order": order, "deleted": True})
         order = dayz_shop.update_order(
             DAYZ_SPAWN_QUEUE_FILE, guild_id, order_id,
             "delivered" if action == "deliver" else "cancelled",
