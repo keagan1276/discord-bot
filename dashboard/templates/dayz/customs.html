@@ -31,10 +31,8 @@
     {% else %}<p>No customs uploaded yet.</p>{% endfor %}
   </div></section>
   <section class="custom-panel"><h3>Customs orders</h3><p>Delete an order to remove its build from the active Nitrado spawner.</p><div class="custom-list">
-    {% set custom_names = dict((item.id, item.name) for item in catalog.get('customs', [])) %}
-    {% set location_names = dict((item.id, item.player) for item in catalog.get('locations', [])) %}
     {% for order in purchases|reverse %}
-      <div class="custom-entry"><strong>{{ order.custom_name or custom_names.get(order.custom_id, 'Custom') }}</strong> · {{ location_names.get(order.location_id, 'Unknown player') }}<br>
+      <div class="custom-entry"><strong>{{ order.custom_name or order.custom_id or 'Custom' }}</strong> · Player/location: {{ order.location_id or 'Unknown' }}<br>
         <small>Order {{ order.id }} · {{ order.term }} · Status: {{ order.status }} · Expires {{ order.expires_at if order.expires_at else 'Never' }}</small>
         {% if order.status == 'active' %}<form method="post" style="margin-top:10px" onsubmit="return confirm('Delete this order and remove its objects from Nitrado?')"><input type="hidden" name="action" value="delete_purchase"><input type="hidden" name="purchase_id" value="{{ order.id }}"><button class="custom-button" type="submit">Delete order</button></form>{% endif %}
       </div>
