@@ -1,5 +1,6 @@
 """Firework-linked DayZ custom build catalogue and rental state helpers."""
 import json
+import math
 import os
 import re
 import secrets
@@ -244,17 +245,30 @@ def active_objects(path, guild_id, server_id, now=None):
         # arbitrary height from whichever object happens to be first in the file.
         origin = source[0]["pos"]
         ground_y = min(float(obj["pos"][1]) for obj in source)
+
+        # Treat +Z in the uploaded layout as its front. Aim that side from the
+        # layout's horizontal centre towards the player's launcher/foot anchor.
+        # ADM placement lines do not provide player heading, so the layout's
+        # own footprint supplies the direction instead.
+        centre_x = sum(float(obj["pos"][0]) for obj in source) / len(source)
+        centre_z = sum(float(obj["pos"][2]) for obj in source) / len(source)
+        to_player_x = float(origin[0]) - centre_x
+        to_player_z = float(origin[2]) - centre_z
+        front_yaw = math.atan2(to_player_x, to_player_z) if (abs(to_player_x) + abs(to_player_z)) > 1e-6 else 0.0
+        cos_yaw, sin_yaw = math.cos(front_yaw), math.sin(front_yaw)
+
         for obj in source:
-            offset = [obj["pos"][i] - origin[i] for i in range(3)]
-            world_pos = [anchor[0] + offset[0],
+            dx = float(obj["pos"][0]) - float(origin[0])
+            dz = float(obj["pos"][2]) - float(origin[2])
+            rotated_x = dx * cos_yaw + dz * sin_yaw
+            rotated_z = -dx * sin_yaw + dz * cos_yaw
+            world_pos = [anchor[0] + rotated_x,
                          anchor[1] + (float(obj["pos"][1]) - ground_y),
-                         anchor[2] + offset[2]]
+                         anchor[2] + rotated_z]
             objects.append({"name": obj["name"],
                 "pos": [round(value, 3) for value in world_pos],
-                # ADM placement records contain the player's foot position but
-                # no heading. Keep the custom world-aligned and level rather
-                # than inheriting accidental yaw/pitch/roll from the upload.
-                "ypr": [0.0, 0.0, 0.0], "scale": obj["scale"],
+                # Rotate the complete layout together while keeping it level.
+                "ypr": [round(math.degrees(front_yaw), 3), 0.0, 0.0], "scale": obj["scale"],
                 # Non-persistent: expiry is enforced by regenerating the active mission spawn file.
                 "enableCEPersistency": False, "customString": obj.get("customString", "")})
     return {"Objects": objects}
