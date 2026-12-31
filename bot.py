@@ -4016,13 +4016,46 @@ def member_dayz_customs(guild_id):
     linked_names = {str(name).strip().casefold() for name, owner in player_links.items()
                     if str(owner) == user_id and str(name).strip()}
     catalog = dayz_customs.load_catalog(DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id)
-    locations = [item for item in catalog.get("locations", [])
-                 if str(item.get("player", "")).strip().casefold() in linked_names]
+    all_locations = [item for item in catalog.get("locations", [])
+                     if str(item.get("player", "")).strip().casefold() in linked_names]
+    latest_location = max(all_locations, key=lambda item: float(item.get("recorded_at", 0) or 0), default=None)
+    locations = [latest_location] if latest_location else []
+    saved_locations = [item for item in catalog.get("saved_locations", [])
+                       if str(item.get("user_id")) == user_id]
     customs = [item for item in catalog.get("customs", []) if item.get("enabled")]
     purchases = [item for item in catalog.get("purchases", []) if str(item.get("user_id")) == user_id]
     return jsonify({"ok": True, "dayz_server_id": profile_id,
-        "locations": locations, "customs": customs, "purchases": purchases, "linked_gamertags": sorted(linked_names),
+        "locations": locations, "saved_locations": saved_locations, "customs": customs,
+        "purchases": purchases, "linked_gamertags": sorted(linked_names),
         "wallet": _dz_wallet_balance(guild_id, user_id)})
+
+
+@app.route("/api/member/dayz/<guild_id>/customs/locations", methods=["POST"])
+def member_dayz_customs_save_location(guild_id):
+    if not dashboard_authorized():
+        return jsonify({"ok": False, "error": "Unauthorized"}), 401
+    payload = request.get_json(silent=True) or {}
+    user_id = str(payload.get("user_id", "")).strip()
+    location_id = str(payload.get("location_id", "")).strip()
+    profile_id = str(payload.get("dayz_server_id", "")).strip() or None
+    if not str(guild_id).isdigit() or not user_id.isdigit() or not location_id:
+        return jsonify({"ok": False, "error": "Invalid location details."}), 400
+    config = _dz_config(guild_id, profile_id)
+    profile_id = str(config.get("id") or profile_id or "legacy-default")
+    links = dayz_guild_data(guild_id).get("player_links", {}) or {}
+    linked_names = {str(name).strip().casefold() for name, owner in links.items()
+                    if str(owner) == user_id and str(name).strip()}
+    catalog = dayz_customs.load_catalog(DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id)
+    location = next((item for item in catalog.get("locations", [])
+                     if str(item.get("id")) == location_id), None)
+    if not location or str(location.get("player", "")).strip().casefold() not in linked_names:
+        return jsonify({"ok": False, "error": "That location is not linked to your Xbox account."}), 403
+    try:
+        saved = dayz_customs.save_location(
+            DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id, user_id, location_id)
+        return jsonify({"ok": True, "saved_location": saved})
+    except ValueError as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
 
 
 @app.route("/api/member/dayz/<guild_id>/customs/checkout", methods=["POST"])
