@@ -126,6 +126,36 @@ def save_custom(path, guild_id, server_id, custom):
         return record
 
 
+def delete_custom(path, guild_id, server_id, custom_id):
+    """Permanently remove a saved custom unless active orders still depend on it."""
+    custom_id = str(custom_id or "").strip()
+    if not custom_id:
+        raise ValueError("Missing custom ID.")
+    with _LOCK:
+        root = _read(path, {"guilds": {}})
+        data = _catalog(root, guild_id, server_id)
+        custom = next((item for item in data.get("customs", [])
+                       if str(item.get("id")) == custom_id), None)
+        if custom is None:
+            return False
+        active_orders = [
+            order for order in data.get("purchases", [])
+            if str(order.get("custom_id")) == custom_id
+            and order.get("status") == "active"
+            and (order.get("expires_at") is None or float(order.get("expires_at", 0)) > time.time())
+        ]
+        if active_orders:
+            raise ValueError(
+                f"Cannot delete this custom while {len(active_orders)} active order(s) use it. Remove those orders first."
+            )
+        data["customs"] = [
+            item for item in data.get("customs", [])
+            if str(item.get("id")) != custom_id
+        ]
+        _write(path, root)
+        return True
+
+
 def record_firework(path, guild_id, server_id, player, player_guid, position, recorded_at=None):
     player = str(player or "").strip()[:64]
     guid = str(player_guid or "").strip()[:96]
