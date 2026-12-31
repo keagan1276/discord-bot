@@ -3966,6 +3966,24 @@ def dashboard_dayz_customs(guild_id):
     profile_id = str(payload.get("dayz_server_id", "")).strip() or None
     config = _dz_config(guild_id, profile_id)
     profile_id = str(config.get("id") or profile_id or "legacy-default")
+    if str(payload.get("action", "")).strip() == "delete_purchase":
+        purchase_id = str(payload.get("purchase_id", "")).strip()
+        if not purchase_id:
+            return jsonify({"ok": False, "error": "Missing purchase ID."}), 400
+        try:
+            removed = dayz_customs.deactivate_purchase(
+                DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id, purchase_id)
+            if not removed:
+                return jsonify({"ok": False, "error": "Purchase not found."}), 404
+            count = dayz_customs.write_active_spawner(
+                config, guild_id, profile_id, DAYZ_CUSTOMS_STATE_FILE,
+                dayz_shop, dayz_sources, dayz_rotator)
+            return jsonify({"ok": True, "removed": purchase_id, "spawn_objects": count,
+                "dayz_server_id": profile_id})
+        except (TypeError, ValueError, RuntimeError) as error:
+            return jsonify({"ok": False, "error": str(error)[:300]}), 400
+        except Exception as error:
+            return jsonify({"ok": False, "error": str(error)[:300]}), 500
     try:
         custom = dayz_customs.save_custom(
             DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id, payload.get("custom", {}))
