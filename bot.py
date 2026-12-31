@@ -2734,14 +2734,31 @@ async def bounty_limits(interaction: discord.Interaction, minimum: app_commands.
 @app_commands.checks.has_permissions(manage_guild=True)
 @app_commands.guild_only()
 async def bounty_channel(interaction: discord.Interaction, channel: discord.TextChannel):
-    data = _read_config(DAYZ_FILE, {"servers": {}})
-    if not isinstance(data, dict):
-        data = {"servers": {}}
-    server = data.setdefault("servers", {}).setdefault(str(interaction.guild_id), {})
-    server["bounty_alert_channel_id"] = str(channel.id)
-    _write_config(DAYZ_FILE, data)
+    # ADM processing reads the active server profile via _dz_config(). Save the
+    # channel there too; writing only to the legacy guild config silently loses
+    # the setting whenever a server profile is active.
+    bot_member = interaction.guild.me if interaction.guild else None
+    if bot_member is not None:
+        permissions = channel.permissions_for(bot_member)
+        if not permissions.view_channel or not permissions.send_messages or not permissions.embed_links or not permissions.read_message_history:
+            return await interaction.response.send_message(
+                "I need View Channel, Send Messages, Embed Links and Read Message History in " + channel.mention + " to post and update bounty locations.",
+                ephemeral=True,
+            )
+    legacy = _dz_servers().get(str(interaction.guild_id), {}) or {}
+    profile = dayz_profiles.get_profile(DAYZ_PROFILES_FILE, interaction.guild_id, legacy_config=legacy)
+    if profile:
+        profile["bounty_alert_channel_id"] = str(channel.id)
+        dayz_profiles.update_profile(DAYZ_PROFILES_FILE, interaction.guild_id, profile["id"], profile)
+    else:
+        data = _read_config(DAYZ_FILE, {"servers": {}})
+        if not isinstance(data, dict):
+            data = {"servers": {}}
+        server = data.setdefault("servers", {}).setdefault(str(interaction.guild_id), {})
+        server["bounty_alert_channel_id"] = str(channel.id)
+        _write_config(DAYZ_FILE, data)
     embed = discord.Embed(title="📡 Bounty Location Channel Set", description="Live bounty location updates will appear in " + channel.mention + ".", color=0x5865F2)
-    embed.set_footer(text="Updates use newly logged ADM positions.")
+    embed.set_footer(text="Alerts require an active bounty target to appear in newly logged ADM position records.")
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
