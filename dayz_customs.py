@@ -153,11 +153,44 @@ def record_firework(path, guild_id, server_id, player, player_guid, position, re
         return location
 
 
+
+def save_location(path, guild_id, server_id, user_id, location_id):
+    """Keep a member-owned reusable copy of one detected firework location."""
+    with _LOCK:
+        root = _read(path, {"guilds": {}})
+        data = _catalog(root, guild_id, server_id)
+        source = next((item for item in data.get("locations", [])
+                       if str(item.get("id")) == str(location_id)), None)
+        if not source:
+            source = next((item for item in data.get("saved_locations", [])
+                           if str(item.get("id")) == str(location_id)
+                           and str(item.get("user_id")) == str(user_id)), None)
+        if not source:
+            raise ValueError("That firework location is no longer available.")
+        saved = data.setdefault("saved_locations", [])
+        existing = next((item for item in saved
+                         if str(item.get("user_id")) == str(user_id)
+                         and str(item.get("source_id")) == str(location_id)), None)
+        if existing:
+            return existing
+        record = {"id": secrets.token_urlsafe(10), "source_id": str(location_id),
+                  "user_id": str(user_id), "player": str(source.get("player", "")),
+                  "player_guid": str(source.get("player_guid", "")),
+                  "position": dict(source.get("position") or {}),
+                  "recorded_at": float(source.get("recorded_at", time.time())),
+                  "saved_at": time.time()}
+        saved.append(record)
+        _write(path, root)
+        return record
+
 def purchase(path, guild_id, server_id, user_id, player_guid, location_id, custom_id, term, now=None):
     with _LOCK:
         root = _read(path, {"guilds": {}})
         data = _catalog(root, guild_id, server_id)
         location = next((x for x in data["locations"] if x.get("id") == location_id), None)
+        if not location:
+            location = next((x for x in data.get("saved_locations", [])
+                             if x.get("id") == location_id and str(x.get("user_id")) == str(user_id)), None)
         if not location or str(location.get("player_guid")) != str(player_guid):
             raise ValueError("That firework location is not linked to your Xbox account.")
         custom = next((x for x in data["customs"] if x.get("id") == custom_id and x.get("enabled")), None)
