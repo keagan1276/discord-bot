@@ -4080,6 +4080,9 @@ def member_dayz_customs_checkout(guild_id):
     try:
         catalog = dayz_customs.load_catalog(DAYZ_CUSTOMS_STATE_FILE, guild_id, profile_id)
         location = next((item for item in catalog.get("locations", []) if item.get("id") == location_id), None)
+        if not location:
+            location = next((item for item in catalog.get("saved_locations", [])
+                             if item.get("id") == location_id and str(item.get("user_id")) == user_id), None)
         if not location or str(location.get("player", "")).strip().casefold() not in linked_names:
             raise ValueError("That firework location is not linked to your Xbox account.")
         guid = str(location.get("player_guid", ""))
