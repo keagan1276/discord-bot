@@ -572,6 +572,65 @@ def _faction_stats(guild, faction):
     return kills, seconds
 
 
+async def _update_killcounter_message(bot, cfg):
+    channel = bot.get_channel(int(cfg.get("channel_id", 0)))
+    if channel is None:
+        try:
+            channel = await bot.fetch_channel(int(cfg.get("channel_id", 0)))
+        except discord.HTTPException:
+            return
+    try:
+        message = await channel.fetch_message(int(cfg.get("message_id", 0)))
+        rows = sorted(cfg.get("kills", {}).items(), key=lambda item: (-int(item[1]), item[0].casefold()))
+        board = "\n".join(f"{i}. {name} — {count}" for i, (name, count) in enumerate(rows[:20], 1)) or "Waiting for the first qualifying kill…"
+        active = bool(cfg.get("active")) and time.time() < float(cfg.get("ends_at", 0))
+        embed = discord.Embed(title="🎯 LIVE LOCATION KILL COUNTER" if active else "🏁 LOCATION KILL COUNTER — FINISHED", description=f"Centre X {float(cfg.get('x', 0)):.1f} / Z {float(cfg.get('z', 0)):.1f}\nRadius {int(cfg.get('radius', 0)):,}m · Ends <t:{int(cfg.get('ends_at', 0))}:R>", color=discord.Color.gold() if active else discord.Color.dark_grey())
+        embed.add_field(name=f"Leaderboard · {sum(int(v) for v in cfg.get('kills', {}).values())} kills", value=board, inline=False)
+        await message.edit(embed=embed)
+    except discord.HTTPException:
+        return
+
+async def process_killcounter_event(bot, guild_id, event):
+    if event.get("type") != "kill":
+        return
+    pos = event.get("killer_pos")
+    if not isinstance(pos, dict) or pos.get("x") is None or pos.get("z") is None:
+        return
+    cfg = guild_data(guild_id).get("killcounter", {})
+    if not cfg or not cfg.get("active"):
+        return
+    now = time.time()
+    if now >= float(cfg.get("ends_at", 0)):
+        _mutate(guild_id, lambda g: g.setdefault("killcounter", {}).update(active=False))
+        cfg["active"] = False
+        await _update_killcounter_message(bot, cfg)
+        return
+    dx, dz = float(pos["x"]) - float(cfg.get("x", 0)), float(pos["z"]) - float(cfg.get("z", 0))
+    if dx * dx + dz * dz > float(cfg.get("radius", 0)) ** 2:
+        return
+    event_id = str(event.get("id") or "")
+    killer = str(event.get("killer") or "Unknown").strip()[:64]
+    if not event_id:
+        return
+    def apply(g):
+        current = g.setdefault("killcounter", {})
+        if not current.get("active") or now >= float(current.get("ends_at", 0)):
+            return None
+        seen = current.setdefault("event_ids", [])
+        if event_id in seen:
+            return None
+        seen.append(event_id)
+        current["event_ids"] = seen[-2000:]
+        board = current.setdefault("kills", {})
+        board[killer] = int(board.get(killer, 0)) + 1
+        return dict(current)
+    updated = _mutate(guild_id, apply)
+    if updated:
+        await _update_killcounter_message(bot, updated)
+
+
+
+
 def register_dayz_commands(bot):
     zone = app_commands.Group(name="zone", description="Manage DayZ radar and protected zones")
     faction = app_commands.Group(name="faction", description="Manage DayZ factions")
@@ -623,63 +682,6 @@ def register_dayz_commands(bot):
             return await reply(interaction, "Only server admins can reset the kill counter.")
         _mutate(interaction.guild_id, lambda g: g.update(killcounter={"active": False, "kills": {}, "event_ids": []}))
         await reply(interaction, "Kill counter results cleared.")
-
-    async def _update_killcounter_message(bot, cfg):
-        channel = bot.get_channel(int(cfg.get("channel_id", 0)))
-        if channel is None:
-            try:
-                channel = await bot.fetch_channel(int(cfg.get("channel_id", 0)))
-            except discord.HTTPException:
-                return
-        try:
-            message = await channel.fetch_message(int(cfg.get("message_id", 0)))
-            rows = sorted(cfg.get("kills", {}).items(), key=lambda item: (-int(item[1]), item[0].casefold()))
-            board = "\n".join(f"{i}. {name} — {count}" for i, (name, count) in enumerate(rows[:20], 1)) or "Waiting for the first qualifying kill…"
-            active = bool(cfg.get("active")) and time.time() < float(cfg.get("ends_at", 0))
-            embed = discord.Embed(title="🎯 LIVE LOCATION KILL COUNTER" if active else "🏁 LOCATION KILL COUNTER — FINISHED", description=f"Centre X {float(cfg.get('x', 0)):.1f} / Z {float(cfg.get('z', 0)):.1f}\nRadius {int(cfg.get('radius', 0)):,}m · Ends <t:{int(cfg.get('ends_at', 0))}:R>", color=discord.Color.gold() if active else discord.Color.dark_grey())
-            embed.add_field(name=f"Leaderboard · {sum(int(v) for v in cfg.get('kills', {}).values())} kills", value=board, inline=False)
-            await message.edit(embed=embed)
-        except discord.HTTPException:
-            return
-
-    async def process_killcounter_event(bot, guild_id, event):
-        if event.get("type") != "kill":
-            return
-        pos = event.get("killer_pos")
-        if not isinstance(pos, dict) or pos.get("x") is None or pos.get("z") is None:
-            return
-        cfg = guild_data(guild_id).get("killcounter", {})
-        if not cfg or not cfg.get("active"):
-            return
-        now = time.time()
-        if now >= float(cfg.get("ends_at", 0)):
-            _mutate(guild_id, lambda g: g.setdefault("killcounter", {}).update(active=False))
-            cfg["active"] = False
-            await _update_killcounter_message(bot, cfg)
-            return
-        dx, dz = float(pos["x"]) - float(cfg.get("x", 0)), float(pos["z"]) - float(cfg.get("z", 0))
-        if dx * dx + dz * dz > float(cfg.get("radius", 0)) ** 2:
-            return
-        event_id = str(event.get("id") or "")
-        killer = str(event.get("killer") or "Unknown").strip()[:64]
-        if not event_id:
-            return
-        def apply(g):
-            current = g.setdefault("killcounter", {})
-            if not current.get("active") or now >= float(current.get("ends_at", 0)):
-                return None
-            seen = current.setdefault("event_ids", [])
-            if event_id in seen:
-                return None
-            seen.append(event_id)
-            current["event_ids"] = seen[-2000:]
-            board = current.setdefault("kills", {})
-            board[killer] = int(board.get(killer, 0)) + 1
-            return dict(current)
-        updated = _mutate(guild_id, apply)
-        if updated:
-            await _update_killcounter_message(bot, updated)
-
 
     async def reply(interaction, message, *, ephemeral=True):
         if interaction.response.is_done():
