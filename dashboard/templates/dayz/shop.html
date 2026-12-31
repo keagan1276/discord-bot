@@ -138,7 +138,7 @@
           <ul class="integration-help">{% for component in item.components %}<li>{{ component.quantity }} × {{ component.name }} <code>{{ component.classname }}</code></li>{% endfor %}</ul>
         {% else %}<div class="integration-help"><code>{{ item.classname }}</code></div>{% endif %}
       </div>
-      <form method="post"><input type="hidden" name="action" value="delete_item"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="key" value="{{ item.key }}"><button class="danger-button" type="submit">Remove</button></form>
+      <form method="post" onsubmit="return confirm(&quot;Permanently delete {{ item.name|e }} from this server shop? It will disappear from the Member Shop and dashboard catalogue. Existing order history will be kept.&quot;)"><input type="hidden" name="action" value="delete_item"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="key" value="{{ item.key }}"><button class="danger-button" type="submit">Delete listing</button></form>
     </div>
   {% else %}<div class="dayz-shop-empty">No listings yet. Use the builder above to add your first item.</div>{% endfor %}
 </section>
