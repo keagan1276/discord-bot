@@ -154,12 +154,13 @@
         <div class="integration-help">Order {{ order.id }} · <@{{ order.user_id }}> · X {{ order.position[0] }}, Y {{ order.position[1] }}, Z {{ order.position[2] }} · {{ order.status|title }}</div>
         {% if order.components %}<ul class="integration-help">{% for component in order.components %}<li>{{ component.quantity }} × {{ component.name }} <code>{{ component.classname }}</code></li>{% endfor %}</ul>{% endif %}
       </div>
-      {% if order.status == "queued" %}
-        <div class="content-grid">
+      <div class="content-grid">
+        {% if order.status == "queued" %}
           <form method="post"><input type="hidden" name="action" value="deliver_order"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="order_id" value="{{ order.id }}"><button type="submit">Mark delivered</button></form>
-          <form method="post"><input type="hidden" name="action" value="refund_order"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="order_id" value="{{ order.id }}"><button class="danger-button" type="submit">Refund</button></form>
-        </div>
-      {% endif %}
+          <form method="post" onsubmit="return confirm(&quot;Refund this order, return the coins and restock the listing?&quot;)"><input type="hidden" name="action" value="refund_order"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="order_id" value="{{ order.id }}"><button class="danger-button" type="submit">Refund</button></form>
+        {% endif %}
+        <form method="post" onsubmit="return confirm(&quot;Permanently delete this order record? This does not refund coins or change stock.&quot;)"><input type="hidden" name="action" value="delete_order"><input type="hidden" name="dayz_server_id" value="{{ profile_id }}"><input type="hidden" name="order_id" value="{{ order.id }}"><button class="danger-button" type="submit">Delete order</button></form>
+      </div>
     </div>
   {% else %}<div class="dayz-shop-empty">No orders waiting. New purchases will appear here.</div>{% endfor %}
 </section>
