@@ -123,6 +123,19 @@ def _faction_for(guild, user_id):
     return None, None
 
 
+def _faction_tracking_ignored(guild, player, guid=""):
+    """Whether a linked faction member has been exempted from faction tracking."""
+    name = str((player or {}).get("name", "")).strip()
+    linked_id = str(guild.get("player_links", {}).get(name.casefold(), "")).strip()
+    if not linked_id:
+        return False
+    _key, faction = _faction_for(guild, linked_id)
+    if not faction:
+        return False
+    ignored = {str(value) for value in faction.get("ignored_members", [])}
+    return linked_id in ignored
+
+
 def _can_manage_radar_ignore(interaction, zone, member=None):
     """Admins, faction leaders/co-leaders and appointed radar managers can manage ignores."""
     if _admin(interaction): return True
@@ -347,7 +360,7 @@ def radar_kill_ban_zones(guild_id, event):
         "name": str(event.get("killer", "")).strip(),
         "guid": str(event.get("killer_guid", "")).strip(),
     }
-    if not player["name"] or not player["guid"]:
+    if not player["name"] or not player["guid"] or _faction_tracking_ignored(guild, player, player["guid"]):
         return []
     matches = []
     for key, zone in guild.get("zones", {}).items():
@@ -376,6 +389,8 @@ async def process_zone_player_event(bot, guild_id, event, map_name="Livonia"):
     if guild is None:
         return
     g = guild_data(guild_id)
+    if _faction_tracking_ignored(g, {"name": event.get("player", "")}, event.get("player_guid", "")):
+        return
     position = event.get("position")
     if not isinstance(position, dict):
         return
@@ -431,6 +446,8 @@ async def process_zone_activity_event(bot, guild_id, event, map_name="Livonia"):
         return
     g = guild_data(guild_id)
     player = {"name": event.get("player", ""), "guid": event.get("player_guid", "")}
+    if _faction_tracking_ignored(g, player, player.get("guid")):
+        return
     action = str(event.get("action", "")).strip().casefold()
     item = discord.utils.escape_markdown(str(event.get("item", "Unknown item"))[:160])
     if event.get("type") == "placement":
@@ -478,6 +495,8 @@ async def process_zone_positions(bot, guild_id, positions, map_name="Livonia"):
         if not isinstance(channel, discord.TextChannel):
             continue
         for guid, player in positions.items():
+            if _faction_tracking_ignored(g, player, guid):
+                continue
             if _radar_player_is_ignored(g, zone, player, guid):
                 continue
             try:
@@ -554,10 +573,11 @@ def _zone(guild, name):
 
 
 def _faction_stats(guild, faction):
-    members = set(faction.get("members", []))
+    members = set(str(value) for value in faction.get("members", []))
     members.add(str(faction.get("leader_id", "")))
     if faction.get("co_leader_id"):
         members.add(str(faction["co_leader_id"]))
+    members.difference_update(str(value) for value in faction.get("ignored_members", []))
     kills = 0
     seconds = 0
     for player in guild.get("playtime", {}).values():
@@ -1402,6 +1422,61 @@ def register_dayz_commands(bot):
             except discord.HTTPException:
                 role_note = " The faction record was updated, but Discord wouldn't let me assign the faction role."
         await reply(interaction, f"Added {member.mention} to **{faction_record.get('name', faction_name)}**.{role_note}")
+
+    @faction.command(name="ignore-add", description="Admin: exclude a faction member from faction tracking and rules")
+    @app_commands.autocomplete(faction_name=faction_leader_autocomplete)
+    async def faction_ignore_add(interaction: discord.Interaction, faction_name: str, member: discord.Member):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can manage faction ignores.")
+        key = faction_name.strip().casefold()
+        def apply(g):
+            f = g.setdefault("factions", {}).get(key)
+            if not f:
+                return "Faction not found."
+            member_id = str(member.id)
+            roster = {str(f.get("leader_id") or ""), str(f.get("co_leader_id") or "")}
+            roster.update(str(value) for value in f.get("members", []))
+            if member_id not in roster:
+                return "That Discord member is not in the selected faction."
+            ignored = f.setdefault("ignored_members", [])
+            if member_id not in [str(value) for value in ignored]:
+                ignored.append(member_id)
+            return None
+        error = _mutate(interaction.guild_id, apply)
+        if error:
+            return await reply(interaction, error)
+        await reply(interaction, f"Added {member.mention} to **{faction_name}**'s faction ignore list. They are excluded from faction stats and radar tracking/rules until removed.")
+
+    @faction.command(name="ignore-remove", description="Admin: restore a faction member to faction tracking and rules")
+    @app_commands.autocomplete(faction_name=faction_leader_autocomplete)
+    async def faction_ignore_remove(interaction: discord.Interaction, faction_name: str, member: discord.Member):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can manage faction ignores.")
+        key = faction_name.strip().casefold()
+        def apply(g):
+            f = g.setdefault("factions", {}).get(key)
+            if not f:
+                return "Faction not found."
+            ignored = f.setdefault("ignored_members", [])
+            before = len(ignored)
+            f["ignored_members"] = [str(value) for value in ignored if str(value) != str(member.id)]
+            return None if len(f["ignored_members"]) != before else "That member was not on this faction's ignore list."
+        error = _mutate(interaction.guild_id, apply)
+        await reply(interaction, error or f"Restored {member.mention} to **{faction_name}**'s faction tracking and rules.")
+
+    @faction.command(name="ignore-list", description="Admin: view a faction's ignored members")
+    @app_commands.autocomplete(faction_name=faction_leader_autocomplete)
+    async def faction_ignore_list(interaction: discord.Interaction, faction_name: str):
+        if not _admin(interaction):
+            return await reply(interaction, "Only Discord admins can view faction ignore lists.")
+        key = faction_name.strip().casefold()
+        g = guild_data(interaction.guild_id)
+        f = g.get("factions", {}).get(key)
+        if not f:
+            return await reply(interaction, "Faction not found.")
+        ids = [str(value) for value in f.get("ignored_members", [])]
+        lines = [f"<@{uid}>" for uid in ids]
+        await reply(interaction, f"**{f.get('name', faction_name)} faction ignore list**\n" + ("\n".join(lines) if lines else "No ignored members."))
 
     @faction.command(name="set-leader", description="Admin: assign a new leader to an existing faction")
     @app_commands.autocomplete(faction_name=faction_leader_autocomplete)
