@@ -1349,22 +1349,25 @@ def _legacy_linked_stats(guild_id, discord_user_id):
     ]
     if not matches:
         return None
-    # A Discord account can only link one gamertag, but choose the most
-    # recently updated record if legacy data contains duplicate casing.
-    name, record = matches[-1]
-    weapons = record.get("weapons", {}) if isinstance(record.get("weapons"), dict) else {}
-    most_used = min(weapons, key=lambda key: (-int(weapons[key] or 0), str(key).casefold())) if weapons else "No data"
-    least_used = min(weapons, key=lambda key: (int(weapons[key] or 0), str(key).casefold())) if weapons else "No data"
+    # Aggregate every linked Xbox identity under its Discord owner.
+    weapons = {}
+    for _name, record in matches:
+        for weapon, count in (record.get("weapons", {}) or {}).items():
+            weapons[weapon] = weapons.get(weapon, 0) + int(count or 0)
+    most_used = min(weapons, key=lambda key: (-weapons[key], str(key).casefold())) if weapons else "No data"
+    least_used = min(weapons, key=lambda key: (weapons[key], str(key).casefold())) if weapons else "No data"
+    ordered_accounts = dayz_features.linked_player_accounts(guild_id, discord_user_id)
     return {
-        "kills": int(record.get("kills", 0) or 0),
-        "pvp_deaths": int(record.get("deaths", 0) or 0),
-        "pve_deaths": int(record.get("pve_deaths", 0) or 0),
-        "best_streak": int(record.get("best_streak", record.get("streak", 0)) or 0),
-        "headshots": int(record.get("headshots", 0) or 0),
-        "longest_kill": float(record.get("longest_kill", 0) or 0),
+        "kills": sum(int(record.get("kills", 0) or 0) for _name, record in matches),
+        "pvp_deaths": sum(int(record.get("deaths", 0) or 0) for _name, record in matches),
+        "pve_deaths": sum(int(record.get("pve_deaths", 0) or 0) for _name, record in matches),
+        "best_streak": max([int(record.get("best_streak", record.get("streak", 0)) or 0) for _name, record in matches] or [0]),
+        "headshots": sum(int(record.get("headshots", 0) or 0) for _name, record in matches),
+        "longest_kill": max([float(record.get("longest_kill", 0) or 0) for _name, record in matches] or [0.0]),
         "most_used_gun": most_used,
         "least_used_gun": least_used,
-        "linked_gamertag": str(name),
+        "linked_gamertag": ordered_accounts[0]["gamertag"] if ordered_accounts else str(matches[0][0]),
+        "linked_gamertags": [item["gamertag"] for item in ordered_accounts],
     }
 
 
@@ -5549,15 +5552,16 @@ async def on_message(message):
                 existing = await asyncio.to_thread(
                     lambda: _dayz_whitelist_players(_dz_api(config, _dayz_nitrado_settings(config)))
                 )
-                if any(name.casefold() == gamertag.casefold() for name in existing):
-                    await message.reply(
-                        f"ℹ️ **{discord.utils.escape_markdown(gamertag)}** is already on the Nitrado whitelist.",
-                        mention_author=False,
-                    )
-                    return
-                await asyncio.to_thread(_dayz_whitelist_change_api, config, gamertag, "add")
+                linked = await asyncio.to_thread(
+                    dayz_features.link_player_account, message.guild.id, message.author.id, gamertag
+                )
+                already_whitelisted = any(name.casefold() == gamertag.casefold() for name in existing)
+                if not already_whitelisted:
+                    await asyncio.to_thread(_dayz_whitelist_change_api, config, gamertag, "add")
+                role_label = "Main account" if linked["role"] == "Main" else f"Alt account #{linked['number']}"
+                whitelist_label = "was already whitelisted" if already_whitelisted else "has been added to the Nitrado whitelist and verified"
                 await message.reply(
-                    f"✅ **{discord.utils.escape_markdown(gamertag)}** has been added to the Nitrado whitelist and the saved list has been verified.",
+                    f"✅ **{discord.utils.escape_markdown(gamertag)}** linked as your **{role_label}** and {whitelist_label}. All linked accounts contribute to your Discord stats and rewards.",
                     mention_author=False,
                 )
             except Exception as error:
