@@ -4396,11 +4396,12 @@ def dayz_shop():
             items = [i for i in items if str(i.get("key")) != key]
             result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop", {"settings": shop_settings, "items": items, "dayz_server_id": profile_id})
             flash("Shop item deleted." if result.get("ok") else result.get("error", "Could not delete item."), "success" if result.get("ok") else "warning")
-        elif action in {"deliver_order", "refund_order"}:
+        elif action in {"deliver_order", "refund_order", "delete_order"}:
             order_id = request.form.get("order_id", "").strip()
-            operation = "deliver" if action == "deliver_order" else "refund"
+            operation = {"deliver_order": "deliver", "refund_order": "refund", "delete_order": "delete"}[action]
             result = bot_api_post(f"/api/dashboard/dayz/{guild_id}/shop/orders/{order_id}", {"action": operation, "dayz_server_id": profile_id})
-            flash(("Order marked delivered." if operation == "deliver" else "Order refunded.") if result.get("ok") else result.get("error", "Could not update order."), "success" if result.get("ok") else "warning")
+            message = {"deliver": "Order marked delivered.", "refund": "Order refunded.", "delete": "Order record permanently deleted."}[operation]
+            flash(message if result.get("ok") else result.get("error", "Could not update order."), "success" if result.get("ok") else "warning")
         return redirect(url_for("dayz_shop", dayz_server_id=profile_id))
 
     response = bot_api_get(f"/api/dashboard/dayz/{guild_id}/shop?dayz_server_id={profile_id}") or {}
