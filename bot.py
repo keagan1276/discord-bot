@@ -48,7 +48,7 @@ import global_stats
 global_stats.init()
 from dayz_parser import parse_admin_log
 from dayz_sources import fetch_dayz_logs
-from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_death as dayz_record_death, record_activity_positions as dayz_record_activity_positions, leaderboard_data as dayz_leaderboard_data, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, process_zone_player_event as dayz_process_zone_player_event, process_zone_activity_event as dayz_process_zone_activity_event, guild_data as dayz_guild_data
+from dayz_features import register_dayz_commands, start_dayz_reset_loop, record_kill as dayz_record_kill, record_death as dayz_record_death, record_activity_positions as dayz_record_activity_positions, leaderboard_data as dayz_leaderboard_data, record_playtime as dayz_record_playtime, heatmap_data as dayz_heatmap_data, process_zone_positions as dayz_process_zone_positions, process_zone_player_event as dayz_process_zone_player_event, process_zone_activity_event as dayz_process_zone_activity_event, process_killcounter_event as dayz_process_killcounter_event, guild_data as dayz_guild_data
 
 app = Flask(__name__)
 print("BOT.PY IS RUNNING")
@@ -3586,6 +3586,7 @@ async def dayz_log_loop():
                             )
                         if event["type"] == "kill":
                             dayz_record_kill(gid, event)
+                            await dayz_process_killcounter_event(bot, gid, event)
                             await _dayz_enforce_radar_kill_ban(
                                 bot, gid, config, event, config.get("map_name", "Livonia")
                             )
