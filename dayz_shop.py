@@ -251,6 +251,18 @@ def restock_item(path, guild_id, item_key, server_id=None):
             item["stock"] = int(item.get("stock", 0)) + 1
             _write(path, data)
 
+def delete_order(path, guild_id, order_id, server_id=None):
+    """Permanently remove one order record without changing wallet or stock."""
+    with _LOCK:
+        data = _read(path)
+        orders = _guild(data, guild_id, server_id).setdefault("orders", [])
+        for index, order in enumerate(orders):
+            if str(order.get("id")) == str(order_id):
+                removed = dict(orders.pop(index))
+                _write(path, data)
+                return removed
+    raise ValueError("Order not found.")
+
 
 def _resolve_remote_delivery_paths(config, settings):
     """Resolve configured mission paths to Nitrado's actual absolute File Server paths."""
