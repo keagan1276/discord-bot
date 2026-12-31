@@ -30,6 +30,16 @@
       <div class="custom-entry">{% if custom.photo_data %}<img src="{{ custom.photo_data }}" alt="{{ custom.name }}" style="width:120px;height:80px;object-fit:cover;border-radius:8px;float:right">{% endif %}<strong>{{ custom.name }}</strong> · {{ custom.category }} · {{ custom.mode }} · {{ 'Enabled' if custom.enabled else 'Disabled' }}<br><small>{{ custom.layout.Objects|length }} objects · permanent {{ custom.permanent_price }} coins</small><details style="margin-top:8px"><summary>Show object rotations (Y / P / R)</summary><div style="max-height:260px;overflow:auto;margin-top:8px">{% for obj in custom.layout.Objects %}<div><small>{{ loop.index }}. {{ obj.name }} — Position X {{ "%.2f"|format(obj.pos[0]) }}, Y {{ "%.2f"|format(obj.pos[1]) }}, Z {{ "%.2f"|format(obj.pos[2]) }} · Rotation Y {{ "%.2f"|format(obj.ypr[0]) }}°, P {{ "%.2f"|format(obj.ypr[1]) }}°, R {{ "%.2f"|format(obj.ypr[2]) }}°</small></div>{% endfor %}</div></details></div>
     {% else %}<p>No customs uploaded yet.</p>{% endfor %}
   </div></section>
+  <section class="custom-panel"><h3>Customs orders</h3><p>Delete an order to remove its build from the active Nitrado spawner.</p><div class="custom-list">
+    {% set custom_names = dict((item.id, item.name) for item in catalog.get('customs', [])) %}
+    {% set location_names = dict((item.id, item.player) for item in catalog.get('locations', [])) %}
+    {% for order in purchases|reverse %}
+      <div class="custom-entry"><strong>{{ order.custom_name or custom_names.get(order.custom_id, 'Custom') }}</strong> · {{ location_names.get(order.location_id, 'Unknown player') }}<br>
+        <small>Order {{ order.id }} · {{ order.term }} · Status: {{ order.status }} · Expires {{ order.expires_at if order.expires_at else 'Never' }}</small>
+        {% if order.status == 'active' %}<form method="post" style="margin-top:10px" onsubmit="return confirm('Delete this order and remove its objects from Nitrado?')"><input type="hidden" name="action" value="delete_purchase"><input type="hidden" name="purchase_id" value="{{ order.id }}"><button class="custom-button" type="submit">Delete order</button></form>{% endif %}
+      </div>
+    {% else %}<p>No customs orders yet.</p>{% endfor %}
+  </div></section>
 </div>
 <script>
 document.querySelector('input[name="category_new"]')?.addEventListener('input', function(){if(this.value.trim()){document.querySelector('select[name="category"]').value='New category';}});
