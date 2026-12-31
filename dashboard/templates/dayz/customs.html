@@ -34,7 +34,7 @@
     {% for order in purchases|reverse %}
       <div class="custom-entry"><strong>{{ order.custom_name or order.custom_id or 'Custom' }}</strong> · Player/location: {{ order.location_id or 'Unknown' }}<br>
         <small>Order {{ order.id }} · {{ order.term }} · Status: {{ order.status }} · Expires {{ order.expires_at if order.expires_at else 'Never' }}</small>
-        {% if order.status == 'active' %}<form method="post" style="margin-top:10px" onsubmit="return confirm('Delete this order and remove its objects from Nitrado?')"><input type="hidden" name="action" value="delete_purchase"><input type="hidden" name="purchase_id" value="{{ order.id }}"><button class="custom-button" type="submit">Delete order</button></form>{% endif %}
+        <form method="post" style="margin-top:10px" onsubmit="return confirm('Remove this order from the customs list and rebuild the active Nitrado spawner without its objects?')"><input type="hidden" name="action" value="delete_purchase"><input type="hidden" name="purchase_id" value="{{ order.id }}"><button class="custom-button" type="submit">Remove order</button></form>
       </div>
     {% else %}<p>No customs orders yet.</p>{% endfor %}
   </div></section>
