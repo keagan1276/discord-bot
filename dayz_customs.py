@@ -251,7 +251,10 @@ def active_objects(path, guild_id, server_id, now=None):
                          anchor[2] + offset[2]]
             objects.append({"name": obj["name"],
                 "pos": [round(value, 3) for value in world_pos],
-                "ypr": obj["ypr"], "scale": obj["scale"],
+                # ADM placement records contain the player's foot position but
+                # no heading. Keep the custom world-aligned and level rather
+                # than inheriting accidental yaw/pitch/roll from the upload.
+                "ypr": [0.0, 0.0, 0.0], "scale": obj["scale"],
                 # Non-persistent: expiry is enforced by regenerating the active mission spawn file.
                 "enableCEPersistency": False, "customString": obj.get("customString", "")})
     return {"Objects": objects}
