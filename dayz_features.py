@@ -579,6 +579,108 @@ def register_dayz_commands(bot):
     reset = app_commands.Group(name="reset", description="Configure DayZ server reset announcements")
     event = app_commands.Group(name="event", description="Record DayZ faction event results")
 
+    killcounter = app_commands.Group(name="killcounter", description="Timed location-based kill leaderboard")
+
+    @killcounter.command(name="setup", description="Start a timed kill counter at map coordinates")
+    @app_commands.describe(x="Centre X coordinate", z="Centre Z coordinate", radius="Radius in metres", duration_minutes="Counter duration in minutes", channel="Leaderboard channel")
+    async def killcounter_setup(interaction: discord.Interaction, x: app_commands.Range[float, 0, 200000], z: app_commands.Range[float, 0, 200000], radius: app_commands.Range[int, 25, 10000], duration_minutes: app_commands.Range[int, 1, 10080], channel: discord.TextChannel):
+        if not _admin(interaction):
+            return await reply(interaction, "Only server admins can start a kill counter.")
+        now = time.time()
+        cfg = {"active": True, "x": float(x), "z": float(z), "radius": int(radius), "started_at": now, "ends_at": now + int(duration_minutes) * 60, "channel_id": int(channel.id), "message_id": None, "kills": {}, "event_ids": []}
+        _mutate(interaction.guild_id, lambda g: g.update(killcounter=cfg))
+        embed = discord.Embed(title="🎯 LIVE LOCATION KILL COUNTER", description=f"Centre X {x:.1f} / Z {z:.1f}\nRadius {radius:,}m\nDuration {duration_minutes} minutes\nEnds <t:{int(cfg['ends_at'])}:R>\nOnly kills with the killer inside this radius count.", color=discord.Color.gold())
+        embed.add_field(name="Leaderboard", value="Waiting for the first qualifying kill…", inline=False)
+        try:
+            message = await channel.send(embed=embed)
+        except discord.HTTPException as error:
+            _mutate(interaction.guild_id, lambda g: g.update(killcounter={"active": False}))
+            return await reply(interaction, f"Could not post the leaderboard: {error}")
+        cfg["message_id"] = int(message.id)
+        _mutate(interaction.guild_id, lambda g: g.update(killcounter=cfg))
+        await reply(interaction, f"Kill counter started: {message.jump_url}")
+
+    @killcounter.command(name="status", description="View the current kill counter leaderboard")
+    async def killcounter_status(interaction: discord.Interaction):
+        cfg = guild_data(interaction.guild_id).get("killcounter", {})
+        if not cfg:
+            return await reply(interaction, "No kill counter has been configured.")
+        active = bool(cfg.get("active")) and time.time() < float(cfg.get("ends_at", 0))
+        rows = sorted(cfg.get("kills", {}).items(), key=lambda item: (-int(item[1]), item[0].casefold()))
+        board = "\n".join(f"{i}. {name} — {count}" for i, (name, count) in enumerate(rows[:20], 1)) or "No qualifying kills yet."
+        await reply(interaction, f"Kill counter: {'LIVE' if active else 'FINISHED'}\nCentre X {cfg.get('x')} / Z {cfg.get('z')} · Radius {cfg.get('radius')}m\nEnds <t:{int(cfg.get('ends_at', 0))}:R>\n\n{board}")
+
+    @killcounter.command(name="stop", description="Stop the active kill counter")
+    async def killcounter_stop(interaction: discord.Interaction):
+        if not _admin(interaction):
+            return await reply(interaction, "Only server admins can stop the kill counter.")
+        _mutate(interaction.guild_id, lambda g: g.setdefault("killcounter", {}).update(active=False))
+        await reply(interaction, "Kill counter stopped. Results have been preserved.")
+
+    @killcounter.command(name="reset", description="Clear the kill counter results")
+    async def killcounter_reset(interaction: discord.Interaction):
+        if not _admin(interaction):
+            return await reply(interaction, "Only server admins can reset the kill counter.")
+        _mutate(interaction.guild_id, lambda g: g.update(killcounter={"active": False, "kills": {}, "event_ids": []}))
+        await reply(interaction, "Kill counter results cleared.")
+
+    async def _update_killcounter_message(bot, cfg):
+        channel = bot.get_channel(int(cfg.get("channel_id", 0)))
+        if channel is None:
+            try:
+                channel = await bot.fetch_channel(int(cfg.get("channel_id", 0)))
+            except discord.HTTPException:
+                return
+        try:
+            message = await channel.fetch_message(int(cfg.get("message_id", 0)))
+            rows = sorted(cfg.get("kills", {}).items(), key=lambda item: (-int(item[1]), item[0].casefold()))
+            board = "\n".join(f"{i}. {name} — {count}" for i, (name, count) in enumerate(rows[:20], 1)) or "Waiting for the first qualifying kill…"
+            active = bool(cfg.get("active")) and time.time() < float(cfg.get("ends_at", 0))
+            embed = discord.Embed(title="🎯 LIVE LOCATION KILL COUNTER" if active else "🏁 LOCATION KILL COUNTER — FINISHED", description=f"Centre X {float(cfg.get('x', 0)):.1f} / Z {float(cfg.get('z', 0)):.1f}\nRadius {int(cfg.get('radius', 0)):,}m · Ends <t:{int(cfg.get('ends_at', 0))}:R>", color=discord.Color.gold() if active else discord.Color.dark_grey())
+            embed.add_field(name=f"Leaderboard · {sum(int(v) for v in cfg.get('kills', {}).values())} kills", value=board, inline=False)
+            await message.edit(embed=embed)
+        except discord.HTTPException:
+            return
+
+    async def process_killcounter_event(bot, guild_id, event):
+        if event.get("type") != "kill":
+            return
+        pos = event.get("killer_pos")
+        if not isinstance(pos, dict) or pos.get("x") is None or pos.get("z") is None:
+            return
+        cfg = guild_data(guild_id).get("killcounter", {})
+        if not cfg or not cfg.get("active"):
+            return
+        now = time.time()
+        if now >= float(cfg.get("ends_at", 0)):
+            _mutate(guild_id, lambda g: g.setdefault("killcounter", {}).update(active=False))
+            cfg["active"] = False
+            await _update_killcounter_message(bot, cfg)
+            return
+        dx, dz = float(pos["x"]) - float(cfg.get("x", 0)), float(pos["z"]) - float(cfg.get("z", 0))
+        if dx * dx + dz * dz > float(cfg.get("radius", 0)) ** 2:
+            return
+        event_id = str(event.get("id") or "")
+        killer = str(event.get("killer") or "Unknown").strip()[:64]
+        if not event_id:
+            return
+        def apply(g):
+            current = g.setdefault("killcounter", {})
+            if not current.get("active") or now >= float(current.get("ends_at", 0)):
+                return None
+            seen = current.setdefault("event_ids", [])
+            if event_id in seen:
+                return None
+            seen.append(event_id)
+            current["event_ids"] = seen[-2000:]
+            board = current.setdefault("kills", {})
+            board[killer] = int(board.get(killer, 0)) + 1
+            return dict(current)
+        updated = _mutate(guild_id, apply)
+        if updated:
+            await _update_killcounter_message(bot, updated)
+
+
     async def reply(interaction, message, *, ephemeral=True):
         if interaction.response.is_done():
             await interaction.followup.send(message, ephemeral=ephemeral)
@@ -1839,7 +1941,7 @@ def register_dayz_commands(bot):
         await reply(interaction, "Reset announcements disabled.")
 
 
-    for group in (zone, faction, radar, reset, event):
+    for group in (zone, faction, radar, reset, event, killcounter):
         bot.tree.add_command(group)
 
     @tasks.loop(seconds=20)
