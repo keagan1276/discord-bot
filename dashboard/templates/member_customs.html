@@ -5,23 +5,40 @@
 </style></head><body><main>
 <nav class="panel"><a href="/member-shop/{{ guild_id }}">Shop</a> · <a href="/member-shop/{{ guild_id }}/rentals">Rentals</a> · <strong>Firework Customs</strong></nav><section class="identity-card" aria-label="Your account"><img src="{{ discord_user_avatar(discord_user) }}" alt="Discord profile picture"><div class="identity-copy"><strong>{{ discord_user.global_name or discord_user.username }}</strong><span>@{{ discord_user.username }}</span><span>Discord profile</span></div><div class="identity-gamertag"><span>Xbox gamertag</span><b>{% if linked_gamertags %}{{ linked_gamertags|join(', ') }}{% else %}Not linked{% endif %}</b></div></section><section class="hero"><h1>Pirate Customs</h1><p>Choose a custom and apply it to one of your detected firework locations.</p><p>Wallet: <span class="wallet" id="wallet">{{ customs.wallet }} coins</span></p></section>
 {% if not customs.linked_gamertags %}<div class="notice">Your Xbox account is not linked yet. Link your gamertag in the DayZ member portal to unlock your firework locations.</div>{% elif not customs.locations %}<div class="notice">No firework placements have been detected for your linked gamertag yet. Place a firework in-game and allow the ADM log a moment to update.</div>{% endif %}
-<section class="panel"><h2>Your detected firework locations</h2><div class="grid" id="customs-grid">
+<section class="panel"><h2>Latest firework placement</h2>
+{% if customs.locations %}{% set latest = customs.locations[0] %}
+<p><strong>{{ latest.player }}</strong> · X {{ latest.position.x }}, Z {{ latest.position.z }}, Y {{ latest.position.y }}</p>
+<button type="button" id="save-location" data-location="{{ latest.id }}">💾 Save this location</button>
+{% else %}<p class="muted">No new firework placements detected for your linked accounts yet. Place a firework in-game and allow the ADM log to update.</p>{% endif %}
+<p class="muted" id="save-result" aria-live="polite"></p>
+{% if customs.saved_locations %}<h3>Your saved locations</h3>{% for loc in customs.saved_locations %}<p>{{ loc.player }} · X {{ loc.position.x }}, Z {{ loc.position.z }} · saved {{ loc.saved_at|int }}</p>{% endfor %}{% endif %}
+</section>
+<section class="panel"><h2>Firework Customs</h2><div class="grid" id="customs-grid">
 {% for custom in customs.customs %}
 <div class="custom">
 {% if custom.photo_data %}<img src="{{ custom.photo_data }}" alt="{{ custom.name }}">{% endif %}
 <h3>{{ custom.name }}</h3><p class="muted">{{ custom.category }} · {{ custom.layout.Objects|length }} objects</p><details><summary>Show object rotations (Y / P / R)</summary><div class="muted" style="max-height:220px;overflow:auto">{% for obj in custom.layout.Objects %}<p>{{ loop.index }}. {{ obj.name }} — Position X {{ "%.2f"|format(obj.pos[0]) }}, Y {{ "%.2f"|format(obj.pos[1]) }}, Z {{ "%.2f"|format(obj.pos[2]) }} · Rotation Y {{ "%.2f"|format(obj.ypr[0]) }}°, P {{ "%.2f"|format(obj.ypr[1]) }}°, R {{ "%.2f"|format(obj.ypr[2]) }}°</p>{% endfor %}</div></details>
-<label>Firework location<select class="location" {% if not customs.locations %}disabled{% endif %}>{% if customs.locations %}{% for loc in customs.locations %}<option value="{{ loc.id }}">{{ loc.player }} · X {{ loc.position.x }}, Z {{ loc.position.z }}</option>{% endfor %}{% else %}<option value="">No linked firework location detected yet</option>{% endif %}</select></label>
+<label>Firework location<select class="location" {% if not customs.locations and not customs.saved_locations %}disabled{% endif %}>
+{% for loc in customs.locations %}<option value="{{ loc.id }}">Latest — {{ loc.player }} · X {{ loc.position.x }}, Z {{ loc.position.z }}</option>{% endfor %}
+{% for loc in customs.saved_locations %}<option value="{{ loc.id }}">Saved — {{ loc.player }} · X {{ loc.position.x }}, Z {{ loc.position.z }}</option>{% endfor %}
+{% if not customs.locations and not customs.saved_locations %}<option value="">No location available yet</option>{% endif %}</select></label>
 <label>Duration<select class="term">
 {% if custom.mode in ['rental','both'] %}{% for day in range(1,8) %}{% if custom.prices.get(day|string,0)|int > 0 %}<option value="{{ day }}">{{ day }} day{{ 's' if day != 1 else '' }} — {{ custom.prices.get(day|string) }} coins</option>{% endif %}{% endfor %}{% endif %}
 {% if custom.mode in ['permanent','both'] and custom.permanent_price|int > 0 %}<option value="permanent">Permanent — {{ custom.permanent_price }} coins</option>{% endif %}
 </select></label>
-<button class="buy" data-custom="{{ custom.id }}" {% if not customs.locations %}disabled{% endif %}>Purchase custom</button>
+<button class="buy" data-custom="{{ custom.id }}" {% if not customs.locations and not customs.saved_locations %}disabled{% endif %}>Purchase custom</button>
 </div>
 {% else %}<p>No customs are available at the moment.</p>{% endfor %}
 </div><div class="notice" id="result" aria-live="polite"></div></section>
 <section class="panel"><h2>Your purchases</h2>{% for p in customs.purchases %}<p>{{ p.custom_name }} · {{ p.term }} · {{ 'Permanent' if p.expires_at is none else 'Expires ' ~ (p.expires_at|int) }}</p>{% else %}<p class="muted">No purchases yet.</p>{% endfor %}</section>
 </main>
 <script>
+const saveButton=document.getElementById('save-location');
+if(saveButton)saveButton.addEventListener('click',async()=>{
+ const result=document.getElementById('save-result');saveButton.disabled=true;result.textContent='Saving location…';
+ try{const response=await fetch('/member-shop/{{ guild_id }}/customs/save-location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dayz_server_id:"{{ dayz_server_id }}",location_id:saveButton.dataset.location})});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'Could not save location.');result.textContent='Location saved. It will remain available after your next firework placement.';saveButton.textContent='✓ Location saved';}
+ catch(error){result.textContent=error.message;saveButton.disabled=false;}
+});
 document.querySelectorAll('.buy').forEach(button=>button.addEventListener('click',async()=>{
  const card=button.closest('.custom'),result=document.getElementById('result');button.disabled=true;result.textContent='Processing purchase…';
  try{
