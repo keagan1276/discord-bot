@@ -1971,7 +1971,6 @@ async def dayz_container_damage(interaction: discord.Interaction, state: app_com
 
 
 @tree.command(name="checkserver", description="Admin only: scan live Nitrado DayZ files for configuration errors")
-@app_commands.checks.has_permissions(administrator=True)
 @app_commands.guild_only()
 async def dayz_checkserver(interaction: discord.Interaction):
     """Run a read-only audit against the live Nitrado file server."""
@@ -5420,7 +5419,11 @@ def update_reaction_roles(data):
 def get_command_access(guild_id, command_name):
     data = load_json(COMMAND_PERMISSIONS_FILE, {"guilds": {}})
     commands_data = data.get("guilds", {}).get(str(guild_id), {}).get("commands", {})
-    raw = commands_data.get(str(command_name).lower(), "everyone")
+    command_key = str(command_name).lower()
+    # Money-management commands default to staff-only. Server owners can
+    # override this in Dashboard > Commands and select the exact allowed roles.
+    default_access = "staff" if command_key in {"addmoney", "removemoney", "add-money-role"} else "everyone"
+    raw = commands_data.get(command_key, default_access)
     if isinstance(raw, str):
         return {"enabled": raw != "disabled", "access": "staff" if raw == "staff" else "everyone", "role_ids": [], "channel_ids": []}
     if not isinstance(raw, dict):
@@ -6426,9 +6429,6 @@ ACCOUNT_CHOICES = [
     name="addmoney",
     description="Admin: Add money to a member"
 )
-@app_commands.checks.has_permissions(
-    administrator=True
-)
 @app_commands.describe(
     user="Member receiving the money",
     amount="Amount of money to add",
@@ -6530,9 +6530,6 @@ async def addmoneyrole(
 @tree.command(
     name="removemoney",
     description="Admin: Remove money from a member"
-)
-@app_commands.checks.has_permissions(
-    administrator=True
 )
 @app_commands.describe(
     user="Member losing the money",
