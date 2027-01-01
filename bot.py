@@ -5456,7 +5456,8 @@ def command_rule_denial(guild_id, command_name, member, channel_id):
     if rule["access"] == "roles":
         allowed = set(rule["role_ids"])
         member_roles = {str(role.id) for role in getattr(member, "roles", [])}
-        if not allowed or not allowed.intersection(member_roles):
+        is_admin = bool(getattr(getattr(member, "guild_permissions", None), "administrator", False))
+        if not is_admin and (not allowed or not allowed.intersection(member_roles)):
             return "You do not have a role allowed to use this command."
     return None
 
