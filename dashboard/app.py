@@ -2508,7 +2508,7 @@ def command_settings():
         "warn", "warnings", "clearwarnings", "announce", "announcement", "giveaway",
         "reroll", "embed", "setup", "config", "settings", "reactionrole", "reactionroles",
         "ticketpanel", "sync", "reload", "shutdown", "addmoney", "removemoney",
-        "economywipe", "roleadd", "roleremove",
+        "economywipe", "add-money-role", "roleadd", "roleremove",
     }
     if request.method == "POST":
         new_rules = {}
