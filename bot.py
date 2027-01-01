@@ -6427,6 +6427,93 @@ ACCOUNT_CHOICES = [
 
 
 @tree.command(
+    name="money-role-add",
+    description="Admin: allow a Discord role to add and remove member money"
+)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.guild_only()
+@app_commands.describe(role="Role allowed to use /addmoney and /removemoney")
+async def money_role_add(interaction: discord.Interaction, role: discord.Role):
+    if role.is_default() or role.is_bot_managed() or role.is_integration():
+        return await interaction.response.send_message("❌ Choose a normal server role, not @everyone or an integration-managed role.", ephemeral=True)
+    root = load_json(COMMAND_PERMISSIONS_FILE, {"guilds": {}})
+    if not isinstance(root, dict):
+        root = {"guilds": {}}
+    guilds = root.setdefault("guilds", {})
+    guild_settings = guilds.setdefault(str(interaction.guild_id), {"commands": {}})
+    commands = guild_settings.setdefault("commands", {})
+    changed = []
+    for command_name in ("addmoney", "removemoney"):
+        raw = commands.get(command_name, {})
+        if not isinstance(raw, dict):
+            raw = {}
+        role_ids = [str(value) for value in raw.get("role_ids", []) if str(value).isdigit()]
+        if str(role.id) not in role_ids:
+            role_ids.append(str(role.id))
+        raw.update({"enabled": True, "access": "roles", "role_ids": role_ids})
+        raw.setdefault("channel_ids", [])
+        commands[command_name] = raw
+        changed.append(command_name)
+    guild_settings["commands"] = commands
+    guilds[str(interaction.guild_id)] = guild_settings
+    save_json(COMMAND_PERMISSIONS_FILE, root)
+    await interaction.response.send_message(
+        f"✅ {role.mention} can now use **/addmoney** and **/removemoney**. Administrators retain access automatically.",
+        ephemeral=True,
+    )
+
+
+@tree.command(
+    name="money-role-remove",
+    description="Admin: remove a role's permission to manage member money"
+)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.guild_only()
+@app_commands.describe(role="Role to remove from the money-management allow list")
+async def money_role_remove(interaction: discord.Interaction, role: discord.Role):
+    root = load_json(COMMAND_PERMISSIONS_FILE, {"guilds": {}})
+    guild_settings = root.get("guilds", {}).get(str(interaction.guild_id), {})
+    commands = guild_settings.get("commands", {})
+    removed = False
+    for command_name in ("addmoney", "removemoney"):
+        raw = commands.get(command_name, {})
+        if not isinstance(raw, dict):
+            raw = {}
+        role_ids = [str(value) for value in raw.get("role_ids", []) if str(value).isdigit() and str(value) != str(role.id)]
+        removed = removed or len(role_ids) != len(raw.get("role_ids", []))
+        raw.update({"enabled": True, "access": "roles", "role_ids": role_ids})
+        raw.setdefault("channel_ids", [])
+        commands[command_name] = raw
+    guild_settings["commands"] = commands
+    root.setdefault("guilds", {})[str(interaction.guild_id)] = guild_settings
+    save_json(COMMAND_PERMISSIONS_FILE, root)
+    await interaction.response.send_message(
+        f"✅ Removed {role.mention} from the money-management allow list." if removed else f"{role.mention} wasn't on the money-management allow list.",
+        ephemeral=True,
+    )
+
+
+@tree.command(
+    name="money-role-list",
+    description="Admin: show roles allowed to manage member money"
+)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.guild_only()
+async def money_role_list(interaction: discord.Interaction):
+    settings = get_command_access(interaction.guild_id, "addmoney")
+    role_mentions = []
+    for role_id in settings.get("role_ids", []):
+        role = interaction.guild.get_role(int(role_id))
+        if role is not None:
+            role_mentions.append(role.mention)
+    listing = "\\n".join(role_mentions) if role_mentions else "No roles have been added yet."
+    await interaction.response.send_message(
+        f"**Money-management allow list**\\n{listing}\\n\\nAdministrators always retain access.",
+        ephemeral=True,
+    )
+
+
+@tree.command(
     name="addmoney",
     description="Admin: Add money to a member"
 )
