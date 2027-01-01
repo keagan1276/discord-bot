@@ -6506,9 +6506,9 @@ async def money_role_list(interaction: discord.Interaction):
         role = interaction.guild.get_role(int(role_id))
         if role is not None:
             role_mentions.append(role.mention)
-    listing = "\\n".join(role_mentions) if role_mentions else "No roles have been added yet."
+    listing = "\n".join(role_mentions) if role_mentions else "No roles have been added yet."
     await interaction.response.send_message(
-        f"**Money-management allow list**\\n{listing}\\n\\nAdministrators always retain access.",
+        f"**Money-management allow list**\n{listing}\n\nAdministrators always retain access.",
         ephemeral=True,
     )
 
