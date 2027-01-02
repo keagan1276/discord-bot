@@ -767,7 +767,57 @@ def register_dayz_commands(bot):
         except ValueError as error:
             return await reply(interaction, str(error))
         label = "Main account" if linked["role"] == "Main" else f"Alt account #{linked['number']}"
-        await reply(interaction, f"✅ **{clean}** linked as your **{label}**. Your linked accounts share your Discord identity and stats.")
+        message = f"✅ **{clean}** linked as your **{label}**. Your linked accounts share your Discord identity and stats."
+        configured_role_id = guild_data(interaction.guild_id).get("linked_player_role_id")
+        if configured_role_id:
+            role = interaction.guild.get_role(int(configured_role_id))
+            if role is None:
+                message += "\n⚠️ The configured linked-player role no longer exists. An admin should run /link-role-add again."
+            elif role not in interaction.user.roles:
+                try:
+                    await interaction.user.add_roles(role, reason="Automatically assigned after linking a DayZ gamertag")
+                    message += f"\n🎖️ You have also been given {role.mention}."
+                except discord.Forbidden:
+                    message += "\n⚠️ I couldn't assign the linked-player role. Please ask an admin to check my Manage Roles permission and role position."
+                except discord.HTTPException:
+                    message += "\n⚠️ Your gamertag linked, but Discord couldn't assign the linked-player role. Please ask an admin to check the bot."
+        await reply(interaction, message)
+
+    @bot.tree.command(name="link-role-add", description="Set the role automatically given when a player links a DayZ gamertag")
+    @app_commands.describe(role="Role to give members after they use /link-player")
+    async def link_role_add(interaction: discord.Interaction, role: discord.Role):
+        if interaction.guild is None:
+            return await reply(interaction, "Use this command in your DayZ Discord server.")
+        if not _admin(interaction):
+            return await reply(interaction, "Only server administrators can configure the linked-player role.")
+        if role.is_default() or role.managed:
+            return await reply(interaction, "Choose a normal, assignable server role.")
+        me = interaction.guild.me
+        if me is None or not me.guild_permissions.manage_roles:
+            return await reply(interaction, "I need the Manage Roles permission before I can assign that role.")
+        if role >= me.top_role:
+            return await reply(interaction, "Move my bot role above the role you want me to assign, then try again.")
+        _mutate(interaction.guild_id, lambda g: g.update(linked_player_role_id=str(role.id)))
+        await reply(interaction, f"✅ {role.mention} will now be given automatically whenever a member successfully uses /link-player.")
+
+    @bot.tree.command(name="link-role-remove", description="Stop automatically assigning the linked-player role")
+    async def link_role_remove(interaction: discord.Interaction):
+        if interaction.guild is None:
+            return await reply(interaction, "Use this command in your DayZ Discord server.")
+        if not _admin(interaction):
+            return await reply(interaction, "Only server administrators can configure the linked-player role.")
+        _mutate(interaction.guild_id, lambda g: g.pop("linked_player_role_id", None))
+        await reply(interaction, "The automatic linked-player role has been disabled. Members keep any role they already received.")
+
+    @bot.tree.command(name="link-role-list", description="Show the role automatically assigned to linked DayZ players")
+    async def link_role_list(interaction: discord.Interaction):
+        if interaction.guild is None:
+            return await reply(interaction, "Use this command in your DayZ Discord server.")
+        if not _admin(interaction):
+            return await reply(interaction, "Only server administrators can view the linked-player role setting.")
+        role_id = guild_data(interaction.guild_id).get("linked_player_role_id")
+        role = interaction.guild.get_role(int(role_id)) if role_id else None
+        await reply(interaction, f"Automatic linked-player role: {role.mention}" if role else "No automatic linked-player role is configured.")
 
     @bot.tree.command(name="linked-accounts", description="Show the Main and Alt Xbox accounts linked to a Discord member")
     @app_commands.describe(member="Staff only: view another Discord member's linked accounts")
