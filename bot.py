@@ -5588,6 +5588,49 @@ def _generate_ai_roast(author_name, message_text, tone):
     return str(result["candidates"][0]["content"]["parts"][0]["text"]).strip()
 
 
+_PIRATE_CHAT_LAST_REPLY = {}
+
+
+def _generate_pirate_chat_reply(question: str) -> str:
+    if not GEMINI_API_KEY:
+        raise RuntimeError("GEMINI_API_KEY is not configured")
+    instruction = (
+        "You are Pirate, a friendly and knowledgeable pirate-themed assistant in a "
+        "DayZ gaming Discord. Answer the user's question helpfully and accurately. "
+        "Use a light pirate voice without making the answer hard to understand. "
+        "For DayZ or this Discord bot, be practical and do not invent commands or "
+        "server settings. If unsure, say so. Keep replies concise."
+    )
+    body = json.dumps({
+        "system_instruction": {"parts": [{"text": instruction}]},
+        "contents": [{"role": "user", "parts": [{"text": str(question)[:4000]}]}],
+        "generationConfig": {"temperature": 0.7, "maxOutputTokens": 700},
+    }).encode("utf-8")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{PIRATE_AI_MODEL}:generateContent"
+    request = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={"x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            result = json.loads(response.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as error:
+        details = error.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Gemini returned HTTP {error.code}: {details[:300]}") from error
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise RuntimeError(f"Gemini connection failed: {error}") from error
+    candidates = result.get("candidates", [])
+    if not candidates:
+        raise RuntimeError("Gemini returned no response candidates")
+    parts = candidates[0].get("content", {}).get("parts", [])
+    answer = " ".join(str(part.get("text", "")) for part in parts if isinstance(part, dict)).strip()
+    if not answer:
+        raise RuntimeError("Gemini returned an empty response")
+    return answer
+
+
 @bot.event
 async def on_message(message):
     # Preserve normal prefix-command handling; commands must never be roasted.
@@ -5637,6 +5680,30 @@ async def on_message(message):
             return
     except Exception as error:
         print(f"Whitelist registration error in guild {message.guild.id}: {type(error).__name__}: {error}")
+
+    # Direct Pirate chat: "Pirate <question>" invokes the Gemini assistant.
+    content = str(message.content or "").strip()
+    pirate_match = re.match(r"^pirate(?:\\s*[,!:?-]?\\s*)(.*)$", content, re.IGNORECASE | re.DOTALL)
+    if pirate_match:
+        question = pirate_match.group(1).strip()
+        if not question:
+            await message.reply("Ahoy! Start your message with **Pirate** followed by a question, and I'll help ye out.", mention_author=False)
+            return
+        if not GEMINI_API_KEY:
+            await message.reply("My AI compass is offline right now. The bot owner needs to configure GEMINI_API_KEY.", mention_author=False)
+            return
+        now = time.monotonic()
+        last_reply = _PIRATE_CHAT_LAST_REPLY.get((message.guild.id, message.author.id), 0)
+        if now - last_reply < 5:
+            return
+        _PIRATE_CHAT_LAST_REPLY[(message.guild.id, message.author.id)] = now
+        try:
+            answer = await asyncio.to_thread(_generate_pirate_chat_reply, question)
+            await message.reply(answer[:1900] or "Arrr, I couldn't find an answer to that one.", mention_author=False)
+        except Exception as error:
+            print(f"Pirate AI chat error in guild {message.guild.id}: {type(error).__name__}: {error}")
+            await message.reply("Arrr, my AI parrot hit a snag. Try again in a moment.", mention_author=False)
+        return
 
     try:
         root = _read_config(ROAST_AI_FILE, {"guilds": {}})
