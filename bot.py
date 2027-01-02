@@ -5594,17 +5594,45 @@ _PIRATE_CHAT_LAST_REPLY = {}
 def _generate_pirate_chat_reply(question: str) -> str:
     if not GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY is not configured")
+
+    # Give Pirate the live slash-command catalogue so it can answer questions
+    # about this particular bot without making up commands or features.
+    try:
+        command_lines = []
+        for command in bot.tree.get_commands():
+            description = str(getattr(command, "description", "") or "").strip()
+            command_lines.append(f"/{command.name}: {description}" if description else f"/{command.name}")
+        bot_commands = "\\n".join(command_lines[:250]) or "No slash commands are currently registered."
+    except Exception:
+        bot_commands = "The live slash-command catalogue could not be read."
+
     instruction = (
-        "You are Pirate, a friendly and knowledgeable pirate-themed assistant in a "
-        "DayZ gaming Discord. Answer the user's question helpfully and accurately. "
-        "Use a light pirate voice without making the answer hard to understand. "
-        "For DayZ or this Discord bot, be practical and do not invent commands or "
-        "server settings. If unsure, say so. Keep replies concise."
+        "You are Pirate, the helpful support assistant for a DayZ gaming Discord. "
+        "Answer questions about DayZ, this Discord server's bot, Discord features, "
+        "server administration, gameplay, troubleshooting, mods, and related topics. "
+        "Treat every user question as genuine and try to help, even when it is not "
+        "strictly about DayZ. Use a light pirate personality, but keep instructions "
+        "clear, respectful, and easy to follow.\\n\\n"
+        "ACCURACY RULES: Never invent facts, patch notes, item stats, server settings, "
+        "bot commands, permissions, prices, links, or troubleshooting results. "
+        "Use the live bot command catalogue below for questions about this bot. "
+        "Do not claim a command exists unless it is listed there. Distinguish vanilla "
+        "DayZ from modded DayZ, and PC from Xbox/PlayStation whenever the answer differs. "
+        "For version-dependent or time-sensitive questions, use Google Search grounding "
+        "and prefer official Bohemia Interactive/DayZ sources, official Discord docs, "
+        "and reputable mod documentation. If reliable information is unavailable or "
+        "sources disagree, clearly say what is uncertain rather than guessing. "
+        "For troubleshooting, give safe, ordered steps and ask for the exact error, "
+        "platform, game version, or mod when needed. Never pretend you can see or change "
+        "the user's game, Discord server, or bot configuration. Keep the answer focused; "
+        "include source URLs when web grounding was used.\\n\\n"
+        "LIVE SLASH COMMANDS FOR THIS BOT:\\n" + bot_commands
     )
     body = json.dumps({
         "system_instruction": {"parts": [{"text": instruction}]},
         "contents": [{"role": "user", "parts": [{"text": str(question)[:4000]}]}],
-        "generationConfig": {"temperature": 0.7, "maxOutputTokens": 700},
+        "tools": [{"google_search": {}}],
+        "generationConfig": {"temperature": 0.25, "maxOutputTokens": 1000},
     }).encode("utf-8")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{PIRATE_AI_MODEL}:generateContent"
     request = urllib.request.Request(
