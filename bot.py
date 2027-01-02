@@ -5629,9 +5629,27 @@ def _generate_pirate_chat_reply(question: str) -> str:
     def groq_fallback():
         groq_key = os.getenv("GROQ_API_KEY", "").strip()
         if not groq_key:
-            raise RuntimeError(
-                "Gemini is unavailable and GROQ_API_KEY is not configured. "
-                "Add a Groq API key in Railway to enable automatic AI backup."
+            # API-free fallback: use verified local bot metadata and a small
+            # built-in help catalogue rather than inventing an AI answer.
+            q = str(question or "").strip()
+            q_lower = q.lower()
+            if any(term in q_lower for term in ("command", "slash", "what can you do", "bot help", "bot feature")):
+                return (
+                    "Here are the slash commands currently registered on this bot:\n"
+                    + bot_commands
+                    + "\n\nThese are read directly from the running bot, so I won't make up commands."
+                )
+            if any(term in q_lower for term in ("dayz", "discord", "server", "bot")):
+                return (
+                    "I can still help with the Pirate Man bot's registered commands while the AI service is unavailable. "
+                    "Ask me about a specific slash command, or use /help if it is available in this server. "
+                    "For detailed DayZ item lists, current patch information, mod-specific questions, or advanced "
+                    "troubleshooting, I need an online AI/search provider; I don't want to guess and give you wrong information."
+                )
+            return (
+                "Pirate's offline help mode is running, matey. I can look up this bot's registered slash commands, "
+                "but I can't reliably answer that question without an online AI service. "
+                "I won't make up an answer."
             )
         payload = {
             "model": os.getenv("PIRATE_AI_FALLBACK_MODEL", "llama-3.3-70b-versatile"),
