@@ -5592,17 +5592,13 @@ _PIRATE_CHAT_LAST_REPLY = {}
 
 
 def _generate_pirate_chat_reply(question: str) -> str:
-    if not GEMINI_API_KEY:
-        raise RuntimeError("GEMINI_API_KEY is not configured")
-
-    # Give Pirate the live slash-command catalogue so it can answer questions
-    # about this particular bot without making up commands or features.
+    # Build one shared support prompt for both providers.
     try:
         command_lines = []
         for command in bot.tree.get_commands():
             description = str(getattr(command, "description", "") or "").strip()
             command_lines.append(f"/{command.name}: {description}" if description else f"/{command.name}")
-        bot_commands = "\\n".join(command_lines[:250]) or "No slash commands are currently registered."
+        bot_commands = "\n".join(command_lines[:250]) or "No slash commands are currently registered."
     except Exception:
         bot_commands = "The live slash-command catalogue could not be read."
 
@@ -5612,33 +5608,66 @@ def _generate_pirate_chat_reply(question: str) -> str:
         "server administration, gameplay, troubleshooting, mods, and related topics. "
         "Treat every user question as genuine and try to help, even when it is not "
         "strictly about DayZ. Use a light pirate personality, but keep instructions "
-        "clear, respectful, and easy to follow.\\n\\n"
+        "clear, respectful, and easy to follow.\n\n"
         "ANSWER THE ACTUAL QUESTION: Do not dodge, pad the reply with jokes, or answer "
         "with vague categories when the user asked for specific examples or a list. "
         "If they ask for a list, provide the names in a readable grouped list. If they "
         "ask how to do something, give actionable steps. Start with the answer, not a "
-        "generic greeting. Do not send users to third-party sites as a substitute for "
-        "answering when you can answer directly. If the request is broad, state a sensible "
-        "scope (for example vanilla DayZ on current stable PC) and answer within it; "
-        "only ask a follow-up if the missing detail materially changes the answer.\\n\\n"
+        "generic greeting. State a sensible scope for broad questions and only ask a "
+        "follow-up if the missing detail materially changes the answer.\n\n"
         "ACCURACY RULES: Never invent facts, patch notes, item stats, server settings, "
-        "bot commands, permissions, prices, links, or troubleshooting results. "
-        "Use the live bot command catalogue below for questions about this bot. "
-        "Do not claim a command exists unless it is listed there. Distinguish vanilla "
-        "DayZ from modded DayZ, and PC from Xbox/PlayStation whenever the answer differs. "
-        "For game item catalogues such as weapons, attachments, vehicles, and clothing, "
-        "use current search grounding and cite the source pages or URLs; separate base-game "
-        "items from DLC and modded content, and do not claim a list is exhaustive unless "
-        "the source supports that. For version-dependent or time-sensitive questions, "
-        "use Google Search grounding and prefer official Bohemia Interactive/DayZ sources, "
-        "official Discord docs, and reputable mod documentation. If reliable information "
-        "is unavailable or sources disagree, clearly say what is uncertain rather than "
-        "guessing. For troubleshooting, give safe, ordered steps and ask for the exact "
-        "error, platform, game version, or mod when needed. Never pretend you can see or "
-        "change the user's game, Discord server, or bot configuration. Keep the answer "
-        "focused; include source URLs when web grounding was used.\\n\\n"
-        "LIVE SLASH COMMANDS FOR THIS BOT:\\n" + bot_commands
+        "bot commands, permissions, prices, links, or troubleshooting results. Use the "
+        "live bot command catalogue below for questions about this bot. Distinguish "
+        "vanilla DayZ from modded DayZ, and PC from Xbox/PlayStation whenever answers "
+        "differ. For current or version-dependent facts, verify with reliable sources "
+        "when web search is available. If you cannot verify something, say so instead "
+        "of guessing. Give practical ordered troubleshooting steps. Never pretend you "
+        "can see or change the user's game, Discord server, or bot configuration.\n\n"
+        "LIVE SLASH COMMANDS FOR THIS BOT:\n" + bot_commands
     )
+
+    def groq_fallback():
+        groq_key = os.getenv("GROQ_API_KEY", "").strip()
+        if not groq_key:
+            raise RuntimeError(
+                "Gemini is unavailable and GROQ_API_KEY is not configured. "
+                "Add a Groq API key in Railway to enable automatic AI backup."
+            )
+        payload = {
+            "model": os.getenv("PIRATE_AI_FALLBACK_MODEL", "llama-3.3-70b-versatile"),
+            "messages": [
+                {"role": "system", "content": instruction},
+                {"role": "user", "content": str(question)[:4000]},
+            ],
+            "temperature": 0.25,
+            "max_tokens": 1000,
+        }
+        request = urllib.request.Request(
+            "https://api.groq.com/openai/v1/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {groq_key}",
+                "Content-Type": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=25) as response:
+                result = json.loads(response.read().decode("utf-8", errors="replace"))
+        except urllib.error.HTTPError as error:
+            details = error.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Groq backup returned HTTP {error.code}: {details[:250]}") from error
+        except (urllib.error.URLError, TimeoutError) as error:
+            raise RuntimeError(f"Groq backup connection failed: {error}") from error
+        choices = result.get("choices", [])
+        answer = str(choices[0].get("message", {}).get("content", "")).strip() if choices else ""
+        if not answer:
+            raise RuntimeError("Groq backup returned an empty response")
+        return answer
+
+    if not GEMINI_API_KEY:
+        return groq_fallback()
+
     body = json.dumps({
         "system_instruction": {"parts": [{"text": instruction}]},
         "contents": [{"role": "user", "parts": [{"text": str(question)[:4000]}]}],
@@ -5655,20 +5684,17 @@ def _generate_pirate_chat_reply(question: str) -> str:
     try:
         with urllib.request.urlopen(request, timeout=25) as response:
             result = json.loads(response.read().decode("utf-8", errors="replace"))
-    except urllib.error.HTTPError as error:
-        details = error.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Gemini returned HTTP {error.code}: {details[:300]}") from error
-    except (urllib.error.URLError, TimeoutError) as error:
-        raise RuntimeError(f"Gemini connection failed: {error}") from error
-    candidates = result.get("candidates", [])
-    if not candidates:
-        raise RuntimeError("Gemini returned no response candidates")
-    parts = candidates[0].get("content", {}).get("parts", [])
-    answer = " ".join(str(part.get("text", "")) for part in parts if isinstance(part, dict)).strip()
-    if not answer:
-        raise RuntimeError("Gemini returned an empty response")
-    return answer
-
+        candidates = result.get("candidates", [])
+        if not candidates:
+            raise RuntimeError("Gemini returned no response candidates")
+        parts = candidates[0].get("content", {}).get("parts", [])
+        answer = " ".join(str(part.get("text", "")) for part in parts if isinstance(part, dict)).strip()
+        if not answer:
+            raise RuntimeError("Gemini returned an empty response")
+        return answer
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, RuntimeError) as error:
+        print(f"[Pirate AI] Gemini unavailable; trying Groq backup: {error}")
+        return groq_fallback()
 
 @bot.event
 async def on_message(message):
