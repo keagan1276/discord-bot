@@ -5683,7 +5683,7 @@ async def on_message(message):
 
     # Direct Pirate chat: "Pirate <question>" invokes the Gemini assistant.
     content = str(message.content or "").strip()
-    pirate_match = re.match(r"^pirate(?:\\s*[,!:?-]?\\s*)(.*)$", content, re.IGNORECASE | re.DOTALL)
+    pirate_match = re.match(r"^pirate(?:\s*[,!:?-]?\s*)(.*)$", content, re.IGNORECASE | re.DOTALL)
     if pirate_match:
         question = pirate_match.group(1).strip()
         if not question:
